@@ -1,0 +1,271 @@
+// Prisma Schema for Arbitrage Finder Pro
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum SubscriptionTier {
+  FREE
+  NORMAL
+  PRO
+}
+
+enum BillingPeriod {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  MPESA
+  WISE
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+  EXPIRED
+  UNDER_REVIEW
+}
+
+model User {
+  id               String               @id @default(uuid())
+  email            String               @unique
+  passwordHash     String
+  displayName      String
+  role             Role                 @default(CUSTOMER)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  emailVerified    Boolean              @default(false)
+  
+  profile          Profile?
+  subscription     Subscription?
+  paymentAttempts  PaymentAttempt[]
+  watchlists       Watchlist[]
+  alertRules       AlertRule[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  airdropTrackings UserAirdropTracking[]
+
+  @@index([email])
+}
+
+model Profile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phoneNumber         String?
+  defaultCurrency     String   @default("USD")
+  defaultTotalStake   Float    @default(100)
+  minMarginFilter     Float    @default(1.0)
+  soundAlerts         Boolean  @default(true)
+  stakeRounding       String   @default("1")
+  theme               String   @default("dark")
+  updatedAt           DateTime @updatedAt
+}
+
+model Subscription {
+  id              String             @id @default(uuid())
+  userId          String             @unique
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tier            SubscriptionTier   @default(FREE)
+  billingPeriod   BillingPeriod      @default(MONTHLY)
+  status          SubscriptionStatus @default(ACTIVE)
+  startsAt        DateTime           @default(now())
+  expiresAt       DateTime
+  autoRenew       Boolean            @default(false)
+  lastPaymentId   String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status, expiresAt])
+}
+
+model PaymentAttempt {
+  id                      String        @id @default(uuid())
+  userId                  String
+  user                    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId                  String
+  tier                    SubscriptionTier
+  billingPeriod           BillingPeriod
+  amountUsd               Float
+  currency                String        @default("KES")
+  chargedAmount           Float
+  exchangeRateUsdToKes    Float         @default(130.0)
+  paymentMethod           PaymentMethod
+  merchantTransactionId   String        @unique
+  providerReference       String?       @unique // e.g., Daraja CheckoutRequestID or Wise Transfer ID
+  providerReceiptNumber   String?       @unique // e.g., Safaricom M-Pesa receipt "QGH891XYZ"
+  status                  PaymentStatus @default(INITIATED)
+  statusReason            String?
+  phoneNumber             String?
+  metadata                Json?
+  idempotencyKey          String        @unique
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  confirmedAt             DateTime?
+  expiresAt               DateTime?
+
+  @@index([userId, status])
+  @@index([providerReference])
+  @@index([merchantTransactionId])
+}
+
+model ArbitrageOpportunity {
+  id                  String       @id @default(uuid())
+  sport               String
+  sportTitle          String
+  league              String
+  eventId             String
+  eventName           String
+  commenceTime        DateTime
+  market              String       @default("h2h")
+  marketTitle         String       @default("Head to Head (2-way)")
+  type                String       @default("2-way")
+  arbitrageSum        Float
+  marginPercent       Float
+  expectedRoiPercent  Float
+  isStale             Boolean      @default(false)
+  staleReason         String?
+  tierRequirement     SubscriptionTier @default(NORMAL)
+  outcomesJson        Json
+  detectedAt          DateTime     @default(now())
+  lastVerifiedAt      DateTime     @default(now())
+
+  watchlists          Watchlist[]
+
+  @@index([sport, marginPercent])
+  @@index([commenceTime])
+  @@index([isStale])
+}
+
+model Watchlist {
+  id              String               @id @default(uuid())
+  userId          String
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityId   String
+  opportunity     ArbitrageOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  savedAt         DateTime             @default(now())
+  notes           String?
+
+  @@unique([userId, opportunityId])
+  @@index([userId])
+}
+
+model AlertRule {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  sport            String   @default("all")
+  minMarginPercent Float    @default(1.5)
+  bookmakerId      String?
+  market           String   @default("all")
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+model Notification {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  message       String
+  type          String   @default("opportunity")
+  opportunityId String?
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action      String
+  entityType  String
+  entityId    String?
+  details     Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([action, createdAt])
+}
+
+model AirdropOpportunity {
+  id                      String                  @id @default(uuid())
+  name                    String
+  symbol                  String?
+  network                 String
+  category                String                  // confirmed, speculative, testnet, points, quest, tge_soon
+  rewardStatus            String                  // confirmed, speculative, points_program, testnet, tge_soon
+  summary                 String
+  detailedAnalysis        String
+  score                   Int                     @default(75)
+  scoreBreakdown          Json
+  websiteUrl              String
+  campaignUrl             String
+  twitterHandle           String?
+  discordUrl              String?
+  docsUrl                 String?
+  eligibilityRequirements String[]
+  tasks                   Json                    // Array of AirdropTask
+  costRequirement         String                  // zero_free_testnet, gas_only, capital_deposit
+  costEstimateLabel       String
+  riskLevel               String                  // low, medium, high
+  riskReason              String
+  estimatedEffort         String                  // low, medium, high
+  deadline                String
+  isExpiringSoon          Boolean                 @default(false)
+  backers                 String[]
+  fundingAmountUsd        String?
+  lastVerifiedAt          DateTime                @default(now())
+  verificationSource      String
+  securityWarnings        String[]
+  userTrackings           UserAirdropTracking[]
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+
+  @@index([network, category])
+  @@index([score])
+}
+
+model UserAirdropTracking {
+  id                String              @id @default(uuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  airdropId         String
+  airdrop           AirdropOpportunity  @relation(fields: [airdropId], references: [id], onDelete: Cascade)
+  status            String              @default("bookmarked") // bookmarked, active, completed, claimed
+  completedTaskIds  String[]
+  notes             String?
+  reminderDate      DateTime?
+  claimedReward     Json?               // ClaimedRewardRecord
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([userId, airdropId])
+  @@index([userId, status])
+}
+

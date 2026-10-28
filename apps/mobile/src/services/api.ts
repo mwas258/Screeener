@@ -1,0 +1,151 @@
+/**
+ * Mobile API Client for Arbitrage Finder Pro
+ */
+
+import * as SecureStore from 'expo-secure-store';
+import {
+  ArbitrageOpportunity,
+  ArbitrageCalculationResult,
+  UserProfile,
+  SubscriptionPlan,
+  PaymentAttempt,
+  AlertRule,
+} from '../../../packages/shared/src/types';
+
+// Configurable backend URL (can point to local network IP or Cloud Run production URL)
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:3000/api';
+
+const TOKEN_KEY = 'afp_auth_token';
+
+export async function getAuthToken(): Promise<string | null> {
+  try {
+    return await SecureStore.getItemAsync(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function setAuthToken(token: string): Promise<void> {
+  await SecureStore.setItemAsync(TOKEN_KEY, token);
+}
+
+export async function removeAuthToken(): Promise<void> {
+  await SecureStore.deleteItemAsync(TOKEN_KEY);
+}
+
+async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = await getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error || `Request failed with HTTP ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export const api = {
+  // Opportunities
+  getOpportunities: (params?: { sport?: string; market?: string; minMargin?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.sport && params.sport !== 'all') query.append('sport', params.sport);
+    if (params?.market && params.market !== 'all') query.append('market', params.market);
+    if (params?.minMargin) query.append('minMargin', params.minMargin.toString());
+    return request<{ opportunities: ArbitrageOpportunity[]; totalFound: number }>(`/opportunities?${query.toString()}`);
+  },
+
+  getOpportunity: (id: string) => request<{ opportunity: ArbitrageOpportunity }>(`/opportunities/${id}`),
+
+  verifyOpportunity: (id: string) => request<{ opportunity: ArbitrageOpportunity; verifiedAt: string }>(`/opportunities/${id}/verify`, { method: 'POST' }),
+
+  // Calculations
+  calculate: (data: any) => request<ArbitrageCalculationResult>('/calculations', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  // Watchlist
+  getWatchlist: () => request<{ watchlist: ArbitrageOpportunity[]; count: number }>('/watchlist'),
+  saveOpportunity: (id: string) => request<{ saved: boolean }>(`/watchlist/${id}`, { method: 'POST' }),
+  removeOpportunity: (id: string) => request<{ saved: boolean }>(`/watchlist/${id}`, { method: 'DELETE' }),
+
+  // Subscriptions & Payments
+  getSubscriptions: () => request<{ plans: SubscriptionPlan[]; exchangeRateUsdToKes: number }>('/subscriptions'),
+  initiateMpesa: (tier: string, billingPeriod: string, phoneNumber: string) =>
+    request<{ paymentAttempt: PaymentAttempt; stkResponse: any }>('/payments/mpesa/initiate', {
+      method: 'POST',
+      body: JSON.stringify({ tier, billingPeriod, phoneNumber }),
+    }),
+  initiateWise: (tier: string, billingPeriod: string, currency: string = 'USD') =>
+    request<{ paymentAttempt: PaymentAttempt; instructions: any }>('/payments/wise/initiate', {
+      method: 'POST',
+      body: JSON.stringify({ tier, billingPeriod, currency }),
+    }),
+
+  // Profile & Auth
+  getMe: () => request<{ user: UserProfile & { savedCount: number } }>('/auth/me'),
+  login: (email: string, password: string) =>
+    request<{ token: string; user: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (email: string, password: string, displayName: string) =>
+    request<{ token: string; user: any }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, displayName }),
+    }),
+
+  // Alerts
+  getAlerts: () => request<{ rules: AlertRule[] }>('/alerts'),
+  createAlert: (rule: Partial<AlertRule>) =>
+    request<{ rule: AlertRule }>('/alerts', {
+      method: 'POST',
+      body: JSON.stringify(rule),
+    }),
+  deleteAlert: (id: string) => request<{ success: boolean }>(`/alerts/${id}`, { method: 'DELETE' }),
+
+  // Airdrops & Upcoming Waves
+  getAirdrops: (params?: { category?: string; network?: string; riskLevel?: string; search?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.category && params.category !== 'all') query.append('category', params.category);
+    if (params?.network && params.network !== 'all') query.append('network', params.network);
+    if (params?.riskLevel && params.riskLevel !== 'all') query.append('riskLevel', params.riskLevel);
+    if (params?.search) query.append('search', params.search);
+    return request<{ airdrops: any[]; total: number }>(`/airdrops?${query.toString()}`);
+  },
+  getAirdrop: (id: string) => request<{ airdrop: any }>(`/airdrops/${id}`),
+  toggleTrackAirdrop: (id: string, status: string, notes?: string) =>
+    request<{ tracking: any }>(`/airdrops/${id}/track`, {
+      method: 'POST',
+      body: JSON.stringify({ status, notes }),
+    }),
+  toggleAirdropTask: (id: string, taskId: string) =>
+    request<{ isCompleted: boolean; progressPercent: number; userTracking: any }>(
+      `/airdrops/${id}/tasks/toggle`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ taskId }),
+      }
+    ),
+  recordAirdropReward: (id: string, rewardData: any) =>
+    request<{ success: boolean; tracking: any }>(`/airdrops/${id}/reward`, {
+      method: 'POST',
+      body: JSON.stringify(rewardData),
+    }),
+  getAirdropPortfolio: () => request<{ portfolio: any }>('/airdrops/user/portfolio'),
+  getSecurityGuide: () => request<{ guide: any[]; verifiedSafetyRules: string[] }>('/airdrops/security/guide'),
+};
+

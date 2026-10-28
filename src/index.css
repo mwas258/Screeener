@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --color-main-bg: #0B0E14;
+    --color-secondary-bg: #111722;
+    --color-card-surface: #171E2B;
+    --color-elevated-surface: #1D2635;
+    --color-border: #2A3445;
+    --color-primary-gold: #F5C542;
+    --color-pressed-gold: #DDAE2E;
+    --color-primary-text: #F5F7FA;
+    --color-secondary-text: #A4ADBC;
+    --color-disabled-text: #707B8D;
+    --color-positive: #31C48D;
+    --color-negative: #F16C75;
+    --color-warning: #F0A83E;
+    --color-info: #63A7F5;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-main-bg);
+    color: var(--color-primary-text);
+    overflow-x: hidden;
+  }
+}
+
+/* Glassmorphism Surface Utilities */
+.glass-surface {
+  background: rgba(17, 23, 34, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(42, 52, 69, 0.75);
+}
+
+.glass-nav-container {
+  background: rgba(17, 23, 34, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(42, 52, 69, 0.85);
+  box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(245, 197, 66, 0.05);
+}
+
+.glass-tab-bar {
+  background: rgba(17, 23, 34, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(42, 52, 69, 0.8);
+}
+
+.gold-glow {
+  box-shadow: 0 0 24px -4px rgba(245, 197, 66, 0.22);
+}
+
+.gold-glow-subtle {
+  box-shadow: 0 0 16px -2px rgba(245, 197, 66, 0.14);
+}
+
+/* Custom scrollbars for dark theme */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #0B0E14;
+}
+::-webkit-scrollbar-thumb {
+  background: #2A3445;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3A475C;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}

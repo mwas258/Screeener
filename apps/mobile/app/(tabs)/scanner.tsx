@@ -1,0 +1,142 @@
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, TextInput } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Search, AlertCircle, RefreshCw, Bookmark, ArrowUpRight, Coins } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../src/services/api';
+
+const CRYPTO_PAIRS = [
+  { id: 'all', label: 'All Pairs' },
+  { id: 'BTC/USDT', label: 'BTC/USDT' },
+  { id: 'ETH/USDT', label: 'ETH/USDT' },
+  { id: 'SOL/USDT', label: 'SOL/USDT' },
+  { id: 'XRP/USDT', label: 'XRP/USDT' },
+];
+
+export default function ScannerScreen() {
+  const router = useRouter();
+  const [selectedPair, setSelectedPair] = useState('all');
+  const [minSpread, setMinSpread] = useState(0.1);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const { data, isLoading, refetch, isRefetching } = useQuery({
+    queryKey: ['crypto_opportunities_scanner', selectedPair, minSpread],
+    queryFn: () => api.getOpportunities({ sport: selectedPair, minMargin: minSpread }),
+  });
+
+  const opportunities = (data?.opportunities || []).filter((opp: any) =>
+    searchQuery === '' ||
+    opp.pair.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    opp.buyExchange.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    opp.sellExchange.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <View className="flex-1 bg-slate-950">
+      {/* Top Filter and Search Bar */}
+      <View className="px-4 py-3 bg-slate-900 border-b border-slate-800">
+        <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 mb-3">
+          <Search color="#94a3b8" size={16} />
+          <TextInput
+            placeholder="Search pair or exchange (e.g. BTC/USDT)..."
+            placeholderTextColor="#64748b"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            className="flex-1 text-white text-sm ml-2 p-0"
+          />
+        </View>
+
+        {/* Crypto Pairs horizontal selector */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row gap-2">
+          {CRYPTO_PAIRS.map(p => (
+            <TouchableOpacity
+              key={p.id}
+              onPress={() => setSelectedPair(p.id)}
+              className={`px-3 py-1.5 rounded-lg border ${
+                selectedPair === p.id
+                  ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400'
+                  : 'bg-slate-950 border-slate-800 text-slate-400'
+              }`}
+            >
+              <Text className={`text-xs font-semibold ${selectedPair === p.id ? 'text-emerald-400' : 'text-slate-400'}`}>
+                {p.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      {/* Main List */}
+      <ScrollView
+        className="flex-1 px-4 pt-3"
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#10b981" />}
+      >
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-slate-400 text-xs font-medium">
+            Found {opportunities.length} live cross-exchange spreads
+          </Text>
+          <TouchableOpacity onPress={() => refetch()} className="flex-row items-center gap-1">
+            <RefreshCw color="#10b981" size={12} />
+            <Text className="text-emerald-400 text-xs font-medium">Refresh</Text>
+          </TouchableOpacity>
+        </View>
+
+        {opportunities.map((opp: any) => (
+          <TouchableOpacity
+            key={opp.id}
+            activeOpacity={0.85}
+            onPress={() => router.push(`/opportunity/${opp.id}` as any)}
+            className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-3"
+          >
+            <View className="flex-row justify-between items-center mb-1">
+              <View className="flex-row items-center gap-1.5">
+                <Text className="text-white font-bold text-base">{opp.pair}</Text>
+                <View className="bg-slate-800 px-1.5 py-0.2 rounded">
+                  <Text className="text-slate-300 text-[10px] font-mono">SPOT</Text>
+                </View>
+              </View>
+              <View className="bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded">
+                <Text className="text-emerald-400 font-bold text-xs">+{opp.grossSpreadPercent}% Spread</Text>
+              </View>
+            </View>
+
+            {/* Buy and Sell Exchanges Matrix */}
+            <View className="flex-row gap-2 my-2 bg-slate-950 p-2.5 rounded-lg border border-slate-850">
+              <View className="flex-1">
+                <Text className="text-slate-400 text-[10px]">Buy on {opp.buyExchange.name}</Text>
+                <Text className="text-emerald-400 font-mono font-bold text-xs mt-0.5">
+                  ${opp.buyExchange.askPrice.toLocaleString()}
+                </Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-400 text-[10px]">Sell on {opp.sellExchange.name}</Text>
+                <Text className="text-emerald-400 font-mono font-bold text-xs mt-0.5">
+                  ${opp.sellExchange.bidPrice.toLocaleString()}
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-center justify-between pt-1">
+              <Text className="text-slate-400 text-[11px]">
+                Est. Net ROI: <Text className="text-white font-bold font-mono">+{opp.netSpreadPercent}%</Text>
+              </Text>
+              <Text className="text-emerald-400 text-xs font-semibold">
+                Open Calculator →
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+
+        {opportunities.length === 0 && !isLoading && (
+          <View className="bg-slate-900 border border-slate-800 rounded-xl p-8 items-center mt-6">
+            <AlertCircle color="#64748b" size={32} />
+            <Text className="text-white font-bold text-sm mt-3">No Arbitrage Found</Text>
+            <Text className="text-slate-400 text-xs text-center mt-1">
+              No cross-exchange spread currently exceeds the threshold. Try lowering the minimum spread or checking back shortly.
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}

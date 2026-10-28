@@ -1,0 +1,110 @@
+import React from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { useRouter } from 'expo-router';
+import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
+import { api, removeAuthToken } from '../../src/services/api';
+
+export default function ProfileScreen() {
+  const router = useRouter();
+
+  const { data, refetch } = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.getMe(),
+  });
+
+  const user = data?.user;
+  const isPro = user?.subscription?.tier === 'pro';
+
+  const handleLogout = async () => {
+    await removeAuthToken();
+    Alert.alert('Logged Out', 'You have been logged out securely.');
+    refetch();
+  };
+
+  return (
+    <ScrollView className="flex-1 bg-slate-950 px-4 pt-4">
+      {/* User Info Card */}
+      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-4">
+        <View className="flex-row items-center gap-3">
+          <View className="w-12 h-12 rounded-full bg-slate-800 border border-slate-700 items-center justify-center">
+            <User color="#38bdf8" size={24} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-white font-bold text-base">{user?.displayName || 'Arbitrage Pro Trader'}</Text>
+            <Text className="text-slate-400 text-xs">{user?.email || 'trader@arbitragefinder.pro'}</Text>
+          </View>
+          <View className={`px-2.5 py-1 rounded-full border ${isPro ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-slate-800 border-slate-700'}`}>
+            <Text className={`text-xs font-bold ${isPro ? 'text-emerald-400' : 'text-slate-300'}`}>
+              {(user?.subscription?.tier || 'Free').toUpperCase()}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Subscription Status Card */}
+      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-4">
+        <View className="flex-row items-center justify-between mb-3">
+          <View className="flex-row items-center gap-2">
+            <Sparkles color="#10b981" size={18} />
+            <Text className="text-white font-bold text-sm">Membership & Billing</Text>
+          </View>
+          <Text className="text-emerald-400 text-xs font-medium">
+            {user?.subscription?.status === 'active' ? 'Active' : 'Expired'}
+          </Text>
+        </View>
+
+        <Text className="text-slate-300 text-xs mb-3">
+          {isPro
+            ? 'Your Pro Yearly plan gives you 5s real-time odds, M-Pesa automated receipts, and unlimited alert rules.'
+            : 'Upgrade to Normal or Pro to access all bookmakers, high-margin arbs, and automated M-Pesa / Wise payments.'}
+        </Text>
+
+        <TouchableOpacity
+          onPress={() => router.push('/subscription' as any)}
+          className="bg-emerald-500 rounded-xl py-3 items-center flex-row justify-center gap-2"
+        >
+          <CreditCard color="#ffffff" size={16} />
+          <Text className="text-white font-bold text-sm">
+            {isPro ? 'Manage Subscription' : 'Upgrade Plan (Save 10% Yearly)'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Settings / Actions */}
+      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-2 mb-6">
+        <TouchableOpacity
+          onPress={() => router.push('/alerts' as any)}
+          className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
+        >
+          <View className="flex-row items-center gap-3">
+            <Bell color="#94a3b8" size={18} />
+            <Text className="text-white text-sm font-medium">Alert Rules</Text>
+          </View>
+          <Text className="text-slate-500 text-xs">→</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => router.push('/subscription' as any)}
+          className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
+        >
+          <View className="flex-row items-center gap-3">
+            <Smartphone color="#10b981" size={18} />
+            <Text className="text-white text-sm font-medium">Safaricom M-Pesa Buy Goods</Text>
+          </View>
+          <Text className="text-slate-500 text-xs">→</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={handleLogout}
+          className="flex-row items-center justify-between p-3"
+        >
+          <View className="flex-row items-center gap-3">
+            <LogOut color="#ef4444" size={18} />
+            <Text className="text-rose-400 text-sm font-medium">Sign Out</Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+}
