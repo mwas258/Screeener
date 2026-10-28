@@ -19,6 +19,13 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const socialLoginSchema = z.object({
+  // Signed OIDC ID token issued by Google or Apple
+  idToken: z.string().min(20, 'Missing identity token').max(8192),
+  // Apple only returns the user's name on first authorization; the client forwards it
+  displayName: z.string().min(1).max(50).optional(),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
 });

@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
+import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import {
   TrendingUp,
   Calculator,
@@ -84,7 +85,37 @@ export default function App() {
 
   // User & Subscription State
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [token] = useState<string>('usr_demo_pro_101');
+  const TOKEN_STORAGE_KEY = 'afp_token';
+  const [token, setToken] = useState<string>(() => {
+    try {
+      return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleAuthenticated = ({ token: newToken, user }: AuthenticatedPayload) => {
+    try {
+      localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    } catch {
+      /* storage unavailable (private mode): session lasts until reload */
+    }
+    setUserProfile(user);
+    setToken(newToken);
+  };
+
+  const handleSignOut = () => {
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    // Google may auto-select the last account on the next visit; disable that after an explicit sign-out.
+    (window as any).google?.accounts?.id?.disableAutoSelect?.();
+    setUserProfile(null);
+    setToken('');
+    setActiveProfileDialog(null);
+  };
 
   // Crypto Calculator State
   const [calcPair, setCalcPair] = useState<string>('BTC/USDT');
@@ -208,6 +239,9 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setUserProfile(data.user);
+      } else if (res.status === 401) {
+        // Expired or invalid session: send the user back to the sign-in page
+        handleSignOut();
       }
     } catch (err) {
       console.error('Failed to fetch user:', err);
@@ -236,6 +270,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!token) return; // signed out: nothing to load behind the auth page
     fetchOpportunities();
     fetchExchanges();
     fetchMe();
@@ -328,6 +363,11 @@ export default function App() {
   });
 
   const topArb = opportunities[0];
+
+  // Authentication gate: everything below requires a signed-in session
+  if (!token) {
+    return <AuthPage onAuthenticated={handleAuthenticated} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#0B0E14] text-[#F5F7FA] flex flex-col font-sans selection:bg-[#F5C542]/20 selection:text-[#F5C542]">
@@ -2256,14 +2296,10 @@ export default function App() {
 
             {activeProfileDialog === 'signout' && (
               <div className="space-y-3 text-xs text-[#A4ADBC] text-center py-2">
-                <p>Are you sure you want to sign out of your Pro account?</p>
+                <p>Are you sure you want to sign out?</p>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => {
-                      setAlertBanner('Signed out of demo session.');
-                      setTimeout(() => setAlertBanner(null), 3000);
-                      setActiveProfileDialog(null);
-                    }}
+                    onClick={handleSignOut}
                     className="flex-1 py-2.5 bg-[#F16C75] hover:bg-[#F16C75]/90 text-white font-bold rounded-xl"
                   >
                     Confirm Sign Out
