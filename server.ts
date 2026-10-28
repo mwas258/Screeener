@@ -27,6 +27,7 @@ import {
 import {
   registerSchema,
   loginSchema,
+  socialLoginSchema,
   calculationInputSchema,
   mpesaInitiateSchema,
   wiseInitiateSchema,
@@ -39,8 +40,16 @@ import {
   hashPassword,
   generateToken,
   verifyToken,
+  verifyPassword,
+  toPublicUser,
+  findOrCreateSocialUser,
   StoredUser,
 } from './apps/api/src/services/auth-service';
+import {
+  getSocialConfig,
+  verifySocialIdToken,
+  SocialProvider,
+} from './apps/api/src/services/social-auth';
 import {
   getArbitrageOpportunities,
   getOpportunityById,
@@ -132,6 +141,23 @@ function optionalAuthMiddleware(req: Request, res: Response, next: NextFunction)
   next();
 }
 
+// Minimal in-memory rate limiter for credential endpoints (10 attempts / 15 min / IP)
+const authAttempts = new Map<string, { count: number; resetAt: number }>();
+function authRateLimit(req: Request, res: Response, next: NextFunction) {
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const entry = authAttempts.get(key);
+  if (!entry || entry.resetAt < now) {
+    authAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    return next();
+  }
+  if (++entry.count > 10) {
+    res.setHeader('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
+    return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+  }
+  next();
+}
+
 // -------------------------------------------------------------
 // 1. Health & System Status
 // -------------------------------------------------------------
@@ -153,7 +179,7 @@ app.get('/api/health', (req, res) => {
 // -------------------------------------------------------------
 // 2. Authentication Endpoints
 // -------------------------------------------------------------
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', authRateLimit, (req, res) => {
   const parseResult = registerSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({ error: (parseResult.error as any).issues?.[0]?.message || 'Invalid registration data' });
@@ -176,7 +202,8 @@ app.post('/api/auth/register', (req, res) => {
     displayName,
     role: 'customer',
     createdAt: new Date().toISOString(),
-    emailVerified: true,
+    emailVerified: false, // password sign-ups are unverified until an email flow exists
+    authProviders: [],
     subscription: {
       id: `sub_${Date.now()}`,
       userId: '',
@@ -214,7 +241,7 @@ app.post('/api/auth/register', (req, res) => {
   });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', authRateLimit, (req, res) => {
   const parseResult = loginSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({ error: 'Email and password required' });
@@ -227,35 +254,46 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
-  const computedHash = hashPassword(password, user.passwordSalt);
-  if (computedHash !== user.passwordHash) {
+  if (!user.passwordHash && user.authProviders?.length) {
+    const names = user.authProviders.map(p => (p === 'google' ? 'Google' : 'Apple')).join(' or ');
+    return res.status(401).json({ error: `This account uses ${names} sign-in. Please continue with ${names}.` });
+  }
+
+  if (!verifyPassword(user, password)) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
-  const token = generateToken(user);
-  res.json({
-    token,
-    user: {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      role: user.role,
-      subscription: user.subscription,
-      preferences: user.preferences,
-    },
-  });
+  res.json({ token: generateToken(user), user: toPublicUser(user) });
 });
+
+// Social sign-in: which providers are configured (client IDs are public by design)
+app.get('/api/auth/providers', (req, res) => {
+  res.json(getSocialConfig());
+});
+
+async function handleSocialLogin(provider: SocialProvider, req: Request, res: Response) {
+  const parsed = socialLoginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: (parsed.error as any).issues?.[0]?.message || 'Invalid sign-in request' });
+  }
+  try {
+    const profile = await verifySocialIdToken(provider, parsed.data.idToken);
+    const { user, isNew } = findOrCreateSocialUser(profile, parsed.data.displayName);
+    res.status(isNew ? 201 : 200).json({ token: generateToken(user), user: toPublicUser(user), isNew });
+  } catch (err: any) {
+    const notConfigured = /not configured/.test(err?.message || '');
+    res.status(notConfigured ? 503 : 401).json({ error: err?.message || 'Social sign-in failed' });
+  }
+}
+
+app.post('/api/auth/google', authRateLimit, (req, res) => handleSocialLogin('google', req, res));
+app.post('/api/auth/apple', authRateLimit, (req, res) => handleSocialLogin('apple', req, res));
 
 app.get('/api/auth/me', authMiddleware, (req, res) => {
   const user: StoredUser = (req as any).user;
   res.json({
     user: {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      role: user.role,
-      subscription: user.subscription,
-      preferences: user.preferences,
+      ...toPublicUser(user),
       savedCount: user.savedOpportunities.length,
     },
   });

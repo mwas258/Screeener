@@ -5,6 +5,7 @@
 
 import crypto from 'crypto';
 import { UserProfile, UserSubscription, SubscriptionTier } from '../../../../packages/shared/src/types';
+import type { SocialProfile } from './social-auth';
 
 // In-memory persistent state for sessions & fallback storage
 export interface StoredUser {
@@ -19,6 +20,9 @@ export interface StoredUser {
   subscription: UserSubscription;
   preferences: UserProfile['preferences'];
   savedOpportunities: string[];
+  /** Linked social identity providers, e.g. ['google', 'apple'] */
+  authProviders?: string[];
+  avatarUrl?: string;
 }
 
 const JWT_SECRET = process.env.JWT_SECRET || 'arbitrage-finder-pro-secure-jwt-secret-2026';
@@ -28,6 +32,17 @@ export const usersStore: Map<string, StoredUser> = new Map();
 
 export function hashPassword(password: string, salt: string): string {
   return crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
+}
+
+/**
+ * Constant-time password check. Social-only accounts have no password
+ * (empty hash) and can never match.
+ */
+export function verifyPassword(user: StoredUser, password: string): boolean {
+  if (!user.passwordHash || !user.passwordSalt) return false;
+  const expected = Buffer.from(user.passwordHash, 'hex');
+  const actual = Buffer.from(hashPassword(password, user.passwordSalt), 'hex');
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
 export function generateToken(user: StoredUser): string {
@@ -120,4 +135,80 @@ export function getUserById(id: string): StoredUser | undefined {
   }
 
   return user;
+}
+
+/** Public, client-safe view of a user (never includes hashes/salts). */
+export function toPublicUser(user: StoredUser) {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    subscription: user.subscription,
+    preferences: user.preferences,
+    avatarUrl: user.avatarUrl,
+    authProviders: user.authProviders || [],
+  };
+}
+
+/**
+ * Finds or creates the account for a verified social identity.
+ *
+ * - Existing account with the same email: the provider is linked. If that
+ *   account was created with a password but its email was never verified, the
+ *   password is revoked, so someone who pre-registered a victim's email
+ *   cannot keep access after the real owner signs in with Google/Apple.
+ * - No account: a new free-tier, password-less account is created.
+ */
+export function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?: string): { user: StoredUser; isNew: boolean } {
+  const existing = getUserByEmail(profile.email);
+
+  if (existing) {
+    if (!existing.emailVerified && existing.passwordHash) {
+      existing.passwordHash = '';
+      existing.passwordSalt = '';
+    }
+    existing.emailVerified = true;
+    existing.authProviders = Array.from(new Set([...(existing.authProviders || []), profile.provider]));
+    if (!existing.avatarUrl && profile.picture) existing.avatarUrl = profile.picture;
+    usersStore.set(existing.id, existing);
+    return { user: getUserById(existing.id)!, isNew: false };
+  }
+
+  const id = `usr_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+  const fallbackName = profile.email.split('@')[0];
+  const displayName = (profile.name || displayNameHint || fallbackName).trim().slice(0, 50) || fallbackName;
+
+  const user: StoredUser = {
+    id,
+    email: profile.email,
+    passwordSalt: '',
+    passwordHash: '',
+    displayName: displayName.length >= 2 ? displayName : fallbackName,
+    role: 'customer',
+    createdAt: new Date().toISOString(),
+    emailVerified: true,
+    subscription: {
+      id: `sub_${Date.now()}`,
+      userId: id,
+      tier: 'free',
+      billingPeriod: 'monthly',
+      status: 'active',
+      startsAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
+      autoRenew: false,
+    },
+    preferences: {
+      defaultCurrency: 'USD',
+      defaultTradeCapital: 1000,
+      minSpreadFilter: 0.1,
+      soundAlerts: true,
+      theme: 'dark',
+    },
+    savedOpportunities: [],
+    authProviders: [profile.provider],
+    avatarUrl: profile.picture,
+  };
+  usersStore.set(id, user);
+  return { user, isNew: true };
 }
