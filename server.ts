@@ -35,7 +35,6 @@ import {
   alertRuleSchema,
 } from './packages/shared/src/validation';
 import {
-  usersStore,
   getUserById,
   getUserByEmail,
   hashPassword,
@@ -44,6 +43,8 @@ import {
   verifyPassword,
   toPublicUser,
   findOrCreateSocialUser,
+  createUser,
+  saveUser,
   StoredUser,
 } from './apps/api/src/services/auth-service';
 import {
@@ -97,6 +98,7 @@ import {
   getYesterdayUtcDate,
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service';
+import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types';
 
@@ -113,8 +115,29 @@ app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf;
 const alertRulesStore: Map<string, AlertRule[]> = new Map();
 const notificationsStore: Map<string, InAppNotification[]> = new Map();
 
+// Map any failure to a safe HTTP response. Database problems are 503 ("try again"), never a silent fallback to
+// memory (that would create accounts that vanish) and never a crash: an unhandled rejection kills Node.
+function sendServerError(res: Response, err: unknown) {
+  if (res.headersSent) return;
+  if (err instanceof DbConflictError) {
+    return res.status(409).json({ error: 'That record already exists' });
+  }
+  if (err instanceof DbError) {
+    console.error('[database]', err.message);
+    return res.status(503).json({ error: 'Account service is temporarily unavailable. Please try again shortly.' });
+  }
+  console.error('[server]', err);
+  res.status(500).json({ error: 'Unexpected server error' });
+}
+
+// Express 4 does not catch rejected promises from async handlers; this wrapper does.
+const wrap =
+  (fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown> | unknown) =>
+  (req: Request, res: Response, next: NextFunction) =>
+    Promise.resolve(fn(req, res, next)).catch(err => sendServerError(res, err));
+
 // Helper to extract authenticated user from Bearer header
-function authMiddleware(req: Request, res: Response, next: NextFunction) {
+async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Unauthorized: Missing or invalid token' });
@@ -126,7 +149,12 @@ function authMiddleware(req: Request, res: Response, next: NextFunction) {
     return res.status(401).json({ error: 'Unauthorized: Session expired or invalid' });
   }
 
-  const user = getUserById(payload.userId);
+  let user: StoredUser | undefined;
+  try {
+    user = await getUserById(payload.userId);
+  } catch (err) {
+    return sendServerError(res, err);
+  }
   if (!user) {
     return res.status(401).json({ error: 'Unauthorized: User account not found' });
   }
@@ -136,15 +164,16 @@ function authMiddleware(req: Request, res: Response, next: NextFunction) {
 }
 
 // Optional auth helper (for public scanner with tier personalization)
-function optionalAuthMiddleware(req: Request, res: Response, next: NextFunction) {
+async function optionalAuthMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    const payload = verifyToken(token);
+    const payload = verifyToken(authHeader.substring(7));
     if (payload) {
-      const user = getUserById(payload.userId);
-      if (user) {
-        (req as any).user = user;
+      try {
+        const user = await getUserById(payload.userId);
+        if (user) (req as any).user = user;
+      } catch (err) {
+        return sendServerError(res, err);
       }
     }
   }
@@ -167,18 +196,17 @@ function adminMiddleware(req: Request, res: Response, next: NextFunction) {
 // -------------------------------------------------------------
 // 1. Health & System Status
 // -------------------------------------------------------------
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'healthy',
+app.get('/api/health', wrap(async (req, res) => {
+  const db = await getDbStatus();
+  res.status(db.connected ? 200 : 503).json({
+    status: db.connected ? 'healthy' : 'degraded',
     name: 'Arbitrage Finder Pro API',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
-    // Honest storage report: users and payments live in process memory and are lost on restart/redeploy.
+    // Honest storage report: 'in-memory' means accounts and payments are lost on restart/redeploy.
+    database: db,
     auth: {
-      storage: 'in-memory',
-      persistent: false,
-      registeredUsers: usersStore.size,
       jwtSecretFromEnv: Boolean(process.env.JWT_SECRET),
       googleConfigured: getSocialConfig().google.enabled,
       appleConfigured: getSocialConfig().apple.enabled,
@@ -189,12 +217,12 @@ app.get('/api/health', (req, res) => {
       wiseEnabled: wiseConfig.isLiveConfigured,
     },
   });
-});
+}));
 
 // -------------------------------------------------------------
 // 2. Authentication Endpoints
 // -------------------------------------------------------------
-app.post('/api/auth/register', authRateLimit, (req, res) => {
+app.post('/api/auth/register', authRateLimit, wrap(async (req, res) => {
   const parseResult = registerSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({ error: (parseResult.error as any).issues?.[0]?.message || 'Invalid registration data' });
@@ -202,7 +230,7 @@ app.post('/api/auth/register', authRateLimit, (req, res) => {
 
   const { email, password, displayName } = parseResult.data;
 
-  if (getUserByEmail(email)) {
+  if (await getUserByEmail(email)) {
     return res.status(409).json({ error: 'An account with this email already exists' });
   }
 
@@ -240,30 +268,26 @@ app.post('/api/auth/register', authRateLimit, (req, res) => {
   };
   newUser.subscription.userId = newUser.id;
 
-  usersStore.set(newUser.id, newUser);
+  try {
+    await createUser(newUser); // unique email enforced by the database even if two sign-ups race
+  } catch (err) {
+    if (err instanceof DbConflictError) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+    throw err;
+  }
 
-  const token = generateToken(newUser);
-  res.status(201).json({
-    token,
-    user: {
-      id: newUser.id,
-      email: newUser.email,
-      displayName: newUser.displayName,
-      role: newUser.role,
-      subscription: newUser.subscription,
-      preferences: newUser.preferences,
-    },
-  });
-});
+  res.status(201).json({ token: generateToken(newUser), user: toPublicUser(newUser) });
+}));
 
-app.post('/api/auth/login', authRateLimit, (req, res) => {
+app.post('/api/auth/login', authRateLimit, wrap(async (req, res) => {
   const parseResult = loginSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({ error: 'Email and password required' });
   }
 
   const { email, password } = parseResult.data;
-  const user = getUserByEmail(email);
+  const user = await getUserByEmail(email);
 
   if (!user) {
     return res.status(401).json({ error: 'Invalid email or password' });
@@ -279,7 +303,7 @@ app.post('/api/auth/login', authRateLimit, (req, res) => {
   }
 
   res.json({ token: generateToken(user), user: toPublicUser(user) });
-});
+}));
 
 // Social sign-in: which providers are configured (client IDs are public by design)
 app.get('/api/auth/providers', (req, res) => {
@@ -293,9 +317,10 @@ async function handleSocialLogin(provider: SocialProvider, req: Request, res: Re
   }
   try {
     const profile = await verifySocialIdToken(provider, parsed.data.idToken);
-    const { user, isNew } = findOrCreateSocialUser(profile, parsed.data.displayName);
+    const { user, isNew } = await findOrCreateSocialUser(profile, parsed.data.displayName);
     res.status(isNew ? 201 : 200).json({ token: generateToken(user), user: toPublicUser(user), isNew });
   } catch (err: any) {
+    if (err instanceof DbError) return sendServerError(res, err);
     const notConfigured = /not configured/.test(err?.message || '');
     res.status(notConfigured ? 503 : 401).json({ error: err?.message || 'Social sign-in failed' });
   }
@@ -314,15 +339,15 @@ app.get('/api/auth/me', authMiddleware, (req, res) => {
   });
 });
 
-app.put('/api/profile/preferences', authMiddleware, (req, res) => {
+app.put('/api/profile/preferences', authMiddleware, wrap(async (req, res) => {
   const user: StoredUser = (req as any).user;
   const { preferences } = req.body;
   if (preferences && typeof preferences === 'object') {
     user.preferences = { ...user.preferences, ...preferences };
-    usersStore.set(user.id, user);
+    await saveUser(user);
   }
   res.json({ preferences: user.preferences });
-});
+}));
 
 // -------------------------------------------------------------
 // 3. Crypto Arbitrage Scanner & Exchanges Endpoints
@@ -426,7 +451,7 @@ app.get('/api/watchlist', authMiddleware, (req, res) => {
   res.json({ watchlist: items, count: items.length });
 });
 
-app.post('/api/watchlist/:id', authMiddleware, (req, res) => {
+app.post('/api/watchlist/:id', authMiddleware, wrap(async (req, res) => {
   const user: StoredUser = (req as any).user;
   const oppId = req.params.id;
   const opp = getOpportunityById(oppId);
@@ -441,19 +466,19 @@ app.post('/api/watchlist/:id', authMiddleware, (req, res) => {
       });
     }
     user.savedOpportunities.push(oppId);
-    usersStore.set(user.id, user);
+    await saveUser(user);
   }
 
   res.json({ saved: true, count: user.savedOpportunities.length });
-});
+}));
 
-app.delete('/api/watchlist/:id', authMiddleware, (req, res) => {
+app.delete('/api/watchlist/:id', authMiddleware, wrap(async (req, res) => {
   const user: StoredUser = (req as any).user;
   const oppId = req.params.id;
   user.savedOpportunities = user.savedOpportunities.filter(id => id !== oppId);
-  usersStore.set(user.id, user);
+  await saveUser(user);
   res.json({ saved: false, count: user.savedOpportunities.length });
-});
+}));
 
 // -------------------------------------------------------------
 // 6. Subscriptions & Canonical Pricing
@@ -485,6 +510,7 @@ app.post('/api/payments/mpesa/initiate', authMiddleware, async (req, res) => {
     });
     res.json(result);
   } catch (err: any) {
+    if (err instanceof DbError) return sendServerError(res, err);
     res.status(500).json({ error: err.message || 'Failed to initiate M-Pesa payment' });
   }
 });
@@ -500,16 +526,16 @@ app.get('/api/payments/config', (req, res) => {
 });
 
 // Polled by the client while a payment is pending; only the owner can see it
-app.get('/api/payments/:ref/status', authMiddleware, (req, res) => {
+app.get('/api/payments/:ref/status', authMiddleware, wrap(async (req, res) => {
   const user: StoredUser = (req as any).user;
-  const status = getPaymentStatusForUser(user.id, req.params.ref);
+  const status = await getPaymentStatusForUser(user.id, req.params.ref);
   if (!status) return res.status(404).json({ error: 'Payment not found' });
   res.json({ payment: status, subscription: user.subscription });
-});
+}));
 
 // Safaricom Daraja Webhook Callback
 // Safaricom does not sign callbacks, so the callback URL registered with Daraja carries DARAJA_CALLBACK_SECRET.
-app.post('/api/payments/mpesa/callback', (req, res) => {
+app.post('/api/payments/mpesa/callback', wrap(async (req, res) => {
   const expected = process.env.DARAJA_CALLBACK_SECRET || '';
   const given = typeof req.query.secret === 'string' ? req.query.secret : '';
   const a = Buffer.from(given);
@@ -518,13 +544,13 @@ app.post('/api/payments/mpesa/callback', (req, res) => {
   if (!secretOk) {
     return res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
   }
-  handleDarajaCallback(req.body);
-  // Always acknowledge a valid callback so Safaricom does not retry
+  // If storing the result fails, wrap() answers 5xx so the callback is not silently dropped.
+  await handleDarajaCallback(req.body);
   res.status(200).json({ ResultCode: 0, ResultDesc: 'Callback received successfully' });
-});
+}));
 
 // Sandbox-only: fake the customer's PIN entry. Disabled in production and limited to the payment's owner.
-app.post('/api/payments/mpesa/simulate-pin', authMiddleware, (req, res) => {
+app.post('/api/payments/mpesa/simulate-pin', authMiddleware, wrap(async (req, res) => {
   if (!isPaymentSimulationAllowed()) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -535,12 +561,13 @@ app.post('/api/payments/mpesa/simulate-pin', authMiddleware, (req, res) => {
   }
 
   try {
-    const result = simulateMpesaPinAuthorization(checkoutRequestId, approve, user.id);
+    const result = await simulateMpesaPinAuthorization(checkoutRequestId, approve, user.id);
     res.json(result);
   } catch (err: any) {
+    if (err instanceof DbError) return sendServerError(res, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
 // -------------------------------------------------------------
 // 8. Genuine Wise Payment Integration
@@ -561,18 +588,19 @@ app.post('/api/payments/wise/initiate', authMiddleware, async (req, res) => {
     });
     res.json(result);
   } catch (err: any) {
+    if (err instanceof DbError) return sendServerError(res, err);
     res.status(500).json({ error: err.message || 'Failed to initiate Wise payment' });
   }
 });
 
 // Wise Webhook
-app.post('/api/payments/wise/webhook', (req, res) => {
+app.post('/api/payments/wise/webhook', wrap(async (req, res) => {
   if (!verifyWiseSignature((req as any).rawBody, req.header('x-signature-sha256'))) {
     return res.status(401).json({ success: false, message: 'Invalid webhook signature' });
   }
-  const result = handleWiseWebhook(req.body);
+  const result = await handleWiseWebhook(req.body);
   res.json(result);
-});
+}));
 
 // -------------------------------------------------------------
 // 9. Alert Rules & Notifications
@@ -1157,6 +1185,19 @@ async function startServer() {
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
+  }
+
+  const db = await getDbStatus(true);
+  if (!isDbEnabled()) {
+    console.warn(
+      `[storage] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set: using IN-MEMORY storage. Accounts and payments are lost on restart.${
+        process.env.NODE_ENV === 'production' ? ' THIS IS NOT SAFE FOR PRODUCTION.' : ''
+      }`
+    );
+  } else if (!db.connected) {
+    console.error(`[storage] Supabase is configured but not usable: ${db.error}`);
+  } else {
+    console.log('[storage] Supabase Postgres connected (accounts and payments are persistent).');
   }
 
   app.listen(PORT, '0.0.0.0', () => {

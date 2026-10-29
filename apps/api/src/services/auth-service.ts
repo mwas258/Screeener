@@ -6,6 +6,7 @@
 import crypto from 'crypto';
 import { UserProfile, UserSubscription, SubscriptionTier } from '../../../../packages/shared/src/types';
 import type { SocialProfile } from './social-auth';
+import { isDbEnabled, dbSelect, dbInsert, dbUpsert, DbConflictError } from './db';
 
 // In-memory persistent state for sessions & fallback storage
 export interface StoredUser {
@@ -97,7 +98,7 @@ export function verifyToken(token: string): { userId: string; email: string; rol
 // Initialize default test account
 export function seedDefaultUsers() {
   // The demo account has a published password, so it must never exist in production.
-  if (process.env.NODE_ENV !== 'production' && usersStore.size === 0) {
+  if (process.env.NODE_ENV !== 'production' && !isDbEnabled() && usersStore.size === 0) {
     const salt = crypto.randomBytes(16).toString('hex');
     const demoUser: StoredUser = {
       id: 'usr_demo_pro_101',
@@ -133,17 +134,90 @@ export function seedDefaultUsers() {
 
 seedDefaultUsers();
 
-export function getUserByEmail(email: string): StoredUser | undefined {
-  for (const user of usersStore.values()) {
-    if (user.email.toLowerCase() === email.toLowerCase()) return user;
-  }
-  return undefined;
+// ---------------------------------------------------------------------------
+// User repository: Supabase Postgres when configured, in-memory otherwise.
+// `usersStore` is a read-through cache. Entries are refreshed from the database after
+// CACHE_TTL_MS so that changes made by another server instance (e.g. a payment callback
+// that upgraded a plan) show up quickly, and objects are updated in place so references stay valid.
+// ---------------------------------------------------------------------------
+
+const CACHE_TTL_MS = 10_000;
+const cachedAt = new Map<string, number>();
+
+function userToRow(u: StoredUser) {
+  return {
+    id: u.id,
+    email: u.email.toLowerCase(),
+    password_hash: u.passwordHash || '',
+    password_salt: u.passwordSalt || '',
+    display_name: u.displayName,
+    role: u.role,
+    email_verified: u.emailVerified,
+    auth_providers: u.authProviders || [],
+    avatar_url: u.avatarUrl ?? null,
+    subscription: u.subscription,
+    preferences: u.preferences,
+    saved_opportunities: u.savedOpportunities || [],
+    created_at: u.createdAt,
+    updated_at: new Date().toISOString(),
+  };
 }
 
-export function getUserById(id: string): StoredUser | undefined {
-  const user = usersStore.get(id);
+function rowToUser(r: any): StoredUser {
+  return {
+    id: r.id,
+    email: r.email,
+    passwordHash: r.password_hash || '',
+    passwordSalt: r.password_salt || '',
+    displayName: r.display_name,
+    role: r.role === 'admin' ? 'admin' : 'customer',
+    createdAt: r.created_at,
+    emailVerified: Boolean(r.email_verified),
+    subscription: r.subscription,
+    preferences: r.preferences,
+    savedOpportunities: Array.isArray(r.saved_opportunities) ? r.saved_opportunities : [],
+    authProviders: Array.isArray(r.auth_providers) ? r.auth_providers : [],
+    avatarUrl: r.avatar_url ?? undefined,
+  };
+}
+
+/** Put a database user into the cache, updating an existing object in place. */
+function cacheUser(fresh: StoredUser): StoredUser {
+  const existing = usersStore.get(fresh.id);
+  const target = existing ? Object.assign(existing, fresh) : fresh;
+  usersStore.set(target.id, target);
+  cachedAt.set(target.id, Date.now());
+  return target;
+}
+
+export async function getUserByEmail(email: string): Promise<StoredUser | undefined> {
+  const wanted = email.trim().toLowerCase();
+  for (const user of usersStore.values()) {
+    if (user.email.toLowerCase() === wanted) {
+      if (isDbEnabled() && Date.now() - (cachedAt.get(user.id) || 0) > CACHE_TTL_MS) break; // refresh below
+      return user;
+    }
+  }
+  if (!isDbEnabled()) return undefined;
+  const rows = await dbSelect('app_users', { email: wanted });
+  return rows[0] ? cacheUser(rowToUser(rows[0])) : undefined;
+}
+
+export async function getUserById(id: string): Promise<StoredUser | undefined> {
+  let user = usersStore.get(id);
+
+  if (isDbEnabled() && (!user || Date.now() - (cachedAt.get(id) || 0) > CACHE_TTL_MS)) {
+    const rows = await dbSelect('app_users', { id });
+    if (rows[0]) {
+      user = cacheUser(rowToUser(rows[0]));
+    } else {
+      usersStore.delete(id); // deleted elsewhere
+      cachedAt.delete(id);
+      return undefined;
+    }
+  }
   if (!user) return undefined;
-  
+
   // Check subscription expiry server-side
   if (user.subscription.status === 'active' && user.subscription.expiresAt) {
     const expDate = new Date(user.subscription.expiresAt).getTime();
@@ -153,6 +227,49 @@ export function getUserById(id: string): StoredUser | undefined {
     }
   }
 
+  return user;
+}
+
+/** Create a brand-new account. Throws DbConflictError if the email is already registered. */
+export async function createUser(user: StoredUser): Promise<StoredUser> {
+  user.email = user.email.toLowerCase();
+  if (isDbEnabled()) {
+    await dbInsert('app_users', userToRow(user)); // unique index enforces one account per email, even across instances
+  } else if (await getUserByEmail(user.email)) {
+    throw new DbConflictError('An account with this email already exists');
+  }
+  usersStore.set(user.id, user);
+  cachedAt.set(user.id, Date.now());
+  return user;
+}
+
+/** Persist changes to an existing account (profile, subscription, saved items, linked providers). */
+export async function saveUser(user: StoredUser): Promise<void> {
+  if (isDbEnabled()) await dbUpsert('app_users', userToRow(user), 'id');
+  usersStore.set(user.id, user);
+  cachedAt.set(user.id, Date.now());
+}
+
+/** Activate a paid plan on an account. Shared by M-Pesa and Wise so both behave identically. */
+export async function activateSubscription(
+  userId: string,
+  plan: { tier: SubscriptionTier; billingPeriod: 'monthly' | 'yearly'; paymentId: string }
+): Promise<StoredUser | undefined> {
+  const user = await getUserById(userId);
+  if (!user) return undefined;
+  const durationDays = plan.billingPeriod === 'yearly' ? 365 : 30;
+  user.subscription = {
+    id: `sub_${Date.now()}`,
+    userId: user.id,
+    tier: plan.tier,
+    billingPeriod: plan.billingPeriod,
+    status: 'active',
+    startsAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString(),
+    autoRenew: false,
+    lastPaymentId: plan.paymentId,
+  };
+  await saveUser(user);
   return user;
 }
 
@@ -179,8 +296,8 @@ export function toPublicUser(user: StoredUser) {
  *   cannot keep access after the real owner signs in with Google/Apple.
  * - No account: a new free-tier, password-less account is created.
  */
-export function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?: string): { user: StoredUser; isNew: boolean } {
-  const existing = getUserByEmail(profile.email);
+export async function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?: string): Promise<{ user: StoredUser; isNew: boolean }> {
+  const existing = await getUserByEmail(profile.email);
 
   if (existing) {
     if (!existing.emailVerified && existing.passwordHash) {
@@ -191,8 +308,8 @@ export function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?:
     existing.role = roleForEmail(existing.email, true);
     existing.authProviders = Array.from(new Set([...(existing.authProviders || []), profile.provider]));
     if (!existing.avatarUrl && profile.picture) existing.avatarUrl = profile.picture;
-    usersStore.set(existing.id, existing);
-    return { user: getUserById(existing.id)!, isNew: false };
+    await saveUser(existing);
+    return { user: (await getUserById(existing.id)) || existing, isNew: false };
   }
 
   const id = `usr_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
@@ -229,6 +346,15 @@ export function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?:
     authProviders: [profile.provider],
     avatarUrl: profile.picture,
   };
-  usersStore.set(id, user);
+  try {
+    await createUser(user);
+  } catch (err) {
+    // Two sign-ins for the same new email raced: the other one won, so link to that account instead.
+    if (err instanceof DbConflictError) {
+      const winner = await getUserByEmail(profile.email);
+      if (winner) return findOrCreateSocialUser(profile, displayNameHint);
+    }
+    throw err;
+  }
   return { user, isNew: true };
 }

@@ -74,7 +74,25 @@ All canonical pricing is enforced on the server:
 
 ---
 
-## 6. How to Run & Verify
+## 6. Database setup (Supabase Postgres)
+
+Accounts and payment records are stored in Supabase Postgres; login/sign-up logic (password hashing, signed sessions,
+Google and Apple sign-in) stays in this app.
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor > New query**, paste `supabase/migrations/001_users_and_payments.sql`, and run it (safe to re-run).
+   It creates `app_users` and `payment_attempts`, enforces one account per email, one use per M-Pesa receipt, and turns on
+   Row Level Security so the public anon key can read nothing.
+3. In **Project Settings > API** copy the **Project URL** and the **service_role** key (not the anon key) into
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The service_role key is a server secret: set it as an environment
+   variable on your host, never in code or in the browser.
+4. Start the app and open `/api/health`: `database.provider` should be `supabase` and `database.connected` `true`.
+   If not, `database.error` says exactly what is wrong (wrong key, tables missing, unreachable).
+
+If the database is unreachable the API answers `503` ("Account service is temporarily unavailable") instead of quietly
+falling back to memory. Still in memory (lost on restart): airdrop tracking, daily rewards, alert rules.
+
+## 7. How to Run & Verify
 
 ```bash
 # 1. Start full-stack web application & REST API
