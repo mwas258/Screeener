@@ -161,6 +161,7 @@ export interface PaymentAttempt {
   exchangeRateUsdToKes?: number;
   paymentMethod: PaymentMethod;
   providerReference?: string;
+  providerReceiptNumber?: string;
   merchantTransactionId: string;
   status: PaymentStatus;
   statusReason?: string;

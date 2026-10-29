@@ -25,7 +25,25 @@ export interface StoredUser {
   avatarUrl?: string;
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'arbitrage-finder-pro-secure-jwt-secret-2026';
+// A guessable fallback secret would let anyone forge tokens (including admin). Require a real one in production;
+// in development use a random per-process secret (sessions reset on restart, which is fine for in-memory users).
+const JWT_SECRET: string = (() => {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set in production');
+  }
+  return crypto.randomBytes(32).toString('hex');
+})();
+
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '')
+  .split(',')
+  .map(e => e.trim().toLowerCase())
+  .filter(Boolean);
+
+/** Role for an email: admin only if explicitly listed in ADMIN_EMAILS (and only usable once the email is verified). */
+export function roleForEmail(email: string, emailVerified: boolean): 'customer' | 'admin' {
+  return emailVerified && ADMIN_EMAILS.includes(email.toLowerCase()) ? 'admin' : 'customer';
+}
 
 // Seed demo users (1 Free, 1 Normal, 1 Pro) for testing if not yet created
 export const usersStore: Map<string, StoredUser> = new Map();
@@ -78,7 +96,8 @@ export function verifyToken(token: string): { userId: string; email: string; rol
 
 // Initialize default test account
 export function seedDefaultUsers() {
-  if (usersStore.size === 0) {
+  // The demo account has a published password, so it must never exist in production.
+  if (process.env.NODE_ENV !== 'production' && usersStore.size === 0) {
     const salt = crypto.randomBytes(16).toString('hex');
     const demoUser: StoredUser = {
       id: 'usr_demo_pro_101',
@@ -169,6 +188,7 @@ export function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?:
       existing.passwordSalt = '';
     }
     existing.emailVerified = true;
+    existing.role = roleForEmail(existing.email, true);
     existing.authProviders = Array.from(new Set([...(existing.authProviders || []), profile.provider]));
     if (!existing.avatarUrl && profile.picture) existing.avatarUrl = profile.picture;
     usersStore.set(existing.id, existing);
@@ -185,7 +205,7 @@ export function findOrCreateSocialUser(profile: SocialProfile, displayNameHint?:
     passwordSalt: '',
     passwordHash: '',
     displayName: displayName.length >= 2 ? displayName : fallbackName,
-    role: 'customer',
+    role: roleForEmail(profile.email, true),
     createdAt: new Date().toISOString(),
     emailVerified: true,
     subscription: {

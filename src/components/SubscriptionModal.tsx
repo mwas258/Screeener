@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X as CloseIcon,
   Smartphone as PhoneIcon,
@@ -42,6 +42,103 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
+  // Live payment tracking
+  const [simulationAvailable, setSimulationAvailable] = useState(false);
+  const [till, setTill] = useState('');
+  const [isSimulated, setIsSimulated] = useState(false);
+  const [wiseInstructions, setWiseInstructions] = useState<{ recipientName: string; iban: string } | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [lastChecked, setLastChecked] = useState<number | null>(null);
+  const finishedRef = useRef(false);
+
+  const authHeaders = (): Record<string, string> => ({
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  });
+
+  const resetPayment = () => {
+    finishedRef.current = false;
+    setActivePaymentAttempt(null);
+    setStkMessage(null);
+    setIsSimulated(false);
+    setWiseInstructions(null);
+    setSecondsLeft(null);
+    setLastChecked(null);
+  };
+
+  const finishConfirmed = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    setError(null);
+    setPaymentConfirmed(true);
+    setTimeout(() => {
+      onSuccess();
+      onClose();
+    }, 2200);
+  };
+
+  // Is the sandbox simulator available on this server? (Never in production.)
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/api/payments/config')
+      .then(r => (r.ok ? r.json() : null))
+      .then(cfg => {
+        setSimulationAvailable(Boolean(cfg?.simulationAvailable));
+        setTill(cfg?.till || '');
+      })
+      .catch(() => setSimulationAvailable(false));
+  }, [isOpen]);
+
+  // Poll the server for the payment outcome while a payment is pending
+  useEffect(() => {
+    if (!isOpen || !activePaymentAttempt || paymentConfirmed) return;
+    const ref = activePaymentAttempt.merchantTransactionId;
+    let stopped = false;
+
+    const check = async () => {
+      try {
+        const res = await fetch(`/api/payments/${encodeURIComponent(ref)}/status`, { headers: authHeaders() });
+        if (stopped || !res.ok) return;
+        const { payment } = await res.json();
+        setLastChecked(Date.now());
+        if (payment.status === 'confirmed') {
+          finishConfirmed();
+        } else if (payment.status === 'under_review') {
+          setError(`We received your payment but it needs a manual check (${payment.statusReason || 'amount or receipt mismatch'}). Keep reference ${ref} and contact support; do not pay again.`);
+          resetPayment();
+        } else if (['failed', 'cancelled', 'expired'].includes(payment.status)) {
+          setError(
+            payment.status === 'expired'
+              ? 'The payment window expired before we received confirmation. If money left your account, contact support with reference ' + ref + '.'
+              : payment.statusReason || `Payment ${payment.status}. You have not been charged.`
+          );
+          resetPayment();
+        }
+      } catch {
+        /* transient network error: try again on the next tick */
+      }
+    };
+
+    const id = setInterval(check, 3000);
+    const first = setTimeout(check, 1200);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+      clearTimeout(first);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, activePaymentAttempt, paymentConfirmed, token]);
+
+  // Countdown until the payment window closes
+  useEffect(() => {
+    if (!activePaymentAttempt?.expiresAt) return setSecondsLeft(null);
+    const end = new Date(activePaymentAttempt.expiresAt).getTime();
+    const tick = () => setSecondsLeft(Math.max(0, Math.round((end - Date.now()) / 1000)));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [activePaymentAttempt]);
+
   if (!isOpen) return null;
 
   // Authoritative prices
@@ -75,7 +172,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token || 'usr_demo_pro_101'}`,
+            ...authHeaders(),
           },
           body: JSON.stringify({
             tier: selectedTier,
@@ -87,14 +184,16 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to initiate M-Pesa payment');
 
+        finishedRef.current = false;
         setActivePaymentAttempt(data.paymentAttempt);
+        setIsSimulated(Boolean(data.simulated));
         setStkMessage(data.stkResponse.CustomerMessage);
       } else {
         const res = await fetch('/api/payments/wise/initiate', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token || 'usr_demo_pro_101'}`,
+            ...authHeaders(),
           },
           body: JSON.stringify({
             tier: selectedTier,
@@ -105,7 +204,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to initiate Wise payment');
+        finishedRef.current = false;
         setActivePaymentAttempt(data.paymentAttempt);
+        setWiseInstructions(data.instructions ? { recipientName: data.instructions.recipientName, iban: data.instructions.iban } : null);
       }
     } catch (err: any) {
       setError(err.message || 'Payment initiation failed');
@@ -122,10 +223,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     try {
       const res = await fetch('/api/payments/mpesa/simulate-pin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token || 'usr_demo_pro_101'}`,
-        },
+        headers: authHeaders(),
         body: JSON.stringify({
           checkoutRequestId: activePaymentAttempt.providerReference,
           approve,
@@ -136,14 +234,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       if (!res.ok) throw new Error(data.error || 'PIN processing failed');
 
       if (data.status === 'confirmed') {
-        setPaymentConfirmed(true);
-        setTimeout(() => {
-          onSuccess();
-          onClose();
-        }, 2200);
+        finishConfirmed();
       } else {
         setError(data.message || 'Transaction was rejected or cancelled.');
-        setActivePaymentAttempt(null);
+        resetPayment();
       }
     } catch (err: any) {
       setError(err.message);
@@ -307,7 +401,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     <PhoneIcon className="w-4 h-4 text-[#F5C542] shrink-0" />
                     <div>
                       <div className="text-xs font-bold">M-Pesa Kenya</div>
-                      <div className="text-[10px] text-[#A4ADBC]">Till 8839210 (STK)</div>
+                      <div className="text-[10px] text-[#A4ADBC]">Till {till || "…"} (STK)</div>
                     </div>
                   </button>
 
@@ -357,18 +451,36 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 <div className="bg-[#1D2635] border border-[#F5C542]/40 rounded-2xl p-4 space-y-3">
                   <div className="flex items-center gap-2 text-[#F5C542]">
                     <ClockIcon className="w-4 h-4 animate-spin" />
-                    <span className="text-xs font-bold uppercase tracking-wider">Awaiting Safaricom STK Push</span>
+                    <span className="text-xs font-bold uppercase tracking-wider">
+                      {isSimulated ? 'Sandbox payment' : 'Check your phone'}
+                    </span>
+                    {secondsLeft !== null && (
+                      <span className="ml-auto font-mono text-xs text-[#A4ADBC]" aria-label="Time left to pay">
+                        {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} left
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[#A4ADBC]">
                     {stkMessage || `An STK push was sent to ${phoneNumber}. Enter your M-Pesa PIN on your phone.`}
                   </p>
                   <div className="text-[11px] font-mono text-[#A4ADBC] bg-[#0B0E14] p-2 rounded-xl border border-[#2A3445]">
                     <div>Reference: {activePaymentAttempt.providerReference}</div>
-                    <div>Till Number: 8839210 (Buy Goods)</div>
+                    <div>Buy Goods Till: {till}</div>
                     <div>Amount: KSh {activePaymentAttempt.chargedAmount.toLocaleString()}</div>
                   </div>
 
-                  {/* Dev / Staging Verification PIN trigger */}
+                  <div className="flex items-center justify-between text-[11px] text-[#707B8D]" aria-live="polite">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#31C48D] animate-pulse" />
+                      {lastChecked ? `Confirming automatically · checked ${Math.max(0, Math.round((Date.now() - lastChecked) / 1000))}s ago` : 'Confirming automatically…'}
+                    </span>
+                    <button type="button" onClick={resetPayment} className="text-[#A4ADBC] hover:text-[#F5F7FA] underline underline-offset-2">
+                      Cancel
+                    </button>
+                  </div>
+
+                  {/* Sandbox-only: fake PIN entry. Hidden whenever the server has the simulator disabled. */}
+                  {simulationAvailable && isSimulated && (
                   <div className="pt-2 border-t border-[#2A3445]">
                     <div className="text-[10px] text-[#707B8D] mb-2">
                       Developer verification simulation (triggers Daraja Callback with ResultCode 0):
@@ -393,6 +505,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                       </button>
                     </div>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -418,16 +531,35 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     </div>
                     <div className="flex justify-between items-center p-2.5 bg-[#1D2635] rounded-xl border border-[#2A3445]">
                       <span className="text-[#A4ADBC]">Recipient:</span>
-                      <span className="text-[#F5F7FA] font-medium">Arbitrage Finder Pro Ltd</span>
+                      <span className="text-[#F5F7FA] font-medium">{wiseInstructions?.recipientName || 'Arbitrage Finder Pro Ltd'}</span>
                     </div>
                     <div className="flex justify-between items-center p-2.5 bg-[#1D2635] rounded-xl border border-[#2A3445]">
                       <span className="text-[#A4ADBC]">IBAN:</span>
-                      <span className="font-mono text-[#F5F7FA] text-[11px]">GB82WEST12345698765432</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[#F5F7FA] text-[11px]">{wiseInstructions?.iban || '—'}</span>
+                        <button
+                          type="button"
+                          aria-label="Copy IBAN"
+                          onClick={() => handleCopy(wiseInstructions?.iban || '', 'iban')}
+                          className="text-[#A4ADBC] hover:text-[#F5F7FA]"
+                        >
+                          {copiedField === 'iban' ? <Check className="w-3.5 h-3.5 text-[#31C48D]" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <p className="text-[11px] text-[#A4ADBC]">
-                    Upon deposit settlement, Wise webhook automatically marks transaction confirmed and upgrades your account.
+                    Include the reference exactly. This page updates by itself when the transfer settles, so you can keep it open or come back later.
                   </p>
+                  <div className="flex items-center justify-between text-[11px] text-[#707B8D]" aria-live="polite">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#63A7F5] animate-pulse" />
+                      Waiting for your transfer{secondsLeft !== null ? ` · ${Math.floor(secondsLeft / 3600)}h ${Math.floor((secondsLeft % 3600) / 60)}m left` : ''}
+                    </span>
+                    <button type="button" onClick={resetPayment} className="text-[#A4ADBC] hover:text-[#F5F7FA] underline underline-offset-2">
+                      Start over
+                    </button>
+                  </div>
                 </div>
               )}
 
