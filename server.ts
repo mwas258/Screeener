@@ -97,10 +97,14 @@ import {
   getYesterdayUtcDate,
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service';
+import { createFailureRateLimiter } from './apps/api/src/services/rate-limit';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types';
 
 const app = express();
-const PORT = 3000;
+// Behind a reverse proxy (Cloud Run, AI Studio, Render, Nginx...) req.ip must come from X-Forwarded-For,
+// otherwise every visitor looks like the proxy. Set TRUST_PROXY=0 if the app is exposed directly.
+app.set('trust proxy', process.env.TRUST_PROXY === '0' ? false : 1);
+const PORT = Number(process.env.PORT) || 3000; // hosts such as Cloud Run / Render assign the port via $PORT
 
 // Keep the raw bytes: webhook signatures (Wise) are computed over the exact body that was sent.
 app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf; } }));
@@ -147,22 +151,8 @@ function optionalAuthMiddleware(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-// Minimal in-memory rate limiter for credential endpoints (10 attempts / 15 min / IP)
-const authAttempts = new Map<string, { count: number; resetAt: number }>();
-function authRateLimit(req: Request, res: Response, next: NextFunction) {
-  const key = req.ip || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  const entry = authAttempts.get(key);
-  if (!entry || entry.resetAt < now) {
-    authAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
-    return next();
-  }
-  if (++entry.count > 10) {
-    res.setHeader('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
-    return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
-  }
-  next();
-}
+// Credential endpoints: 10 FAILED attempts per 15 minutes per client IP (successes are free)
+const authRateLimit = createFailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1000 });
 
 // Admin-only guard (role comes from ADMIN_EMAILS; see auth-service)
 function adminMiddleware(req: Request, res: Response, next: NextFunction) {
@@ -184,6 +174,15 @@ app.get('/api/health', (req, res) => {
     version: '1.0.0',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
+    // Honest storage report: users and payments live in process memory and are lost on restart/redeploy.
+    auth: {
+      storage: 'in-memory',
+      persistent: false,
+      registeredUsers: usersStore.size,
+      jwtSecretFromEnv: Boolean(process.env.JWT_SECRET),
+      googleConfigured: getSocialConfig().google.enabled,
+      appleConfigured: getSocialConfig().apple.enabled,
+    },
     services: {
       oddsProvider: providerConfig.status,
       mpesaTill: darajaConfig.shortCodeOrTill,
