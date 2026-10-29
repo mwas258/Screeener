@@ -12,8 +12,8 @@ import {
   ExchangeInfo,
   CryptoArbitrageOpportunity,
   CryptoExchangeQuote,
-} from '../../../../packages/shared/src/types';
-import { calculateCryptoArbitrage } from '../../../../packages/shared/src/arbitrage';
+} from '../../../../packages/shared/src/types.js';
+import { calculateCryptoArbitrage } from '../../../../packages/shared/src/arbitrage.js';
 
 export interface ExchangeRuntimeState extends ExchangeInfo {
   enabled: boolean;

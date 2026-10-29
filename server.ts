@@ -14,17 +14,17 @@ dotenv.config();
 import {
   calculateArbitrage,
   calculateCryptoArbitrage,
-} from './packages/shared/src/arbitrage';
+} from './packages/shared/src/arbitrage.js';
 import {
   EXCHANGES_REGISTRY,
   toggleExchangeEnabled,
   pingExchange,
-} from './apps/api/src/services/crypto-arbitrage-service';
+} from './apps/api/src/services/crypto-arbitrage-service.js';
 import {
   SUBSCRIPTION_PLANS,
   getAuthoritativePlanPrice,
   DEFAULT_USD_TO_KES_RATE,
-} from './packages/shared/src/pricing';
+} from './packages/shared/src/pricing.js';
 import {
   registerSchema,
   loginSchema,
@@ -33,10 +33,11 @@ import {
   mpesaInitiateSchema,
   wiseInitiateSchema,
   alertRuleSchema,
-} from './packages/shared/src/validation';
+} from './packages/shared/src/validation.js';
 import {
   getUserById,
   getUserByEmail,
+  configProblems,
   hashPassword,
   generateToken,
   verifyToken,
@@ -46,19 +47,19 @@ import {
   createUser,
   saveUser,
   StoredUser,
-} from './apps/api/src/services/auth-service';
+} from './apps/api/src/services/auth-service.js';
 import {
   getSocialConfig,
   verifySocialIdToken,
   SocialProvider,
-} from './apps/api/src/services/social-auth';
+} from './apps/api/src/services/social-auth.js';
 import {
   getArbitrageOpportunities,
   getOpportunityById,
   verifyOpportunityOdds,
   setProviderApiKey,
   providerConfig,
-} from './apps/api/src/services/odds-service';
+} from './apps/api/src/services/odds-service.js';
 import {
   initiateMpesaPayment,
   handleDarajaCallback,
@@ -68,13 +69,13 @@ import {
   isMpesaLive,
   isPaymentSimulationAllowed,
   getPaymentStatusForUser,
-} from './apps/api/src/services/mpesa-service';
+} from './apps/api/src/services/mpesa-service.js';
 import {
   initiateWisePayment,
   handleWiseWebhook,
   verifyWiseSignature,
   wiseConfig,
-} from './apps/api/src/services/wise-service';
+} from './apps/api/src/services/wise-service.js';
 import {
   getAirdrops,
   getAirdropById,
@@ -85,7 +86,7 @@ import {
   getUserAirdropPortfolio,
   getSecurityChecklist,
   calculateAirdropScore,
-} from './apps/api/src/services/airdrop-service';
+} from './apps/api/src/services/airdrop-service.js';
 import {
   getUserRewardsSummary,
   claimDailyCheckIn,
@@ -97,10 +98,10 @@ import {
   setTestUserRewardsState,
   getYesterdayUtcDate,
   getServerUtcDate,
-} from './apps/api/src/services/rewards-service';
-import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db';
-import { createFailureRateLimiter } from './apps/api/src/services/rate-limit';
-import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types';
+} from './apps/api/src/services/rewards-service.js';
+import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db.js';
+import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
+import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types.js';
 
 const app = express();
 // Behind a reverse proxy (Cloud Run, AI Studio, Render, Nginx...) req.ip must come from X-Forwarded-For,
@@ -180,6 +181,17 @@ async function optionalAuthMiddleware(req: Request, res: Response, next: NextFun
   next();
 }
 
+// Sign-in/sign-up need a signing secret and a real database in production. If either is missing, say so clearly
+// (and in /api/health) instead of failing with an opaque error.
+function requireConfigured(req: Request, res: Response, next: NextFunction) {
+  const problems = configProblems();
+  if (problems.length) {
+    console.error('[config] Sign-in disabled until configured:', problems.join('; '));
+    return res.status(503).json({ error: 'Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health).' });
+  }
+  next();
+}
+
 // Credential endpoints: 10 FAILED attempts per 15 minutes per client IP (successes are free)
 const authRateLimit = createFailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1000 });
 
@@ -198,8 +210,10 @@ function adminMiddleware(req: Request, res: Response, next: NextFunction) {
 // -------------------------------------------------------------
 app.get('/api/health', wrap(async (req, res) => {
   const db = await getDbStatus();
-  res.status(db.connected ? 200 : 503).json({
-    status: db.connected ? 'healthy' : 'degraded',
+  const problems = configProblems();
+  res.status(db.connected && problems.length === 0 ? 200 : 503).json({
+    status: db.connected && problems.length === 0 ? 'healthy' : 'degraded',
+    configProblems: problems,
     name: 'Arbitrage Finder Pro API',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
@@ -222,7 +236,7 @@ app.get('/api/health', wrap(async (req, res) => {
 // -------------------------------------------------------------
 // 2. Authentication Endpoints
 // -------------------------------------------------------------
-app.post('/api/auth/register', authRateLimit, wrap(async (req, res) => {
+app.post('/api/auth/register', requireConfigured, authRateLimit, wrap(async (req, res) => {
   const parseResult = registerSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({ error: (parseResult.error as any).issues?.[0]?.message || 'Invalid registration data' });
@@ -280,7 +294,7 @@ app.post('/api/auth/register', authRateLimit, wrap(async (req, res) => {
   res.status(201).json({ token: generateToken(newUser), user: toPublicUser(newUser) });
 }));
 
-app.post('/api/auth/login', authRateLimit, wrap(async (req, res) => {
+app.post('/api/auth/login', requireConfigured, authRateLimit, wrap(async (req, res) => {
   const parseResult = loginSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({ error: 'Email and password required' });
@@ -326,8 +340,8 @@ async function handleSocialLogin(provider: SocialProvider, req: Request, res: Re
   }
 }
 
-app.post('/api/auth/google', authRateLimit, (req, res) => handleSocialLogin('google', req, res));
-app.post('/api/auth/apple', authRateLimit, (req, res) => handleSocialLogin('apple', req, res));
+app.post('/api/auth/google', requireConfigured, authRateLimit, (req, res) => handleSocialLogin('google', req, res));
+app.post('/api/auth/apple', requireConfigured, authRateLimit, (req, res) => handleSocialLogin('apple', req, res));
 
 app.get('/api/auth/me', authMiddleware, (req, res) => {
   const user: StoredUser = (req as any).user;
@@ -1205,4 +1219,10 @@ async function startServer() {
   });
 }
 
-startServer();
+// Local / self-hosted: start a listening server. On Vercel the platform invokes the exported app per request
+// (via api/index.ts), so we must not listen or start the Vite dev server there.
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

@@ -3,13 +3,13 @@
  * Seamlessly adapted for cryptocurrency spot arbitrage across 50+ exchanges.
  */
 
-export * from './crypto-arbitrage-service';
+export * from './crypto-arbitrage-service.js';
 import {
   scanCryptoArbitrage,
   getCryptoOpportunityById,
   verifyCryptoOpportunity,
   EXCHANGES_REGISTRY,
-} from './crypto-arbitrage-service';
+} from './crypto-arbitrage-service.js';
 
 export const providerConfig = {
   apiKey: '',

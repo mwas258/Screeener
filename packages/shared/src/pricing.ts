@@ -17,7 +17,7 @@
  * - Total yearly savings: $42
  */
 
-import { SubscriptionPlan, SubscriptionTier, BillingPeriod } from './types';
+import { SubscriptionPlan, SubscriptionTier, BillingPeriod } from './types.js';
 
 export const DEFAULT_USD_TO_KES_RATE = 130.0; // Transparent exchange rate policy
 

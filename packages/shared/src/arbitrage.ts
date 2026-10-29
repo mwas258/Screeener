@@ -12,7 +12,7 @@
  * 4. Required Breakeven Spread (%)
  */
 
-import { CryptoCalculationInput, CryptoCalculationResult } from './types';
+import { CryptoCalculationInput, CryptoCalculationResult } from './types.js';
 
 export function calculateCryptoArbitrage(input: CryptoCalculationInput): CryptoCalculationResult {
   const {
