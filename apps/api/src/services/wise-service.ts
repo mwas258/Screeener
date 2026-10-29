@@ -16,8 +16,8 @@ import {
   PaymentAttempt,
 } from '../../../../packages/shared/src/types';
 import { getAuthoritativePlanPrice } from '../../../../packages/shared/src/pricing';
-import { getUserById, usersStore } from './auth-service';
-import { paymentAttemptsStore } from './mpesa-service';
+import { getUserById, activateSubscription } from './auth-service';
+import { savePayment, findPayment } from './mpesa-service';
 
 export interface WiseConfig {
   apiToken: string;
@@ -62,7 +62,7 @@ export async function initiateWisePayment(params: {
   currency?: 'USD' | 'EUR' | 'GBP';
 }) {
   const { userId, tier, billingPeriod, currency = 'USD' } = params;
-  const user = getUserById(userId);
+  const user = await getUserById(userId);
   if (!user) throw new Error('User not found');
   if (!wiseConfig.merchantIban) throw new Error('Bank transfer payments are temporarily unavailable. Please use M-Pesa or try again later.');
 
@@ -88,8 +88,7 @@ export async function initiateWisePayment(params: {
     expiresAt: new Date(Date.now() + 48 * 3600 * 1000).toISOString(), // 48h to deposit
   };
 
-  paymentAttemptsStore.set(merchantTransactionId, paymentAttempt);
-  paymentAttemptsStore.set(wiseTransferReference, paymentAttempt);
+  await savePayment(paymentAttempt);
 
   return {
     paymentAttempt,
@@ -108,7 +107,7 @@ export async function initiateWisePayment(params: {
 /**
  * Validates and processes a Wise webhook event
  */
-export function handleWiseWebhook(event: {
+export async function handleWiseWebhook(event: {
   event_type: string;
   data: {
     resource: {
@@ -127,7 +126,7 @@ export function handleWiseWebhook(event: {
     return { success: false, message: 'Invalid Wise event structure' };
   }
 
-  const attempt = paymentAttemptsStore.get(resource.reference);
+  const attempt = await findPayment(resource.reference, { fresh: true });
   if (!attempt) {
     return { success: false, message: `No pending payment found for reference ${resource.reference}` };
   }
@@ -140,37 +139,22 @@ export function handleWiseWebhook(event: {
   if (resource.target_amount !== undefined && resource.target_amount < attempt.chargedAmount) {
     attempt.status = 'under_review';
     attempt.statusReason = `Received ${resource.target_amount} ${resource.target_currency || ''} but ${attempt.chargedAmount} ${attempt.currency} was required`.replace(/\s+/g, ' ');
+    await savePayment(attempt);
     return { success: false, message: attempt.statusReason };
   }
-
-  attempt.updatedAt = new Date().toISOString();
 
   // Status check: Wise sends 'transfers#state-change' with 'outgoing_payment_sent' or 'funds_cleared'
   if (
     event_type === 'transfers#state-change' &&
     (resource.status === 'outgoing_payment_sent' || resource.status === 'funds_cleared' || resource.status === 'COMPLETED')
   ) {
+    // Activate first, then record the confirmation (a retried webhook then repairs a half-finished run).
+    await activateSubscription(attempt.userId, { tier: attempt.tier, billingPeriod: attempt.billingPeriod, paymentId: attempt.id });
+
     attempt.status = 'confirmed';
     attempt.confirmedAt = new Date().toISOString();
     attempt.statusReason = 'Payment settled and verified by Wise webhook';
-
-    // Activate subscription
-    const user = getUserById(attempt.userId);
-    if (user) {
-      const durationDays = attempt.billingPeriod === 'yearly' ? 365 : 30;
-      user.subscription = {
-        id: `sub_${Date.now()}`,
-        userId: user.id,
-        tier: attempt.tier,
-        billingPeriod: attempt.billingPeriod,
-        status: 'active',
-        startsAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString(),
-        autoRenew: false,
-        lastPaymentId: attempt.id,
-      };
-      usersStore.set(user.id, user);
-    }
+    await savePayment(attempt);
 
     return { success: true, message: `Subscription activated for ${attempt.tier}` };
   }

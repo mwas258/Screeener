@@ -25,7 +25,8 @@ import {
   DEFAULT_USD_TO_KES_RATE,
 } from '../../../../packages/shared/src/pricing';
 import { normalizeMpesaPhone } from '../../../../packages/shared/src/validation';
-import { getUserById, usersStore } from './auth-service';
+import { getUserById, activateSubscription } from './auth-service';
+import { isDbEnabled, dbSelect, dbUpsert, DbConflictError } from './db';
 
 export interface DarajaConfig {
   consumerKey: string;
@@ -55,6 +56,65 @@ export const paymentAttemptsStore: Map<string, PaymentAttempt> = new Map();
 
 // Receipts already applied, so a replayed/duplicated callback can never activate twice
 const usedReceipts = new Set<string>();
+
+// ---------------------------------------------------------------------------
+// Payment repository: Supabase when configured, in-memory otherwise.
+// The Map is a cache keyed by every reference a payment is known by.
+// ---------------------------------------------------------------------------
+
+function remember(a: PaymentAttempt) {
+  paymentAttemptsStore.set(a.merchantTransactionId, a);
+  paymentAttemptsStore.set(a.id, a);
+  if (a.providerReference) paymentAttemptsStore.set(a.providerReference, a);
+}
+
+function paymentToRow(a: PaymentAttempt) {
+  return {
+    id: a.id,
+    user_id: a.userId,
+    merchant_transaction_id: a.merchantTransactionId,
+    provider_reference: a.providerReference ?? null,
+    provider_receipt_number: a.providerReceiptNumber ?? null,
+    status: a.status,
+    payload: a,
+    created_at: a.createdAt,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/** Persist a payment attempt (insert or update). */
+export async function savePayment(a: PaymentAttempt): Promise<void> {
+  a.updatedAt = new Date().toISOString();
+  remember(a);
+  if (isDbEnabled()) await dbUpsert('payment_attempts', paymentToRow(a), 'id');
+}
+
+/**
+ * Look up a payment by merchant id, provider reference or internal id.
+ * `fresh` bypasses the cache: used before acting on a callback so a payment already
+ * confirmed by another server instance is never activated twice.
+ */
+export async function findPayment(ref: string, opts: { fresh?: boolean } = {}): Promise<PaymentAttempt | undefined> {
+  const cached = paymentAttemptsStore.get(ref);
+  if (!isDbEnabled() || (cached && !opts.fresh)) return cached;
+  for (const column of ['merchant_transaction_id', 'provider_reference', 'id']) {
+    const rows = await dbSelect('payment_attempts', { [column]: ref });
+    if (rows[0]) {
+      const fresh = rows[0].payload as PaymentAttempt;
+      const target = cached ? Object.assign(cached, fresh) : fresh;
+      remember(target);
+      return target;
+    }
+  }
+  return cached;
+}
+
+async function receiptAlreadyUsed(receipt: string): Promise<boolean> {
+  if (usedReceipts.has(receipt)) return true;
+  if (!isDbEnabled()) return false;
+  const rows = await dbSelect('payment_attempts', { provider_receipt_number: receipt });
+  return rows.length > 0;
+}
 
 export function isProduction() {
   return process.env.NODE_ENV === 'production';
@@ -87,12 +147,13 @@ export type PaymentStatusView = {
 };
 
 /** Status of one payment, only visible to the user who owns it. Marks stale attempts as expired. */
-export function getPaymentStatusForUser(userId: string, ref: string): PaymentStatusView | null {
-  const attempt = paymentAttemptsStore.get(ref) || Array.from(paymentAttemptsStore.values()).find(a => a.id === ref);
+export async function getPaymentStatusForUser(userId: string, ref: string): Promise<PaymentStatusView | null> {
+  const attempt = await findPayment(ref, { fresh: true });
   if (!attempt || attempt.userId !== userId) return null;
   if ((attempt.status === 'initiated' || attempt.status === 'pending') && attempt.expiresAt && Date.now() > new Date(attempt.expiresAt).getTime()) {
     attempt.status = 'expired';
     attempt.statusReason = 'Payment window elapsed before confirmation';
+    await savePayment(attempt);
   }
   return {
     id: attempt.id,
@@ -128,7 +189,7 @@ export async function initiateMpesaPayment(params: {
   };
 }> {
   const { userId, tier, billingPeriod, phoneNumber } = params;
-  const user = getUserById(userId);
+  const user = await getUserById(userId);
   if (!user) {
     throw new Error('User not found');
   }
@@ -165,7 +226,7 @@ export async function initiateMpesaPayment(params: {
     expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(), // 15 mins to complete
   };
 
-  paymentAttemptsStore.set(paymentAttempt.merchantTransactionId, paymentAttempt);
+  await savePayment(paymentAttempt);
 
   let customerMessage = `Please enter your M-Pesa PIN on phone ${formattedPhone} to complete payment of KSh ${kesAmount.toLocaleString()} to Buy Goods Till ${darajaConfig.shortCodeOrTill}.`;
   let simulated = false;
@@ -212,6 +273,7 @@ export async function initiateMpesaPayment(params: {
     } catch (err: any) {
       paymentAttempt.status = 'failed';
       paymentAttempt.statusReason = err.message;
+      await savePayment(paymentAttempt).catch(() => {});
       console.error('Daraja STK push error:', err);
       throw new Error(`Could not start the M-Pesa prompt: ${err.message}`);
     }
@@ -219,6 +281,7 @@ export async function initiateMpesaPayment(params: {
     // Never tell a customer to expect a prompt that will not arrive.
     paymentAttempt.status = 'failed';
     paymentAttempt.statusReason = 'M-Pesa is not configured';
+    await savePayment(paymentAttempt).catch(() => {});
     throw new Error('M-Pesa payments are temporarily unavailable. Please use Wise or try again later.');
   } else {
     // Local development: no Daraja credentials, payment can only be completed through the sandbox simulator.
@@ -227,8 +290,7 @@ export async function initiateMpesaPayment(params: {
     customerMessage = `[Sandbox] No Daraja credentials configured, so no real prompt was sent. Use the simulator below to complete KSh ${kesAmount.toLocaleString()}.`;
   }
 
-  paymentAttempt.updatedAt = new Date().toISOString();
-  if (paymentAttempt.providerReference) paymentAttemptsStore.set(paymentAttempt.providerReference, paymentAttempt);
+  await savePayment(paymentAttempt); // now also stored under the real CheckoutRequestID
 
   return {
     paymentAttempt,
@@ -245,11 +307,11 @@ export async function initiateMpesaPayment(params: {
  * Processes incoming Safaricom Daraja callback payload.
  * Strictly verifies ResultCode and activates subscription only on confirmed 0.
  */
-export function handleDarajaCallback(payload: any): {
+export async function handleDarajaCallback(payload: any): Promise<{
   success: boolean;
   status: PaymentStatus;
   message: string;
-} {
+}> {
   const stkCallback = payload?.Body?.stkCallback;
   if (!stkCallback) {
     return { success: false, status: 'failed', message: 'Malformed Safaricom callback payload' };
@@ -258,7 +320,7 @@ export function handleDarajaCallback(payload: any): {
   const { MerchantRequestID, CheckoutRequestID, ResultCode, ResultDesc, CallbackMetadata } = stkCallback;
 
   // Find corresponding payment attempt
-  const attempt = paymentAttemptsStore.get(CheckoutRequestID) || paymentAttemptsStore.get(MerchantRequestID);
+  const attempt = (await findPayment(CheckoutRequestID, { fresh: true })) || (await findPayment(MerchantRequestID, { fresh: true }));
   if (!attempt) {
     return { success: false, status: 'failed', message: `Unknown payment reference ${CheckoutRequestID}` };
   }
@@ -267,8 +329,6 @@ export function handleDarajaCallback(payload: any): {
   if (attempt.status === 'confirmed') {
     return { success: true, status: 'confirmed', message: 'Payment already processed and activated' };
   }
-
-  attempt.updatedAt = new Date().toISOString();
 
   // ResultCode 0 = Success
   if (ResultCode === 0) {
@@ -285,7 +345,7 @@ export function handleDarajaCallback(payload: any): {
     // Money may have moved, so anything we cannot fully verify goes to manual review instead of being dropped or auto-activated.
     const problem =
       !mpesaReceiptNumber ? 'Callback had no M-Pesa receipt number'
-      : usedReceipts.has(mpesaReceiptNumber) ? `Receipt ${mpesaReceiptNumber} was already applied`
+      : (await receiptAlreadyUsed(mpesaReceiptNumber)) ? `Receipt ${mpesaReceiptNumber} was already applied`
       : paidAmount === undefined || !Number.isFinite(paidAmount) ? 'Callback had no paid amount'
       : paidAmount < attempt.chargedAmount ? `Paid KSh ${paidAmount} is less than the required KSh ${attempt.chargedAmount}`
       : null;
@@ -294,32 +354,32 @@ export function handleDarajaCallback(payload: any): {
       attempt.status = 'under_review';
       attempt.statusReason = problem;
       console.warn(`M-Pesa payment ${attempt.id} held for review: ${problem}`);
+      await savePayment(attempt);
       return { success: false, status: 'under_review', message: problem };
     }
 
-    usedReceipts.add(mpesaReceiptNumber!);
+    // Activate first, then record the confirmation. If we crash in between, Safaricom's retry
+    // re-activates the same plan (idempotent) instead of leaving a paid customer on the free tier.
+    await activateSubscription(attempt.userId, { tier: attempt.tier, billingPeriod: attempt.billingPeriod, paymentId: attempt.id });
+
     attempt.status = 'confirmed';
     attempt.confirmedAt = new Date().toISOString();
     attempt.providerReceiptNumber = mpesaReceiptNumber;
     attempt.statusReason = ResultDesc || 'Payment confirmed by Safaricom';
-
-    // Activate subscription on user account
-    const user = getUserById(attempt.userId);
-    if (user) {
-      const durationDays = attempt.billingPeriod === 'yearly' ? 365 : 30;
-      user.subscription = {
-        id: `sub_${Date.now()}`,
-        userId: user.id,
-        tier: attempt.tier,
-        billingPeriod: attempt.billingPeriod,
-        status: 'active',
-        startsAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString(),
-        autoRenew: false,
-        lastPaymentId: attempt.id,
-      };
-      usersStore.set(user.id, user);
+    try {
+      await savePayment(attempt);
+    } catch (err) {
+      // The database's unique index on the receipt caught a duplicate that raced past the check above.
+      if (err instanceof DbConflictError) {
+        attempt.status = 'under_review';
+        attempt.statusReason = `Receipt ${mpesaReceiptNumber} was already applied`;
+        attempt.providerReceiptNumber = undefined;
+        await savePayment(attempt);
+        return { success: false, status: 'under_review', message: attempt.statusReason };
+      }
+      throw err;
     }
+    usedReceipts.add(mpesaReceiptNumber!);
 
     return {
       success: true,
@@ -330,6 +390,7 @@ export function handleDarajaCallback(payload: any): {
     // User cancelled (1032) or insufficient funds (1) or timeout (2001)
     attempt.status = ResultCode === 1032 ? 'cancelled' : 'failed';
     attempt.statusReason = ResultDesc || 'Transaction failed or rejected by customer';
+    await savePayment(attempt);
     return {
       success: false,
       status: attempt.status,
@@ -342,10 +403,10 @@ export function handleDarajaCallback(payload: any): {
  * Simulates Safaricom customer PIN entry callback for testing in development/staging environments.
  * Strictly checks that the transaction exists in paymentAttemptsStore.
  */
-export function simulateMpesaPinAuthorization(checkoutRequestId: string, approve: boolean = true, userId?: string) {
+export async function simulateMpesaPinAuthorization(checkoutRequestId: string, approve: boolean = true, userId?: string) {
   if (!isPaymentSimulationAllowed()) throw new Error('Payment simulation is disabled');
   if (isMpesaLive() && isProduction()) throw new Error('Payment simulation is disabled');
-  const attempt = paymentAttemptsStore.get(checkoutRequestId);
+  const attempt = await findPayment(checkoutRequestId, { fresh: true });
   if (!attempt || (userId && attempt.userId !== userId)) throw new Error('Transaction not found');
 
   if (approve) {

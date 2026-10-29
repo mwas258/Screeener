@@ -127,10 +127,22 @@ export default function AuthPage({ onAuthenticated }: Props) {
 
   // ---------- Shared completion handler ----------
   const complete = async (res: Response) => {
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    const data = await res.json().catch(() => null);
+    if (!data) {
+      // HTML or empty body: the API is down, still starting, or the request never reached it
+      throw new Error(
+        res.status >= 500 || res.status === 404
+          ? `The server did not respond properly (HTTP ${res.status}). It may be restarting or misconfigured. Please try again shortly.`
+          : 'Unexpected response from the server. Please try again.'
+      );
+    }
+    if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+    if (!data.token || !data.user) throw new Error('The server returned an incomplete response. Please try again.');
     onAuthenticated({ token: data.token, user: data.user, isNew: data.isNew });
   };
+
+  const friendly = (err: any, fallback: string) =>
+    err instanceof TypeError ? 'Cannot reach the server. Check your connection and try again.' : err?.message || fallback;
 
   const socialSignIn = async (provider: 'google' | 'apple', idToken: string, name?: string) => {
     setBusy(provider);
@@ -143,7 +155,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
       });
       await complete(res);
     } catch (err: any) {
-      setError(err.message || 'Social sign-in failed');
+      setError(friendly(err, 'Social sign-in failed'));
       setBusy(null);
     }
   };
@@ -266,7 +278,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
       });
       await complete(res);
     } catch (err: any) {
-      setError(err.message || 'Something went wrong');
+      setError(friendly(err, 'Something went wrong'));
       setBusy(null);
     }
   };
