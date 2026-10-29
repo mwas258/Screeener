@@ -92,6 +92,19 @@ Google and Apple sign-in) stays in this app.
 If the database is unreachable the API answers `503` ("Account service is temporarily unavailable") instead of quietly
 falling back to memory. Still in memory (lost on restart): airdrop tracking, daily rewards, alert rules.
 
+## 6b. Deploying on Vercel
+
+The repo ships a Vercel setup: the Vite app is served statically and the Express API runs as a single function (`api/index.ts` re-exports `server.ts`; `vercel.json` rewrites `/api/*` to it). Without it, `/api/auth/*` returns **HTTP 404**.
+
+1. Run `supabase/migrations/001_users_and_payments.sql` in the Supabase SQL editor.
+2. In Vercel > Project > Settings > Environment Variables add (Production + Preview):
+   - `JWT_SECRET` (long random string), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (service_role key, not anon)
+   - Optional: `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI`, `ADMIN_EMAILS`, `APP_URL`, `DARAJA_*`, `WISE_*`
+3. Framework preset: Vite (build `npm run build`, output `dist`). Redeploy.
+4. Open `https://<your-site>/api/health`: it should return `ok` with `database` and `auth` healthy. If not, `configProblems` lists exactly what is missing.
+
+Serverless note: airdrop tracking, daily rewards and alert rules are still in-memory and reset between invocations. If the Vercel build fails on TypeScript, pin `typescript` to `^5` in `devDependencies`.
+
 ## 7. How to Run & Verify
 
 ```bash

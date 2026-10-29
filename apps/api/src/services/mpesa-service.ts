@@ -18,15 +18,15 @@ import {
   BillingPeriod,
   PaymentAttempt,
   PaymentStatus,
-} from '../../../../packages/shared/src/types';
+} from '../../../../packages/shared/src/types.js';
 import {
   getAuthoritativePlanPrice,
   calculateMpesaAmount,
   DEFAULT_USD_TO_KES_RATE,
-} from '../../../../packages/shared/src/pricing';
-import { normalizeMpesaPhone } from '../../../../packages/shared/src/validation';
-import { getUserById, activateSubscription } from './auth-service';
-import { isDbEnabled, dbSelect, dbUpsert, DbConflictError } from './db';
+} from '../../../../packages/shared/src/pricing.js';
+import { normalizeMpesaPhone } from '../../../../packages/shared/src/validation.js';
+import { getUserById, activateSubscription } from './auth-service.js';
+import { isDbEnabled, dbSelect, dbUpsert, DbConflictError } from './db.js';
 
 export interface DarajaConfig {
   consumerKey: string;

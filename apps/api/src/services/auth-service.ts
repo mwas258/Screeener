@@ -4,9 +4,9 @@
  */
 
 import crypto from 'crypto';
-import { UserProfile, UserSubscription, SubscriptionTier } from '../../../../packages/shared/src/types';
-import type { SocialProfile } from './social-auth';
-import { isDbEnabled, dbSelect, dbInsert, dbUpsert, DbConflictError } from './db';
+import { UserProfile, UserSubscription, SubscriptionTier } from '../../../../packages/shared/src/types.js';
+import type { SocialProfile } from './social-auth.js';
+import { isDbEnabled, dbSelect, dbInsert, dbUpsert, DbConflictError } from './db.js';
 
 // In-memory persistent state for sessions & fallback storage
 export interface StoredUser {
@@ -28,13 +28,30 @@ export interface StoredUser {
 
 // A guessable fallback secret would let anyone forge tokens (including admin). Require a real one in production;
 // in development use a random per-process secret (sessions reset on restart, which is fine for in-memory users).
-const JWT_SECRET: string = (() => {
+let devSecret: string | undefined;
+function getJwtSecret(): string {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
   if (process.env.NODE_ENV === 'production') {
+    // Thrown lazily (not at import) so one missing variable cannot take the whole API down with an opaque 500.
     throw new Error('JWT_SECRET must be set in production');
   }
-  return crypto.randomBytes(32).toString('hex');
-})();
+  return (devSecret ??= crypto.randomBytes(32).toString('hex'));
+}
+
+/**
+ * Setup problems that make sign-in unsafe or unreliable. Empty array = ready.
+ * Surfaced on /api/health and as a clear 503 on the auth routes.
+ */
+export function configProblems(): string[] {
+  const problems: string[] = [];
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.JWT_SECRET) problems.push('JWT_SECRET is not set');
+    if (!isDbEnabled() && process.env.ALLOW_IN_MEMORY_STORAGE !== 'true') {
+      problems.push('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not set (serverless hosts cannot keep accounts in memory)');
+    }
+  }
+  return problems;
+}
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '')
   .split(',')
@@ -73,7 +90,7 @@ export function generateToken(user: StoredUser): string {
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7, // 7 days
   };
   const str = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const signature = crypto.createHmac('sha256', JWT_SECRET).update(str).digest('base64url');
+  const signature = crypto.createHmac('sha256', getJwtSecret()).update(str).digest('base64url');
   return `${str}.${signature}`;
 }
 
@@ -82,7 +99,7 @@ export function verifyToken(token: string): { userId: string; email: string; rol
     const parts = token.split('.');
     if (parts.length !== 2) return null;
     const [payloadStr, signature] = parts;
-    const expectedSig = crypto.createHmac('sha256', JWT_SECRET).update(payloadStr).digest('base64url');
+    const expectedSig = crypto.createHmac('sha256', getJwtSecret()).update(payloadStr).digest('base64url');
     if (signature !== expectedSig) return null;
 
     const payload = JSON.parse(Buffer.from(payloadStr, 'base64url').toString('utf8'));

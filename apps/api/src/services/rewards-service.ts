@@ -10,7 +10,7 @@ import {
   DailyTaskId,
   StreakDayInfo,
   UserRewardsSummary,
-} from '../../../../packages/shared/src/types';
+} from '../../../../packages/shared/src/types.js';
 
 interface UserRewardRecord {
   userId: string;

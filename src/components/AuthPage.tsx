@@ -131,7 +131,9 @@ export default function AuthPage({ onAuthenticated }: Props) {
     if (!data) {
       // HTML or empty body: the API is down, still starting, or the request never reached it
       throw new Error(
-        res.status >= 500 || res.status === 404
+        res.status === 404
+          ? 'The sign-in service was not found on this site (HTTP 404). The backend API is not deployed or is not reachable at /api. Please contact the site administrator.'
+          : res.status >= 500
           ? `The server did not respond properly (HTTP ${res.status}). It may be restarting or misconfigured. Please try again shortly.`
           : 'Unexpected response from the server. Please try again.'
       );

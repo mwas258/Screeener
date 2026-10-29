@@ -11,7 +11,7 @@ import {
   UserAirdropTracking,
   ParticipationStatus,
   ClaimedRewardRecord,
-} from '../../../../packages/shared/src/types';
+} from '../../../../packages/shared/src/types.js';
 
 // Transparent scoring weights
 export function calculateAirdropScore(params: {

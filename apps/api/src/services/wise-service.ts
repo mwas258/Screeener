@@ -14,10 +14,10 @@ import {
   SubscriptionTier,
   BillingPeriod,
   PaymentAttempt,
-} from '../../../../packages/shared/src/types';
-import { getAuthoritativePlanPrice } from '../../../../packages/shared/src/pricing';
-import { getUserById, activateSubscription } from './auth-service';
-import { savePayment, findPayment } from './mpesa-service';
+} from '../../../../packages/shared/src/types.js';
+import { getAuthoritativePlanPrice } from '../../../../packages/shared/src/pricing.js';
+import { getUserById, activateSubscription } from './auth-service.js';
+import { savePayment, findPayment } from './mpesa-service.js';
 
 export interface WiseConfig {
   apiToken: string;
