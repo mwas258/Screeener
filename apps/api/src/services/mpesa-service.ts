@@ -41,16 +41,73 @@ export const darajaConfig: DarajaConfig = {
   consumerKey: process.env.DARAJA_CONSUMER_KEY || 'daraja_live_key_placeholder',
   consumerSecret: process.env.DARAJA_CONSUMER_SECRET || 'daraja_live_secret_placeholder',
   passkey: process.env.DARAJA_PASSKEY || 'daraja_passkey_placeholder',
-  shortCodeOrTill: process.env.DARAJA_TILL_NUMBER || '8839210', // Merchant Buy Goods Till
-  partyB: process.env.DARAJA_TILL_NUMBER || '8839210',
+  shortCodeOrTill: process.env.DARAJA_TILL_NUMBER || '', // Merchant Buy Goods Till (set DARAJA_TILL_NUMBER)
+  partyB: process.env.DARAJA_TILL_NUMBER || '',
+  // Safaricom does not sign callbacks, so the URL carries a shared secret that the handler checks.
   callbackUrl: process.env.APP_URL
-    ? `${process.env.APP_URL}/api/payments/mpesa/callback`
-    : 'https://ais-dev-ql3zoclrnibqhqmuwc2fb3-380998757910.europe-west2.run.app/api/payments/mpesa/callback',
+    ? `${process.env.APP_URL}/api/payments/mpesa/callback${process.env.DARAJA_CALLBACK_SECRET ? `?secret=${encodeURIComponent(process.env.DARAJA_CALLBACK_SECRET)}` : ''}`
+    : '',
   environment: (process.env.DARAJA_ENV as 'sandbox' | 'production') || 'production',
 };
 
 // In-memory persistent table for payment attempts
 export const paymentAttemptsStore: Map<string, PaymentAttempt> = new Map();
+
+// Receipts already applied, so a replayed/duplicated callback can never activate twice
+const usedReceipts = new Set<string>();
+
+export function isProduction() {
+  return process.env.NODE_ENV === 'production';
+}
+
+/** True only when real Daraja credentials are configured. */
+export function isMpesaLive(): boolean {
+  return Boolean(
+    process.env.DARAJA_CONSUMER_KEY && process.env.DARAJA_CONSUMER_SECRET && process.env.DARAJA_PASSKEY && darajaConfig.shortCodeOrTill && darajaConfig.callbackUrl
+  );
+}
+
+/** Payment simulation (fake PIN approval) is a sandbox feature: never available in production unless explicitly enabled. */
+export function isPaymentSimulationAllowed(): boolean {
+  return !isProduction() || process.env.ALLOW_PAYMENT_SIMULATION === 'true';
+}
+
+export type PaymentStatusView = {
+  id: string;
+  status: PaymentStatus;
+  statusReason?: string;
+  method: string;
+  tier: SubscriptionTier;
+  billingPeriod: BillingPeriod;
+  chargedAmount: number;
+  currency: string;
+  providerReference?: string;
+  expiresAt?: string;
+  confirmedAt?: string;
+};
+
+/** Status of one payment, only visible to the user who owns it. Marks stale attempts as expired. */
+export function getPaymentStatusForUser(userId: string, ref: string): PaymentStatusView | null {
+  const attempt = paymentAttemptsStore.get(ref) || Array.from(paymentAttemptsStore.values()).find(a => a.id === ref);
+  if (!attempt || attempt.userId !== userId) return null;
+  if ((attempt.status === 'initiated' || attempt.status === 'pending') && attempt.expiresAt && Date.now() > new Date(attempt.expiresAt).getTime()) {
+    attempt.status = 'expired';
+    attempt.statusReason = 'Payment window elapsed before confirmation';
+  }
+  return {
+    id: attempt.id,
+    status: attempt.status,
+    statusReason: attempt.statusReason,
+    method: attempt.paymentMethod,
+    tier: attempt.tier,
+    billingPeriod: attempt.billingPeriod,
+    chargedAmount: attempt.chargedAmount,
+    currency: attempt.currency,
+    providerReference: attempt.providerReference,
+    expiresAt: attempt.expiresAt,
+    confirmedAt: attempt.confirmedAt,
+  };
+}
 
 /**
  * Initiates an M-Pesa STK Push payment request.
@@ -63,6 +120,7 @@ export async function initiateMpesaPayment(params: {
   exchangeRate?: number;
 }): Promise<{
   paymentAttempt: PaymentAttempt;
+  simulated: boolean;
   stkResponse: {
     CheckoutRequestID: string;
     ResponseDescription: string;
@@ -83,6 +141,7 @@ export async function initiateMpesaPayment(params: {
 
   // Generate unique merchant transaction reference and checkout request ID
   const merchantTransactionId = `AFP-MPESA-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  // Sandbox-only id used when no real Daraja credentials exist; live payments use Safaricom's own CheckoutRequestID.
   const checkoutRequestId = `ws_CO_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const idempotencyKey = crypto.createHash('sha256').update(`${userId}:${tier}:${billingPeriod}:${merchantTransactionId}`).digest('hex');
 
@@ -98,7 +157,7 @@ export async function initiateMpesaPayment(params: {
     exchangeRateUsdToKes: exchangeRate,
     paymentMethod: 'mpesa',
     merchantTransactionId,
-    providerReference: checkoutRequestId,
+    providerReference: isMpesaLive() ? undefined : checkoutRequestId,
     status: 'initiated',
     phoneNumber: formattedPhone,
     createdAt: new Date().toISOString(),
@@ -107,69 +166,77 @@ export async function initiateMpesaPayment(params: {
   };
 
   paymentAttemptsStore.set(paymentAttempt.merchantTransactionId, paymentAttempt);
-  paymentAttemptsStore.set(checkoutRequestId, paymentAttempt);
 
-  // In production, an authorized Daraja request is dispatched to Safaricom endpoint:
-  // POST https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest
-  // Or for Buy Goods Till: TransactionType: 'CustomerBuyGoodsOnline'
-  // When live credentials are provided in env, real HTTP call is dispatched.
-  if (
-    darajaConfig.consumerKey !== 'daraja_live_key_placeholder' &&
-    darajaConfig.consumerSecret !== 'daraja_live_secret_placeholder'
-  ) {
+  let customerMessage = `Please enter your M-Pesa PIN on phone ${formattedPhone} to complete payment of KSh ${kesAmount.toLocaleString()} to Buy Goods Till ${darajaConfig.shortCodeOrTill}.`;
+  let simulated = false;
+
+  if (isMpesaLive()) {
+    // Real Safaricom STK push. The CheckoutRequestID in the response is what the callback will carry.
     try {
-      // Real Safaricom OAuth token fetch
+      const base = darajaConfig.environment === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
       const auth = Buffer.from(`${darajaConfig.consumerKey}:${darajaConfig.consumerSecret}`).toString('base64');
-      const tokenUrl = darajaConfig.environment === 'production'
-        ? 'https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials'
-        : 'https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials';
-
-      const tokenRes = await fetch(tokenUrl, {
+      const tokenRes = await fetch(`${base}/oauth/v1/generate?grant_type=client_credentials`, {
         headers: { Authorization: `Basic ${auth}` },
+        signal: AbortSignal.timeout(10000),
       });
+      if (!tokenRes.ok) throw new Error(`Daraja auth failed (${tokenRes.status})`);
+      const { access_token } = await tokenRes.json();
 
-      if (tokenRes.ok) {
-        const tokenData = await tokenRes.json();
-        const accessToken = tokenData.access_token;
-        const timestamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-        const password = Buffer.from(`${darajaConfig.shortCodeOrTill}${darajaConfig.passkey}${timestamp}`).toString('base64');
-
-        const stkUrl = darajaConfig.environment === 'production'
-          ? 'https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest'
-          : 'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest';
-
-        await fetch(stkUrl, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            BusinessShortCode: darajaConfig.shortCodeOrTill,
-            Password: password,
-            Timestamp: timestamp,
-            TransactionType: 'CustomerBuyGoodsOnline',
-            Amount: kesAmount,
-            PartyA: formattedPhone,
-            PartyB: darajaConfig.partyB,
-            PhoneNumber: formattedPhone,
-            CallBackURL: darajaConfig.callbackUrl,
-            AccountReference: `AFP-${tier.toUpperCase()}`,
-            TransactionDesc: `Subscription for ${tier} ${billingPeriod}`,
-          }),
-        });
+      const timestamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+      const password = Buffer.from(`${darajaConfig.shortCodeOrTill}${darajaConfig.passkey}${timestamp}`).toString('base64');
+      const stkRes = await fetch(`${base}/mpesa/stkpush/v1/processrequest`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          BusinessShortCode: darajaConfig.shortCodeOrTill,
+          Password: password,
+          Timestamp: timestamp,
+          TransactionType: 'CustomerBuyGoodsOnline',
+          Amount: kesAmount,
+          PartyA: formattedPhone,
+          PartyB: darajaConfig.partyB,
+          PhoneNumber: formattedPhone,
+          CallBackURL: darajaConfig.callbackUrl,
+          AccountReference: `AFP-${tier.toUpperCase()}`,
+          TransactionDesc: `Subscription for ${tier} ${billingPeriod}`,
+        }),
+      });
+      const stk = await stkRes.json().catch(() => ({}));
+      if (!stkRes.ok || String(stk.ResponseCode) !== '0' || !stk.CheckoutRequestID) {
+        throw new Error(stk.errorMessage || stk.ResponseDescription || 'Safaricom rejected the request');
       }
-    } catch (err) {
-      console.error('External Daraja call error:', err);
+      paymentAttempt.providerReference = stk.CheckoutRequestID;
+      paymentAttempt.status = 'pending';
+      customerMessage = stk.CustomerMessage || customerMessage;
+    } catch (err: any) {
+      paymentAttempt.status = 'failed';
+      paymentAttempt.statusReason = err.message;
+      console.error('Daraja STK push error:', err);
+      throw new Error(`Could not start the M-Pesa prompt: ${err.message}`);
     }
+  } else if (isProduction()) {
+    // Never tell a customer to expect a prompt that will not arrive.
+    paymentAttempt.status = 'failed';
+    paymentAttempt.statusReason = 'M-Pesa is not configured';
+    throw new Error('M-Pesa payments are temporarily unavailable. Please use Wise or try again later.');
+  } else {
+    // Local development: no Daraja credentials, payment can only be completed through the sandbox simulator.
+    simulated = true;
+    paymentAttempt.status = 'pending';
+    customerMessage = `[Sandbox] No Daraja credentials configured, so no real prompt was sent. Use the simulator below to complete KSh ${kesAmount.toLocaleString()}.`;
   }
+
+  paymentAttempt.updatedAt = new Date().toISOString();
+  if (paymentAttempt.providerReference) paymentAttemptsStore.set(paymentAttempt.providerReference, paymentAttempt);
 
   return {
     paymentAttempt,
+    simulated,
     stkResponse: {
-      CheckoutRequestID: checkoutRequestId,
+      CheckoutRequestID: paymentAttempt.providerReference || '',
       ResponseDescription: 'Success. Request accepted for processing',
-      CustomerMessage: `Please enter your M-Pesa PIN on phone ${formattedPhone} to complete payment of KSh ${kesAmount.toLocaleString()} to Buy Goods Till ${darajaConfig.shortCodeOrTill}.`,
+      CustomerMessage: customerMessage,
     },
   };
 }
@@ -205,20 +272,35 @@ export function handleDarajaCallback(payload: any): {
 
   // ResultCode 0 = Success
   if (ResultCode === 0) {
-    // Extract M-Pesa receipt number and verified amount from CallbackMetadata
-    let mpesaReceiptNumber = `QGH${Date.now().toString().slice(-7)}`;
-    let paidAmount = attempt.chargedAmount;
+    let mpesaReceiptNumber: string | undefined;
+    let paidAmount: number | undefined;
 
     if (CallbackMetadata?.Item && Array.isArray(CallbackMetadata.Item)) {
       for (const item of CallbackMetadata.Item) {
-        if (item.Name === 'MpesaReceiptNumber') mpesaReceiptNumber = item.Value;
+        if (item.Name === 'MpesaReceiptNumber') mpesaReceiptNumber = String(item.Value);
         if (item.Name === 'Amount') paidAmount = Number(item.Value);
       }
     }
 
+    // Money may have moved, so anything we cannot fully verify goes to manual review instead of being dropped or auto-activated.
+    const problem =
+      !mpesaReceiptNumber ? 'Callback had no M-Pesa receipt number'
+      : usedReceipts.has(mpesaReceiptNumber) ? `Receipt ${mpesaReceiptNumber} was already applied`
+      : paidAmount === undefined || !Number.isFinite(paidAmount) ? 'Callback had no paid amount'
+      : paidAmount < attempt.chargedAmount ? `Paid KSh ${paidAmount} is less than the required KSh ${attempt.chargedAmount}`
+      : null;
+
+    if (problem) {
+      attempt.status = 'under_review';
+      attempt.statusReason = problem;
+      console.warn(`M-Pesa payment ${attempt.id} held for review: ${problem}`);
+      return { success: false, status: 'under_review', message: problem };
+    }
+
+    usedReceipts.add(mpesaReceiptNumber!);
     attempt.status = 'confirmed';
     attempt.confirmedAt = new Date().toISOString();
-    attempt.providerReference = mpesaReceiptNumber;
+    attempt.providerReceiptNumber = mpesaReceiptNumber;
     attempt.statusReason = ResultDesc || 'Payment confirmed by Safaricom';
 
     // Activate subscription on user account
@@ -242,7 +324,7 @@ export function handleDarajaCallback(payload: any): {
     return {
       success: true,
       status: 'confirmed',
-      message: `M-Pesa payment confirmed (Receipt: ${mpesaReceiptNumber}). ${attempt.tier.toUpperCase()} subscription activated.`,
+      message: `M-Pesa payment confirmed (Receipt: ${attempt.providerReceiptNumber}). ${attempt.tier.toUpperCase()} subscription activated.`,
     };
   } else {
     // User cancelled (1032) or insufficient funds (1) or timeout (2001)
@@ -260,9 +342,11 @@ export function handleDarajaCallback(payload: any): {
  * Simulates Safaricom customer PIN entry callback for testing in development/staging environments.
  * Strictly checks that the transaction exists in paymentAttemptsStore.
  */
-export function simulateMpesaPinAuthorization(checkoutRequestId: string, approve: boolean = true) {
+export function simulateMpesaPinAuthorization(checkoutRequestId: string, approve: boolean = true, userId?: string) {
+  if (!isPaymentSimulationAllowed()) throw new Error('Payment simulation is disabled');
+  if (isMpesaLive() && isProduction()) throw new Error('Payment simulation is disabled');
   const attempt = paymentAttemptsStore.get(checkoutRequestId);
-  if (!attempt) throw new Error('Transaction not found');
+  if (!attempt || (userId && attempt.userId !== userId)) throw new Error('Transaction not found');
 
   if (approve) {
     const fakeReceipt = `QGH${Math.floor(1000000 + Math.random() * 9000000)}B`;

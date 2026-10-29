@@ -32,10 +32,28 @@ export const wiseConfig: WiseConfig = {
   apiToken: process.env.WISE_API_TOKEN || '',
   profileId: process.env.WISE_PROFILE_ID || '',
   webhookPublicKey: process.env.WISE_WEBHOOK_PUBLIC_KEY || '',
-  merchantIban: 'GB82WEST12345698765432',
-  recipientName: 'Arbitrage Finder Pro Ltd',
+  // Never default to a placeholder IBAN in production: customers would be told to wire money to an account that is not ours.
+  merchantIban: process.env.WISE_MERCHANT_IBAN || (process.env.NODE_ENV === 'production' ? '' : 'GB82WEST12345698765432'),
+  recipientName: process.env.WISE_RECIPIENT_NAME || 'Arbitrage Finder Pro Ltd',
   isLiveConfigured: Boolean(process.env.WISE_API_TOKEN && process.env.WISE_PROFILE_ID),
 };
+
+/**
+ * Verifies Wise's X-Signature-SHA256 header: base64 RSA-SHA256 signature of the raw request body.
+ * Unsigned webhooks are only tolerated outside production when no public key is configured.
+ */
+export function verifyWiseSignature(rawBody: Buffer | undefined, signatureHeader: string | undefined): boolean {
+  if (!wiseConfig.webhookPublicKey) return process.env.NODE_ENV !== 'production';
+  if (!rawBody || !signatureHeader) return false;
+  try {
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(rawBody);
+    const pem = wiseConfig.webhookPublicKey.includes('BEGIN') ? wiseConfig.webhookPublicKey.replace(/\\n/g, '\n') : `-----BEGIN PUBLIC KEY-----\n${wiseConfig.webhookPublicKey}\n-----END PUBLIC KEY-----`;
+    return verifier.verify(pem, signatureHeader, 'base64');
+  } catch {
+    return false;
+  }
+}
 
 export async function initiateWisePayment(params: {
   userId: string;
@@ -46,6 +64,7 @@ export async function initiateWisePayment(params: {
   const { userId, tier, billingPeriod, currency = 'USD' } = params;
   const user = getUserById(userId);
   if (!user) throw new Error('User not found');
+  if (!wiseConfig.merchantIban) throw new Error('Bank transfer payments are temporarily unavailable. Please use M-Pesa or try again later.');
 
   const planInfo = getAuthoritativePlanPrice(tier, billingPeriod);
   const merchantTransactionId = `AFP-WISE-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -115,6 +134,13 @@ export function handleWiseWebhook(event: {
 
   if (attempt.status === 'confirmed') {
     return { success: true, message: 'Payment already processed' };
+  }
+
+  // Wise reports the settled amount: an underpayment must never activate a plan.
+  if (resource.target_amount !== undefined && resource.target_amount < attempt.chargedAmount) {
+    attempt.status = 'under_review';
+    attempt.statusReason = `Received ${resource.target_amount} ${resource.target_currency || ''} but ${attempt.chargedAmount} ${attempt.currency} was required`.replace(/\s+/g, ' ');
+    return { success: false, message: attempt.statusReason };
   }
 
   attempt.updatedAt = new Date().toISOString();

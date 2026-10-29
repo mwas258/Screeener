@@ -641,6 +641,35 @@ const ccxtClients: Record<string, any> = {
 };
 
 /**
+ * Real connectivity probe: fetches one live ticker and reports latency.
+ * Used by the test runner so "connected" means a request actually succeeded.
+ */
+export async function pingExchange(exchangeId: string, pair = 'BTC/USDT'): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
+  const client = ccxtClients[exchangeId];
+  const started = Date.now();
+  if (!client) return { ok: false, latencyMs: 0, error: 'No client for this exchange' };
+  try {
+    const t = await client.fetchTicker(pair);
+    const ok = Boolean(t && t.bid > 0 && t.ask > 0);
+    const latencyMs = Date.now() - started;
+    const ex = EXCHANGES_REGISTRY[exchangeId];
+    if (ex) {
+      ex.status = ok ? 'connected' : 'error';
+      ex.lastPingMs = latencyMs;
+      ex.errorMessage = ok ? undefined : 'Empty ticker';
+    }
+    return { ok, latencyMs, error: ok ? undefined : 'Empty ticker' };
+  } catch (err: any) {
+    const ex = EXCHANGES_REGISTRY[exchangeId];
+    if (ex) {
+      ex.status = 'error';
+      ex.errorMessage = err?.message || 'Unreachable';
+    }
+    return { ok: false, latencyMs: Date.now() - started, error: err?.message || 'Unreachable' };
+  }
+}
+
+/**
  * Fetch live tickers from an exchange using CCXT or direct REST API
  */
 async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQuote[]> {

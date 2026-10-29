@@ -4,7 +4,7 @@
  * Design System: Dark Gold Glassmorphism
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import {
   TrendingUp,
@@ -75,6 +75,13 @@ export default function App() {
   // Scanner State
   const [opportunities, setOpportunities] = useState<CryptoArbitrageOpportunity[]>([]);
   const [loadingOpps, setLoadingOpps] = useState(false);
+  const [oppsError, setOppsError] = useState<string | null>(null);
+  const [totalFound, setTotalFound] = useState(0);
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [nextRefreshIn, setNextRefreshIn] = useState(0);
+  const [nowTick, setNowTick] = useState(Date.now());
+  const [togglingExchangeId, setTogglingExchangeId] = useState<string | null>(null);
   const [selectedPair, setSelectedPair] = useState<string>('All Pairs');
   const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0.1);
   const [searchQuery, setSearchQuery] = useState('');
@@ -204,20 +211,39 @@ export default function App() {
     setLoadingOpps(true);
     try {
       const pairParam = selectedPair === 'All Pairs' ? 'all' : selectedPair;
-      const res = await fetch(`/api/opportunities?pair=${encodeURIComponent(pairParam)}&minMargin=${minSpreadFilter}`);
-      if (res.ok) {
-        const data = await res.json();
-        setOpportunities(data.opportunities || []);
-        if (data.exchanges) {
-          setExchangesList(data.exchanges);
-        }
+      const res = await fetch(`/api/opportunities?pair=${encodeURIComponent(pairParam)}&minMargin=${minSpreadFilter}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.status === 401) {
+        handleSignOut();
+        return;
       }
-    } catch (err) {
+      if (!res.ok) throw new Error(`Scanner returned ${res.status}`);
+      const data = await res.json();
+      setOpportunities(data.opportunities || []);
+      setTotalFound(data.totalFound ?? (data.opportunities || []).length);
+      setLastSyncAt(Date.now());
+      setOppsError(null);
+      if (data.exchanges) {
+        setExchangesList(data.exchanges);
+      }
+    } catch (err: any) {
       console.error('Failed to fetch crypto opportunities:', err);
+      // Keep showing the last good data, but say so: silent failures look like "no opportunities".
+      setOppsError('Could not refresh live prices. Showing the last data we received.');
     } finally {
       setLoadingOpps(false);
     }
   };
+
+  // Refresh cadence follows the plan's entitlement (see packages/shared/src/pricing.ts)
+  const refreshIntervalSec = (() => {
+    const sub = userProfile?.subscription;
+    if (!sub || sub.status !== 'active') return 30;
+    if (sub.tier === 'pro') return sub.billingPeriod === 'yearly' ? 3 : 5;
+    if (sub.tier === 'normal') return sub.billingPeriod === 'yearly' ? 20 : 30;
+    return 30;
+  })();
 
   const fetchExchanges = async () => {
     try {
@@ -277,6 +303,31 @@ export default function App() {
     fetchRewardsStatus();
   }, [selectedPair, minSpreadFilter, token]);
 
+  // Live auto-refresh for the scanner: countdown ticks every second, pauses when the tab is hidden,
+  // when you leave the scanner screen, or when you switch it off.
+  const scannerActive = Boolean(token) && activeTab === 'scanner' && autoRefresh;
+  const fetchOppsRef = useRef(fetchOpportunities);
+  fetchOppsRef.current = fetchOpportunities;
+  const loadingOppsRef = useRef(loadingOpps);
+  loadingOppsRef.current = loadingOpps;
+
+  useEffect(() => {
+    if (!scannerActive) return;
+    let remaining = refreshIntervalSec;
+    setNextRefreshIn(remaining);
+    const id = setInterval(() => {
+      setNowTick(Date.now());
+      if (document.hidden) return; // don't burn exchange rate limits in a background tab
+      remaining -= 1;
+      if (remaining <= 0) {
+        remaining = refreshIntervalSec;
+        if (!loadingOppsRef.current) fetchOppsRef.current();
+      }
+      setNextRefreshIn(remaining);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [scannerActive, refreshIntervalSec]);
+
   // Reactive Crypto Calculation
   const calculationResult = useMemo(() => {
     return calculateCryptoArbitrage({
@@ -320,20 +371,37 @@ export default function App() {
     setActiveTab('calculator');
   };
 
-  // Toggle Exchange Enabled/Disabled
+  // Toggle Exchange Enabled/Disabled (administrators only; the server enforces this too)
   const handleToggleExchange = async (exchangeId: string, currentStatus: boolean) => {
+    if (userProfile?.role !== 'admin') {
+      setAlertBanner('Only administrators can enable or disable exchanges.');
+      setTimeout(() => setAlertBanner(null), 3000);
+      return;
+    }
+    const previous = exchangesList;
+    setTogglingExchangeId(exchangeId);
+    // Optimistic update so the switch responds instantly
+    setExchangesList(list => list.map((ex: any) => (ex.id === exchangeId ? { ...ex, enabled: !currentStatus } : ex)));
     try {
       const res = await fetch('/api/exchanges/toggle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ exchangeId, enabled: !currentStatus }),
       });
-      if (res.ok) {
-        fetchExchanges();
-        fetchOpportunities();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Could not update exchange');
       }
-    } catch (err) {
-      console.error('Error toggling exchange:', err);
+      const name = previous.find((ex: any) => ex.id === exchangeId)?.name || exchangeId;
+      setAlertBanner(`${name} ${!currentStatus ? 'enabled' : 'disabled'}. Refreshing spreads…`);
+      setTimeout(() => setAlertBanner(null), 2500);
+      await Promise.all([fetchExchanges(), fetchOpportunities()]);
+    } catch (err: any) {
+      setExchangesList(previous); // roll back
+      setAlertBanner(err.message || 'Could not update exchange');
+      setTimeout(() => setAlertBanner(null), 3500);
+    } finally {
+      setTogglingExchangeId(null);
     }
   };
 
@@ -758,16 +826,65 @@ export default function App() {
                 </div>
 
                 {/* Header Stats */}
-                <div className="flex items-center justify-between px-1 text-xs text-[#A4ADBC]">
-                  <span>Found {filteredOpportunities.length} cross-exchange spreads</span>
-                  <button
-                    onClick={fetchOpportunities}
-                    disabled={loadingOpps}
-                    className="flex items-center gap-1 text-[#F5C542] hover:text-[#DDAE2E] font-bold"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${loadingOpps ? 'animate-spin' : ''}`} />
-                    <span>Refresh</span>
-                  </button>
+                <div className="space-y-2 px-1">
+                  <div className="flex items-center justify-between text-xs text-[#A4ADBC]">
+                    <span>
+                      Found {filteredOpportunities.length} cross-exchange spread{filteredOpportunities.length === 1 ? '' : 's'}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setAutoRefresh(v => !v)}
+                        aria-pressed={autoRefresh}
+                        title={autoRefresh ? `Auto-refreshing every ${refreshIntervalSec}s on your plan. Click to pause.` : 'Auto-refresh paused. Click to resume.'}
+                        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border font-semibold transition-colors ${
+                          autoRefresh
+                            ? 'bg-[#31C48D]/10 border-[#31C48D]/30 text-[#31C48D]'
+                            : 'bg-[#1D2635] border-[#2A3445] text-[#A4ADBC]'
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-[#31C48D] animate-pulse' : 'bg-[#707B8D]'}`} />
+                        {autoRefresh ? `Live · ${loadingOpps ? '…' : `${nextRefreshIn}s`}` : 'Paused'}
+                      </button>
+                      <button
+                        onClick={fetchOpportunities}
+                        disabled={loadingOpps}
+                        className="flex items-center gap-1 text-[#F5C542] hover:text-[#DDAE2E] font-bold disabled:opacity-60"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${loadingOpps ? 'animate-spin' : ''}`} />
+                        <span>Refresh</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-[#707B8D]" aria-live="polite">
+                    <span>
+                      {lastSyncAt ? `Updated ${Math.max(0, Math.round((nowTick - lastSyncAt) / 1000))}s ago` : 'Loading live prices…'}
+                    </span>
+                    <span>Prices are top-of-book estimates; verify before you trade.</span>
+                  </div>
+
+                  {oppsError && (
+                    <div role="alert" className="flex items-center justify-between gap-2 bg-[#F0A83E]/10 border border-[#F0A83E]/30 text-[#F0A83E] text-xs rounded-xl px-3 py-2">
+                      <span>{oppsError}</span>
+                      <button onClick={fetchOpportunities} className="font-bold underline underline-offset-2 shrink-0">
+                        Retry
+                      </button>
+                    </div>
+                  )}
+
+                  {userProfile?.subscription?.tier === 'free' && totalFound > filteredOpportunities.length && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSubscriptionModalOpen(true)}
+                      className="w-full flex items-center justify-between gap-2 bg-[#F5C542]/10 hover:bg-[#F5C542]/15 border border-[#F5C542]/30 text-[#F5C542] text-xs font-semibold rounded-xl px-3 py-2 transition-colors"
+                    >
+                      <span>
+                        {totalFound - filteredOpportunities.length} more spread{totalFound - filteredOpportunities.length === 1 ? '' : 's'} detected. The free plan shows 1.
+                      </span>
+                      <span className="underline underline-offset-2">Unlock</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Opportunities Cards */}
@@ -783,6 +900,14 @@ export default function App() {
                           <span className="text-[10px] bg-[#111722] text-[#A4ADBC] border border-[#2A3445] px-1.5 py-0.5 rounded-lg font-mono">
                             SPOT
                           </span>
+                          {opp.isStale && (
+                            <span
+                              title={opp.staleReason || 'Price data is older than 15 seconds'}
+                              className="text-[10px] font-bold text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 px-1.5 py-0.5 rounded-lg"
+                            >
+                              STALE
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -1339,7 +1464,7 @@ export default function App() {
                         </div>
                         <div className="flex justify-between">
                           <span>Payment Method:</span>
-                          <span className="text-[#31C48D] font-semibold">Safaricom M-Pesa Till 8839210</span>
+                          <span className="text-[#31C48D] font-semibold">Safaricom M-Pesa Buy Goods</span>
                         </div>
                       </div>
 
@@ -1944,7 +2069,10 @@ export default function App() {
 
             <div className="p-5 space-y-3">
               <p className="text-xs text-[#A4ADBC] leading-relaxed">
-                Official read-only APIs and CCXT integrations. Initial testing is enabled on Binance, Bybit, and OKX. You can toggle any of the 50+ other exchanges to activate their tickers.
+                Official read-only APIs and CCXT integrations. Initial testing is enabled on Binance, Bybit, and OKX.
+                {userProfile?.role === 'admin'
+                  ? ' As an administrator you can toggle any of the 50+ other exchanges to activate their tickers.'
+                  : ' The exchange list is managed by the administrator; the scanner covers every exchange marked Enabled.'}
               </p>
 
               <div className="space-y-2">
@@ -1969,13 +2097,17 @@ export default function App() {
 
                     <button
                       onClick={() => handleToggleExchange(ex.id, ex.enabled)}
-                      className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all ${
+                      disabled={togglingExchangeId === ex.id}
+                      title={userProfile?.role === 'admin' ? undefined : 'Only administrators can change exchanges'}
+                      className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all disabled:opacity-60 ${
+                        userProfile?.role === 'admin' ? '' : 'cursor-not-allowed '
+                      }${
                         ex.enabled
                           ? 'bg-[#31C48D] text-[#0B0E14] hover:bg-[#31C48D]/90'
                           : 'bg-[#1D2635] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#2A3445]'
                       }`}
                     >
-                      {ex.enabled ? 'Enabled' : 'Enable'}
+                      {togglingExchangeId === ex.id ? 'Updating…' : ex.enabled ? 'Enabled' : userProfile?.role === 'admin' ? 'Enable' : 'Off'}
                     </button>
                   </div>
                 ))}

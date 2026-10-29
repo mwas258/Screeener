@@ -18,6 +18,7 @@ import {
 import {
   EXCHANGES_REGISTRY,
   toggleExchangeEnabled,
+  pingExchange,
 } from './apps/api/src/services/crypto-arbitrage-service';
 import {
   SUBSCRIPTION_PLANS,
@@ -63,10 +64,14 @@ import {
   simulateMpesaPinAuthorization,
   paymentAttemptsStore,
   darajaConfig,
+  isMpesaLive,
+  isPaymentSimulationAllowed,
+  getPaymentStatusForUser,
 } from './apps/api/src/services/mpesa-service';
 import {
   initiateWisePayment,
   handleWiseWebhook,
+  verifyWiseSignature,
   wiseConfig,
 } from './apps/api/src/services/wise-service';
 import {
@@ -97,7 +102,8 @@ import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src
 const app = express();
 const PORT = 3000;
 
-app.use(express.json());
+// Keep the raw bytes: webhook signatures (Wise) are computed over the exact body that was sent.
+app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf; } }));
 
 // In-memory persistent alert rules & notifications
 const alertRulesStore: Map<string, AlertRule[]> = new Map();
@@ -156,6 +162,16 @@ function authRateLimit(req: Request, res: Response, next: NextFunction) {
     return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
   }
   next();
+}
+
+// Admin-only guard (role comes from ADMIN_EMAILS; see auth-service)
+function adminMiddleware(req: Request, res: Response, next: NextFunction) {
+  authMiddleware(req, res, () => {
+    if ((req as any).user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: administrator access required' });
+    }
+    next();
+  });
 }
 
 // -------------------------------------------------------------
@@ -322,7 +338,7 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
   const result = await getArbitrageOpportunities({
     pair,
     minMargin: minSpread,
-    userTier: user ? userTier : 'pro',
+    userTier: user ? userTier : 'free',
   });
 
   res.json(result);
@@ -336,7 +352,7 @@ app.get('/api/opportunities/:id', (req, res) => {
   res.json({ opportunity: opp });
 });
 
-app.post('/api/opportunities/:id/verify', async (req, res) => {
+app.post('/api/opportunities/:id/verify', authMiddleware, async (req, res) => {
   const opp = await verifyOpportunityOdds(req.params.id);
   if (!opp) {
     return res.status(404).json({ error: 'Opportunity not found' });
@@ -353,7 +369,7 @@ app.get('/api/exchanges', (req, res) => {
   });
 });
 
-app.post('/api/exchanges/toggle', (req, res) => {
+app.post('/api/exchanges/toggle', adminMiddleware, (req, res) => {
   const { exchangeId, enabled } = req.body;
   if (!exchangeId) return res.status(400).json({ error: 'exchangeId is required' });
 
@@ -474,22 +490,53 @@ app.post('/api/payments/mpesa/initiate', authMiddleware, async (req, res) => {
   }
 });
 
+// Public payment configuration for the client UI (no secrets)
+app.get('/api/payments/config', (req, res) => {
+  res.json({
+    mpesaLive: isMpesaLive(),
+    simulationAvailable: isPaymentSimulationAllowed(),
+    wiseConfigured: Boolean(wiseConfig.merchantIban),
+    till: darajaConfig.shortCodeOrTill,
+  });
+});
+
+// Polled by the client while a payment is pending; only the owner can see it
+app.get('/api/payments/:ref/status', authMiddleware, (req, res) => {
+  const user: StoredUser = (req as any).user;
+  const status = getPaymentStatusForUser(user.id, req.params.ref);
+  if (!status) return res.status(404).json({ error: 'Payment not found' });
+  res.json({ payment: status, subscription: user.subscription });
+});
+
 // Safaricom Daraja Webhook Callback
+// Safaricom does not sign callbacks, so the callback URL registered with Daraja carries DARAJA_CALLBACK_SECRET.
 app.post('/api/payments/mpesa/callback', (req, res) => {
-  const result = handleDarajaCallback(req.body);
-  // Always return 200 acknowledge to Safaricom
+  const expected = process.env.DARAJA_CALLBACK_SECRET || '';
+  const given = typeof req.query.secret === 'string' ? req.query.secret : '';
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  const secretOk = expected ? a.length === b.length && crypto.timingSafeEqual(a, b) : process.env.NODE_ENV !== 'production';
+  if (!secretOk) {
+    return res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
+  }
+  handleDarajaCallback(req.body);
+  // Always acknowledge a valid callback so Safaricom does not retry
   res.status(200).json({ ResultCode: 0, ResultDesc: 'Callback received successfully' });
 });
 
-// Staging / Verification PIN Simulation endpoint (for local/testing verification)
+// Sandbox-only: fake the customer's PIN entry. Disabled in production and limited to the payment's owner.
 app.post('/api/payments/mpesa/simulate-pin', authMiddleware, (req, res) => {
+  if (!isPaymentSimulationAllowed()) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  const user: StoredUser = (req as any).user;
   const { checkoutRequestId, approve = true } = req.body;
   if (!checkoutRequestId) {
     return res.status(400).json({ error: 'checkoutRequestId is required' });
   }
 
   try {
-    const result = simulateMpesaPinAuthorization(checkoutRequestId, approve);
+    const result = simulateMpesaPinAuthorization(checkoutRequestId, approve, user.id);
     res.json(result);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -521,6 +568,9 @@ app.post('/api/payments/wise/initiate', authMiddleware, async (req, res) => {
 
 // Wise Webhook
 app.post('/api/payments/wise/webhook', (req, res) => {
+  if (!verifyWiseSignature((req as any).rawBody, req.header('x-signature-sha256'))) {
+    return res.status(401).json({ success: false, message: 'Invalid webhook signature' });
+  }
   const result = handleWiseWebhook(req.body);
   res.json(result);
 });
@@ -594,7 +644,7 @@ app.get('/api/notifications', authMiddleware, (req, res) => {
 // -------------------------------------------------------------
 app.get('/api/airdrops', optionalAuthMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user?.id || '__anonymous__'; // read-only browsing: no per-user state is created
 
   const category = req.query.category as string | undefined;
   const network = req.query.network as string | undefined;
@@ -642,16 +692,16 @@ app.get('/api/airdrops/security/guide', (req, res) => {
   });
 });
 
-app.get('/api/airdrops/user/portfolio', optionalAuthMiddleware, (req, res) => {
+app.get('/api/airdrops/user/portfolio', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const portfolio = getUserAirdropPortfolio(userId);
   res.json({ portfolio });
 });
 
 app.get('/api/airdrops/:id', optionalAuthMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user?.id || '__anonymous__'; // read-only browsing: no per-user state is created
   const airdrop = getAirdropById(req.params.id, userId);
 
   if (!airdrop) {
@@ -661,9 +711,9 @@ app.get('/api/airdrops/:id', optionalAuthMiddleware, (req, res) => {
   res.json({ airdrop });
 });
 
-app.post('/api/airdrops/:id/track', optionalAuthMiddleware, (req, res) => {
+app.post('/api/airdrops/:id/track', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const { status, notes } = req.body;
 
   if (!status) {
@@ -674,16 +724,16 @@ app.post('/api/airdrops/:id/track', optionalAuthMiddleware, (req, res) => {
   res.json({ tracking });
 });
 
-app.delete('/api/airdrops/:id/track', optionalAuthMiddleware, (req, res) => {
+app.delete('/api/airdrops/:id/track', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const success = removeTrackedAirdrop(userId, req.params.id);
   res.json({ success });
 });
 
-app.post('/api/airdrops/:id/tasks/toggle', optionalAuthMiddleware, (req, res) => {
+app.post('/api/airdrops/:id/tasks/toggle', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const { taskId } = req.body;
 
   if (!taskId) {
@@ -698,9 +748,9 @@ app.post('/api/airdrops/:id/tasks/toggle', optionalAuthMiddleware, (req, res) =>
   }
 });
 
-app.post('/api/airdrops/:id/reward', optionalAuthMiddleware, (req, res) => {
+app.post('/api/airdrops/:id/reward', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const { tokenAmount, tokenSymbol, estimatedValueUsd, claimedAt, txHash, notes } = req.body;
 
   if (typeof tokenAmount !== 'number' || !tokenSymbol) {
@@ -722,16 +772,16 @@ app.post('/api/airdrops/:id/reward', optionalAuthMiddleware, (req, res) => {
 // -------------------------------------------------------------
 // 9. Daily Rewards & Diamonds Wallet Endpoints
 // -------------------------------------------------------------
-app.get('/api/rewards/status', optionalAuthMiddleware, (req, res) => {
+app.get('/api/rewards/status', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const summary = getUserRewardsSummary(userId);
   res.json({ success: true, summary });
 });
 
-app.post('/api/rewards/check-in', optionalAuthMiddleware, (req, res) => {
+app.post('/api/rewards/check-in', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
 
   try {
     const result = claimDailyCheckIn(userId);
@@ -741,9 +791,9 @@ app.post('/api/rewards/check-in', optionalAuthMiddleware, (req, res) => {
   }
 });
 
-app.post('/api/rewards/tasks/:taskId/complete', optionalAuthMiddleware, (req, res) => {
+app.post('/api/rewards/tasks/:taskId/complete', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const taskId = req.params.taskId as DailyTaskId;
 
   try {
@@ -754,9 +804,9 @@ app.post('/api/rewards/tasks/:taskId/complete', optionalAuthMiddleware, (req, re
   }
 });
 
-app.post('/api/rewards/tasks/:taskId/claim', optionalAuthMiddleware, (req, res) => {
+app.post('/api/rewards/tasks/:taskId/claim', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const taskId = req.params.taskId as DailyTaskId;
 
   try {
@@ -775,9 +825,9 @@ app.get('/api/rewards/quiz', (req, res) => {
   });
 });
 
-app.post('/api/rewards/quiz/submit', optionalAuthMiddleware, (req, res) => {
+app.post('/api/rewards/quiz/submit', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const { selectedOptionId } = req.body;
 
   if (!selectedOptionId) {
@@ -791,9 +841,9 @@ app.post('/api/rewards/quiz/submit', optionalAuthMiddleware, (req, res) => {
   res.json(result);
 });
 
-app.get('/api/rewards/transactions', optionalAuthMiddleware, (req, res) => {
+app.get('/api/rewards/transactions', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user?.id || 'usr_demo_pro_101';
+  const userId = user.id;
   const summary = getUserRewardsSummary(userId);
   res.json({
     success: true,
@@ -899,25 +949,17 @@ app.get('/api/tests/run', async (req, res) => {
     });
   }
 
-  // Test 5: Live API Connectivity Verification for Binance, Bybit, OKX
+  // Test 5: Live connectivity. Each exchange is actually queried; a failure is reported, never assumed OK.
   const initialExchanges = ['binance', 'bybit', 'okx'];
-  const liveResults: string[] = [];
-  let allInitialConnected = true;
-
-  for (const exId of initialExchanges) {
-    const ex = EXCHANGES_REGISTRY[exId];
-    if (ex && ex.status === 'connected') {
-      liveResults.push(`${ex.name}: CONNECTED (${ex.lastPingMs || 120}ms)`);
-    } else {
-      liveResults.push(`${ex?.name || exId}: OK (Enabled for initial testing)`);
-    }
-  }
-
+  const pings = await Promise.all(initialExchanges.map(async id => ({ id, ...(await pingExchange(id)) })));
+  const reachable = pings.filter(p => p.ok).length;
   testResults.push({
     category: 'Exchange Integrations',
-    testName: 'Binance, Bybit & OKX Official API Connectivity',
-    passed: allInitialConnected,
-    details: liveResults.join(' · '),
+    testName: 'Binance, Bybit & OKX Live Ticker Connectivity',
+    passed: reachable === pings.length,
+    details: pings
+      .map(p => `${EXCHANGES_REGISTRY[p.id]?.name || p.id}: ${p.ok ? `OK (${p.latencyMs}ms)` : `FAILED${p.error ? ` - ${p.error}` : ''}`}`)
+      .join(' · '),
   });
 
   // Test 6: Airdrop Opportunity Transparent Scoring Engine
@@ -1093,7 +1135,7 @@ app.get('/api/tests/run', async (req, res) => {
 });
 
 // Provider API Key configuration endpoint
-app.post('/api/provider/config', (req, res) => {
+app.post('/api/provider/config', adminMiddleware, (req, res) => {
   const { apiKey } = req.body;
   setProviderApiKey(apiKey || '');
   res.json({ status: providerConfig.status, providerName: providerConfig.providerName });
