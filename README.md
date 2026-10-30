@@ -120,3 +120,7 @@ curl http://localhost:3000/api/exchanges
 # 4. View live crypto arbitrage opportunities
 curl http://localhost:3000/api/opportunities
 ```
+
+
+## Android / Play Store
+App icons and splash are in `apps/mobile/assets`, build profiles in `apps/mobile/eas.json`, and listing text plus the pre-launch checklist in `docs/play-store/LISTING.md`. The website also installs as an app (PWA) with no store account needed.
