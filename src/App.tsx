@@ -779,8 +779,48 @@ export default function App() {
             )}
 
             {/* ----------------- TAB: SCANNER ----------------- */}
-            {activeTab === 'scanner' && (
+            {activeTab === 'scanner' && scanMode === 'triangular' && (
+              <TriangularView
+                token={token}
+                isPaid={userProfile?.subscription?.status === 'active' && userProfile?.subscription?.tier !== 'free'}
+                onUpgrade={() => setIsSubscriptionModalOpen(true)}
+                onUnauthorized={handleSignOut}
+                modeSwitch={
+                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                  {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      role="tab"
+                      aria-selected={scanMode === key}
+                      onClick={() => setScanMode(key)}
+                      className={`py-2 rounded-xl font-bold transition-all ${
+                        scanMode === key ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                }
+              />
+            )}
+            {activeTab === 'scanner' && scanMode === 'cross' && (
               <div className="space-y-3.5">
+                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                  {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      role="tab"
+                      aria-selected={scanMode === key}
+                      onClick={() => setScanMode(key)}
+                      className={`py-2 rounded-xl font-bold transition-all ${
+                        scanMode === key ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 {/* Venue tabs */}
                 <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
                   {([

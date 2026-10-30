@@ -188,6 +188,13 @@ async function fetchExchangeQuotes(exchangeId) {
       };
       if (client.has?.fetchTickers) {
         const tickers = await client.fetchTickers();
+        const compact = {};
+        for (const [symbol, t] of Object.entries(tickers)) {
+          if (symbol.includes(":") || !symbol.includes("/")) continue;
+          if (!(t?.bid > 0) || !(t?.ask > 0) || t.ask < t.bid) continue;
+          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now() };
+        }
+        rawTickersByExchange.set(exchangeId, { at: Date.now(), tickers: compact });
         for (const [symbol, ticker] of Object.entries(tickers)) {
           if (!symbol.endsWith("/" + QUOTE_ASSET) || symbol.includes(":")) continue;
           const market = client.markets?.[symbol];
@@ -311,7 +318,7 @@ async function refreshMarketData(now) {
   cachedCryptoOpportunities = detected.slice(0, MAX_OPPORTUNITIES);
   lastFetchedAt = now;
 }
-async function scanCryptoArbitrage(options) {
+async function ensureMarketDataFresh() {
   const now = Date.now();
   if (now - lastFetchedAt > CACHE_TTL_MS) {
     refreshInFlight ??= refreshMarketData(now).finally(() => {
@@ -319,6 +326,84 @@ async function scanCryptoArbitrage(options) {
     });
     await refreshInFlight;
   }
+}
+function findTriangularOpportunities(exchangeId, exchangeName, tickers, takerFeePercent, now = Date.now()) {
+  const fresh = (t) => !!t && now - t.timestamp <= TRI_MAX_TICKER_AGE_MS;
+  const tight = (t) => (t.ask - t.bid) / t.bid * 100 <= TRI_MAX_BOOK_SPREAD_PERCENT;
+  const usable = (t) => fresh(t) && !!t && tight(t);
+  const usdt = {};
+  for (const [sym, t] of Object.entries(tickers)) {
+    if (sym.endsWith("/USDT") && usable(t) && t.quoteVolume >= MIN_QUOTE_VOLUME_USD) usdt[sym.split("/")[0]] = t;
+  }
+  const feeFactor = Math.pow(1 - takerFeePercent / 100, 3);
+  const out = [];
+  for (const [sym, cross] of Object.entries(tickers)) {
+    const [x, y] = sym.split("/");
+    if (!y || y === "USDT" || x === "USDT" || !usdt[x] || !usdt[y] || !usable(cross)) continue;
+    const xu = usdt[x];
+    const yu = usdt[y];
+    const crossUsd = cross.quoteVolume * ((yu.bid + yu.ask) / 2);
+    if (crossUsd < MIN_QUOTE_VOLUME_USD) continue;
+    const liquidityUsd = Math.min(xu.quoteVolume, yu.quoteVolume, crossUsd) * 0.05;
+    const candidates = [
+      {
+        // buy Y with USDT, buy X with Y, sell X for USDT
+        path: `USDT -> ${y} -> ${x} -> USDT`,
+        mult: 1 / yu.ask * (1 / cross.ask) * xu.bid,
+        legs: [
+          { action: "Buy", symbol: `${y}/USDT`, price: yu.ask },
+          { action: "Buy", symbol: sym, price: cross.ask },
+          { action: "Sell", symbol: `${x}/USDT`, price: xu.bid }
+        ]
+      },
+      {
+        // buy X with USDT, sell X for Y, sell Y for USDT
+        path: `USDT -> ${x} -> ${y} -> USDT`,
+        mult: 1 / xu.ask * cross.bid * yu.bid,
+        legs: [
+          { action: "Buy", symbol: `${x}/USDT`, price: xu.ask },
+          { action: "Sell", symbol: sym, price: cross.bid },
+          { action: "Sell", symbol: `${y}/USDT`, price: yu.bid }
+        ]
+      }
+    ];
+    for (const c of candidates) {
+      const grossPercent = (c.mult - 1) * 100;
+      if (!isFinite(grossPercent) || Math.abs(grossPercent) > TRI_MAX_PLAUSIBLE_GROSS_PERCENT) continue;
+      const netPercent = (c.mult * feeFactor - 1) * 100;
+      out.push({
+        id: `tri_${exchangeId}_${c.path.replace(/[ >-]+/g, "_")}`,
+        exchangeId,
+        exchangeName,
+        path: c.path,
+        legs: c.legs,
+        grossPercent: Number(grossPercent.toFixed(3)),
+        netPercent: Number(netPercent.toFixed(3)),
+        estimatedProfitUsd: Number((netPercent * 10).toFixed(2)),
+        // % of $1,000
+        liquidityUsd: Math.round(liquidityUsd),
+        detectedAt: new Date(now).toISOString()
+      });
+    }
+  }
+  return out;
+}
+async function scanTriangularArbitrage(options) {
+  await ensureMarketDataFresh();
+  const all = [];
+  const exchangeIds = [];
+  for (const [id, entry] of rawTickersByExchange) {
+    const ex = EXCHANGES_REGISTRY[id];
+    if (!ex || !ex.enabled) continue;
+    exchangeIds.push(id);
+    if (options?.exchangeId && options.exchangeId !== "all" && options.exchangeId !== id) continue;
+    all.push(...findTriangularOpportunities(id, ex.name, entry.tickers, ex.takerFeePercent));
+  }
+  all.sort((a, b) => b.netPercent - a.netPercent);
+  return { opportunities: all.slice(0, TRI_MAX_RESULTS), exchangeIds, lastSyncAt: new Date(lastFetchedAt || Date.now()).toISOString() };
+}
+async function scanCryptoArbitrage(options) {
+  await ensureMarketDataFresh();
   let filtered = [...cachedCryptoOpportunities];
   if (options?.pair && options.pair !== "all") {
     filtered = filtered.filter((opp) => opp.pair === options.pair);
@@ -393,7 +478,7 @@ async function verifyCryptoOpportunity(id) {
   }
   return opp;
 }
-var EXCHANGES_REGISTRY, TRACKED_PAIRS, QUOTE_ASSET, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight;
+var EXCHANGES_REGISTRY, TRACKED_PAIRS, QUOTE_ASSET, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, rawTickersByExchange, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight, TRI_MAX_BOOK_SPREAD_PERCENT, TRI_MAX_PLAUSIBLE_GROSS_PERCENT, TRI_MAX_TICKER_AGE_MS, TRI_MAX_RESULTS;
 var init_crypto_arbitrage_service = __esm({
   "apps/api/src/services/crypto-arbitrage-service.ts"() {
     init_arbitrage();
@@ -1002,12 +1087,17 @@ var init_crypto_arbitrage_service = __esm({
     MAX_BOOK_SPREAD_PERCENT = 3;
     MAX_PLAUSIBLE_GROSS_PERCENT = 25;
     MAX_OPPORTUNITIES = 300;
+    rawTickersByExchange = /* @__PURE__ */ new Map();
     latestQuotes = /* @__PURE__ */ new Map();
     cachedCryptoOpportunities = [];
     lastFetchedAt = 0;
     CACHE_TTL_MS = 3e3;
     ccxtClients = {};
     DEFAULT_CCXT_IDS = ["binance", "bybit", "okx"];
+    TRI_MAX_BOOK_SPREAD_PERCENT = 1.5;
+    TRI_MAX_PLAUSIBLE_GROSS_PERCENT = 5;
+    TRI_MAX_TICKER_AGE_MS = 6e4;
+    TRI_MAX_RESULTS = 100;
   }
 });
 
@@ -3819,6 +3909,18 @@ var init_server = __esm({
         userTier: user ? userTier : "free"
       });
       res.json(result);
+    });
+    app.get("/api/triangular", optionalAuthMiddleware, async (req, res) => {
+      const user = req.user;
+      const paid = user?.subscription?.status === "active" && user.subscription.tier !== "free";
+      const exchangeId = typeof req.query.exchange === "string" ? req.query.exchange : "all";
+      const result = await scanTriangularArbitrage({ exchangeId });
+      res.json({
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        totalFound: result.opportunities.length,
+        exchangeIds: result.exchangeIds,
+        lastSyncAt: result.lastSyncAt
+      });
     });
     app.get("/api/opportunities/:id", (req, res) => {
       const opp = getOpportunityById(req.params.id);

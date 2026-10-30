@@ -19,6 +19,7 @@ import {
   EXCHANGES_REGISTRY,
   toggleExchangeEnabled,
   pingExchange,
+  scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
 import {
   SUBSCRIPTION_PLANS,
@@ -405,6 +406,20 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
   });
 
   res.json(result);
+});
+
+// Triangular arbitrage: loops inside one exchange. Free accounts see the single best loop; paid plans see all.
+app.get('/api/triangular', optionalAuthMiddleware, async (req, res) => {
+  const user: StoredUser | undefined = (req as any).user;
+  const paid = user?.subscription?.status === 'active' && user.subscription.tier !== 'free';
+  const exchangeId = typeof req.query.exchange === 'string' ? req.query.exchange : 'all';
+  const result = await scanTriangularArbitrage({ exchangeId });
+  res.json({
+    opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+    totalFound: result.opportunities.length,
+    exchangeIds: result.exchangeIds,
+    lastSyncAt: result.lastSyncAt,
+  });
 });
 
 app.get('/api/opportunities/:id', (req, res) => {
