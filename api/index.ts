@@ -1,10 +1,25 @@
 /**
- * Vercel serverless entry point.
- *
- * The frontend (Vite, `dist/`) is served as static files by Vercel's CDN. Every `/api/*` request is
- * rewritten to this function (see vercel.json), which runs the same Express app used locally by `npm run dev`.
- * Note the explicit `.js` extension: Vercel runs ESM TypeScript, which requires it on relative imports.
+ * Vercel entry point. The Express app is loaded lazily so that if it cannot start (missing module, bad import,
+ * crash while booting) the browser receives a readable JSON error instead of Vercel's opaque
+ * "500 FUNCTION_INVOCATION_FAILED" page. Open /api/health to see it.
  */
-import app from '../server.js';
+let appPromise: Promise<(req: unknown, res: unknown) => void> | undefined;
 
-export default app;
+export default async function handler(req: any, res: any) {
+  try {
+    appPromise ??= import('../server.js').then(m => m.default as any);
+    const app = await appPromise;
+    return app(req, res);
+  } catch (err: any) {
+    appPromise = undefined; // allow a retry on the next request
+    console.error('[boot] server failed to start:', err);
+    res.statusCode = 500;
+    res.setHeader('content-type', 'application/json');
+    res.end(
+      JSON.stringify({
+        error: 'The API failed to start on this deployment.',
+        detail: String(err?.message || err).slice(0, 600),
+      })
+    );
+  }
+}
