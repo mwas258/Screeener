@@ -58,15 +58,8 @@ import { DailyRewardsScreen } from './components/DailyRewardsScreen';
 
 type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'pro' | 'chat' | 'profile';
 
-const TRACKED_CRYPTO_PAIRS = [
-  'All Pairs',
-  'BTC/USDT',
-  'ETH/USDT',
-  'SOL/USDT',
-  'XRP/USDT',
-  'BNB/USDT',
-  'DOGE/USDT',
-];
+// Always-visible chips; every other USDT market the server finds on 2+ exchanges is added automatically.
+const MAJOR_CRYPTO_PAIRS = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT', 'BNB/USDT', 'DOGE/USDT'];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
@@ -83,6 +76,7 @@ export default function App() {
   const [nowTick, setNowTick] = useState(Date.now());
   const [togglingExchangeId, setTogglingExchangeId] = useState<string | null>(null);
   const [selectedPair, setSelectedPair] = useState<string>('All Pairs');
+  const [discoveredPairs, setDiscoveredPairs] = useState<string[]>([]);
   const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0.1);
   const [searchQuery, setSearchQuery] = useState('');
   const [exchangesList, setExchangesList] = useState<any[]>([]);
@@ -221,6 +215,14 @@ export default function App() {
       if (!res.ok) throw new Error(`Scanner returned ${res.status}`);
       const data = await res.json();
       setOpportunities(data.opportunities || []);
+      if (pairParam === 'all') {
+        // Remember every pair the server found (in spread order) so the chips stay put when one is selected.
+        setDiscoveredPairs(prev => {
+          const next = new Set(prev);
+          for (const o of (data.opportunities || []) as { pair: string }[]) next.add(o.pair);
+          return Array.from(next).slice(0, 60);
+        });
+      }
       setTotalFound(data.totalFound ?? (data.opportunities || []).length);
       setLastSyncAt(Date.now());
       setOppsError(null);
@@ -790,7 +792,7 @@ export default function App() {
 
                   {/* Pair Filter Chips */}
                   <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
-                    {TRACKED_CRYPTO_PAIRS.map(p => (
+                    {['All Pairs', ...MAJOR_CRYPTO_PAIRS, ...discoveredPairs.filter(p => !MAJOR_CRYPTO_PAIRS.includes(p))].map(p => (
                       <button
                         key={p}
                         onClick={() => setSelectedPair(p)}

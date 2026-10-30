@@ -3,7 +3,7 @@
  * 
  * Supports 50+ Exchanges via CCXT and Official Public REST APIs.
  * Initial testing enabled: Binance, Bybit, OKX.
- * Real spot market data for pairs: BTC/USDT, ETH/USDT, SOL/USDT, XRP/USDT, BNB/USDT, DOGE/USDT.
+ * Scans every spot X/USDT market listed on two or more enabled exchanges (auto-discovered, liquidity-filtered).
  * Read-only access: no trades placed, no funds moved.
  */
 
@@ -626,6 +626,13 @@ export const TRACKED_PAIRS = [
   'DOGE/USDT',
 ];
 
+// Market discovery: every spot X/USDT market that is listed on at least two enabled exchanges is scanned.
+const QUOTE_ASSET = 'USDT';
+const MIN_QUOTE_VOLUME_USD = 50_000; // 24h volume below this is too thin to trade (and often stale quotes)
+const MAX_BOOK_SPREAD_PERCENT = 3; // a bid/ask gap wider than this on ONE exchange means a dead book
+const MAX_PLAUSIBLE_GROSS_PERCENT = 25; // bigger "spreads" are almost always two different tokens sharing a ticker
+const MAX_OPPORTUNITIES = 300;
+
 // In-memory cache for live quotes and detected arbitrage opportunities
 let latestQuotes: Map<string, Map<string, CryptoExchangeQuote>> = new Map();
 let cachedCryptoOpportunities: CryptoArbitrageOpportunity[] = [];
@@ -652,7 +659,7 @@ async function getClient(exchangeId: string): Promise<any | undefined> {
   if (!DEFAULT_CCXT_IDS.includes(exchangeId) && !lib[exchangeId]) return undefined;
   const Ctor = lib[exchangeId];
   if (typeof Ctor !== 'function') return undefined;
-  ccxtClients[exchangeId] = new Ctor({ enableRateLimit: true, timeout: 5000 });
+  ccxtClients[exchangeId] = new Ctor({ enableRateLimit: true, timeout: 12000, options: { defaultType: 'spot' } });
   return ccxtClients[exchangeId];
 }
 
@@ -701,34 +708,47 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
     const client = await getClient(exchangeId);
 
     if (client) {
-      // Fetch tickers in parallel for tracked pairs
-      const tickerPromises = TRACKED_PAIRS.map(async pair => {
-        try {
-          const ticker = await client.fetchTicker(pair);
-          if (ticker && ticker.bid && ticker.ask && ticker.bid > 0 && ticker.ask > 0) {
-            return {
-              exchangeId,
-              exchangeName: exConfig.name,
-              pair,
-              bidPrice: ticker.bid,
-              askPrice: ticker.ask,
-              bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-              askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-              liquidityUsd: Number(((ticker.quoteVolume || 500000) * 0.05).toFixed(2)),
-              takerFeePercent: exConfig.takerFeePercent,
-              makerFeePercent: exConfig.makerFeePercent,
-              lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString(),
-            } as CryptoExchangeQuote & { pair: string };
-          }
-        } catch {
-          // pair might not be listed or transient timeout
-        }
-        return null;
-      });
+      const toQuote = (pair: string, ticker: any): (CryptoExchangeQuote & { pair: string }) | null => {
+        if (!ticker || !(ticker.bid > 0) || !(ticker.ask > 0) || ticker.ask < ticker.bid) return null;
+        return {
+          exchangeId,
+          exchangeName: exConfig.name,
+          pair,
+          bidPrice: ticker.bid,
+          askPrice: ticker.ask,
+          bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
+          askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
+          liquidityUsd: Number(((ticker.quoteVolume || 500000) * 0.05).toFixed(2)),
+          takerFeePercent: exConfig.takerFeePercent,
+          makerFeePercent: exConfig.makerFeePercent,
+          lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString(),
+        } as CryptoExchangeQuote & { pair: string };
+      };
 
-      const results = await Promise.all(tickerPromises);
-      for (const res of results) {
-        if (res) quotes.push(res);
+      if (client.has?.fetchTickers) {
+        // One request returns every market on the exchange: discover all X/USDT spot pairs automatically.
+        const tickers: Record<string, any> = await client.fetchTickers();
+        for (const [symbol, ticker] of Object.entries(tickers)) {
+          if (!symbol.endsWith('/' + QUOTE_ASSET) || symbol.includes(':')) continue; // spot only, no futures/swaps
+          const market = client.markets?.[symbol];
+          if (market && (market.spot === false || market.active === false)) continue;
+          if (!(ticker?.quoteVolume >= MIN_QUOTE_VOLUME_USD)) continue;
+          if (ticker.bid > 0 && ((ticker.ask - ticker.bid) / ticker.bid) * 100 > MAX_BOOK_SPREAD_PERCENT) continue;
+          const q = toQuote(symbol, ticker);
+          if (q) quotes.push(q);
+        }
+      } else {
+        // Exchange cannot list all tickers at once: fall back to the major pairs.
+        const results = await Promise.all(
+          TRACKED_PAIRS.map(async pair => {
+            try {
+              return toQuote(pair, await client.fetchTicker(pair));
+            } catch {
+              return null; // not listed here, or a transient timeout
+            }
+          })
+        );
+        for (const res of results) if (res) quotes.push(res);
       }
 
       exConfig.status = 'connected';
@@ -744,24 +764,7 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
   return quotes;
 }
 
-/**
- * Scans real market data across all enabled exchanges and builds arbitrage opportunities
- */
-export async function scanCryptoArbitrage(options?: {
-  pair?: string;
-  minSpread?: number;
-  userTier?: 'free' | 'normal' | 'pro';
-}): Promise<{
-  opportunities: CryptoArbitrageOpportunity[];
-  exchanges: ExchangeRuntimeState[];
-  activeExchangesCount: number;
-  totalFound: number;
-  lastSyncAt: string;
-}> {
-  const now = Date.now();
-
-  // Refresh data if cache expired
-  if (now - lastFetchedAt > CACHE_TTL_MS) {
+async function refreshMarketData(now: number): Promise<void> {
     const activeExchangeIds = Object.keys(EXCHANGES_REGISTRY).filter(
       id => EXCHANGES_REGISTRY[id].enabled
     );
@@ -772,14 +775,11 @@ export async function scanCryptoArbitrage(options?: {
 
     // Group by pair: Map<pair, Map<exchangeId, quote>>
     const newQuotesByPair: Map<string, Map<string, CryptoExchangeQuote>> = new Map();
-    for (const pair of TRACKED_PAIRS) {
-      newQuotesByPair.set(pair, new Map());
-    }
-
     for (const exchangeQuotes of allQuotesResults) {
       for (const quote of exchangeQuotes as any[]) {
         if (quote.pair && quote.bidPrice > 0 && quote.askPrice > 0) {
-          newQuotesByPair.get(quote.pair)?.set(quote.exchangeId, quote);
+          if (!newQuotesByPair.has(quote.pair)) newQuotesByPair.set(quote.pair, new Map());
+          newQuotesByPair.get(quote.pair)!.set(quote.exchangeId, quote);
         }
       }
     }
@@ -789,7 +789,7 @@ export async function scanCryptoArbitrage(options?: {
     // Detect Arbitrage Spreads across all exchange pairs
     const detected: CryptoArbitrageOpportunity[] = [];
 
-    for (const pair of TRACKED_PAIRS) {
+    for (const pair of latestQuotes.keys()) {
       const pairQuotes = latestQuotes.get(pair);
       if (!pairQuotes || pairQuotes.size < 2) continue;
 
@@ -806,6 +806,7 @@ export async function scanCryptoArbitrage(options?: {
 
           const priceDiff = sellQuote.bidPrice - buyQuote.askPrice;
           const grossSpreadPercent = Number(((priceDiff / buyQuote.askPrice) * 100).toFixed(3));
+          if (Math.abs(grossSpreadPercent) > MAX_PLAUSIBLE_GROSS_PERCENT) continue; // same ticker, different token
 
           // Run detailed crypto arbitrage calculation with real fees
           const standardCapital = 1000; // $1,000 standard position
@@ -870,8 +871,34 @@ export async function scanCryptoArbitrage(options?: {
 
     // Sort by highest net spread
     detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
-    cachedCryptoOpportunities = detected;
+    cachedCryptoOpportunities = detected.slice(0, MAX_OPPORTUNITIES);
     lastFetchedAt = now;
+}
+
+let refreshInFlight: Promise<void> | undefined;
+
+/**
+ * Scans real market data across all enabled exchanges and builds arbitrage opportunities
+ */
+export async function scanCryptoArbitrage(options?: {
+  pair?: string;
+  minSpread?: number;
+  userTier?: 'free' | 'normal' | 'pro';
+}): Promise<{
+  opportunities: CryptoArbitrageOpportunity[];
+  exchanges: ExchangeRuntimeState[];
+  activeExchangesCount: number;
+  totalFound: number;
+  lastSyncAt: string;
+}> {
+  const now = Date.now();
+
+  // Refresh data if cache expired. Concurrent requests share one refresh instead of each hitting every exchange.
+  if (now - lastFetchedAt > CACHE_TTL_MS) {
+    refreshInFlight ??= refreshMarketData(now).finally(() => {
+      refreshInFlight = undefined;
+    });
+    await refreshInFlight;
   }
 
   // Filter by pair or minSpread

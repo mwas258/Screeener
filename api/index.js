@@ -130,7 +130,7 @@ async function getClient(exchangeId) {
   if (!DEFAULT_CCXT_IDS.includes(exchangeId) && !lib[exchangeId]) return void 0;
   const Ctor = lib[exchangeId];
   if (typeof Ctor !== "function") return void 0;
-  ccxtClients[exchangeId] = new Ctor({ enableRateLimit: true, timeout: 5e3 });
+  ccxtClients[exchangeId] = new Ctor({ enableRateLimit: true, timeout: 12e3, options: { defaultType: "spot" } });
   return ccxtClients[exchangeId];
 }
 async function pingExchange(exchangeId, pair = "BTC/USDT") {
@@ -170,31 +170,44 @@ async function fetchExchangeQuotes(exchangeId) {
   try {
     const client = await getClient(exchangeId);
     if (client) {
-      const tickerPromises = TRACKED_PAIRS.map(async (pair) => {
-        try {
-          const ticker = await client.fetchTicker(pair);
-          if (ticker && ticker.bid && ticker.ask && ticker.bid > 0 && ticker.ask > 0) {
-            return {
-              exchangeId,
-              exchangeName: exConfig.name,
-              pair,
-              bidPrice: ticker.bid,
-              askPrice: ticker.ask,
-              bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-              askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-              liquidityUsd: Number(((ticker.quoteVolume || 5e5) * 0.05).toFixed(2)),
-              takerFeePercent: exConfig.takerFeePercent,
-              makerFeePercent: exConfig.makerFeePercent,
-              lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString()
-            };
-          }
-        } catch {
+      const toQuote = (pair, ticker) => {
+        if (!ticker || !(ticker.bid > 0) || !(ticker.ask > 0) || ticker.ask < ticker.bid) return null;
+        return {
+          exchangeId,
+          exchangeName: exConfig.name,
+          pair,
+          bidPrice: ticker.bid,
+          askPrice: ticker.ask,
+          bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
+          askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
+          liquidityUsd: Number(((ticker.quoteVolume || 5e5) * 0.05).toFixed(2)),
+          takerFeePercent: exConfig.takerFeePercent,
+          makerFeePercent: exConfig.makerFeePercent,
+          lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString()
+        };
+      };
+      if (client.has?.fetchTickers) {
+        const tickers = await client.fetchTickers();
+        for (const [symbol, ticker] of Object.entries(tickers)) {
+          if (!symbol.endsWith("/" + QUOTE_ASSET) || symbol.includes(":")) continue;
+          const market = client.markets?.[symbol];
+          if (market && (market.spot === false || market.active === false)) continue;
+          if (!(ticker?.quoteVolume >= MIN_QUOTE_VOLUME_USD)) continue;
+          if (ticker.bid > 0 && (ticker.ask - ticker.bid) / ticker.bid * 100 > MAX_BOOK_SPREAD_PERCENT) continue;
+          const q = toQuote(symbol, ticker);
+          if (q) quotes.push(q);
         }
-        return null;
-      });
-      const results = await Promise.all(tickerPromises);
-      for (const res of results) {
-        if (res) quotes.push(res);
+      } else {
+        const results = await Promise.all(
+          TRACKED_PAIRS.map(async (pair) => {
+            try {
+              return toQuote(pair, await client.fetchTicker(pair));
+            } catch {
+              return null;
+            }
+          })
+        );
+        for (const res of results) if (res) quotes.push(res);
       }
       exConfig.status = "connected";
       exConfig.lastPingMs = Date.now() - startTime;
@@ -207,99 +220,104 @@ async function fetchExchangeQuotes(exchangeId) {
   }
   return quotes;
 }
+async function refreshMarketData(now) {
+  const activeExchangeIds = Object.keys(EXCHANGES_REGISTRY).filter(
+    (id) => EXCHANGES_REGISTRY[id].enabled
+  );
+  const fetchPromises = activeExchangeIds.map((id) => fetchExchangeQuotes(id));
+  const allQuotesResults = await Promise.all(fetchPromises);
+  const newQuotesByPair = /* @__PURE__ */ new Map();
+  for (const exchangeQuotes of allQuotesResults) {
+    for (const quote of exchangeQuotes) {
+      if (quote.pair && quote.bidPrice > 0 && quote.askPrice > 0) {
+        if (!newQuotesByPair.has(quote.pair)) newQuotesByPair.set(quote.pair, /* @__PURE__ */ new Map());
+        newQuotesByPair.get(quote.pair).set(quote.exchangeId, quote);
+      }
+    }
+  }
+  latestQuotes = newQuotesByPair;
+  const detected = [];
+  for (const pair of latestQuotes.keys()) {
+    const pairQuotes = latestQuotes.get(pair);
+    if (!pairQuotes || pairQuotes.size < 2) continue;
+    const [baseAsset, quoteAsset] = pair.split("/");
+    const quotesList = Array.from(pairQuotes.values());
+    for (let i = 0; i < quotesList.length; i++) {
+      for (let j = 0; j < quotesList.length; j++) {
+        if (i === j) continue;
+        const buyQuote = quotesList[i];
+        const sellQuote = quotesList[j];
+        const priceDiff = sellQuote.bidPrice - buyQuote.askPrice;
+        const grossSpreadPercent = Number((priceDiff / buyQuote.askPrice * 100).toFixed(3));
+        if (Math.abs(grossSpreadPercent) > MAX_PLAUSIBLE_GROSS_PERCENT) continue;
+        const standardCapital = 1e3;
+        const netCalc = calculateCryptoArbitrage({
+          pair,
+          capitalUsd: standardCapital,
+          buyExchange: buyQuote.exchangeName,
+          buyAskPrice: buyQuote.askPrice,
+          buyTakerFeePercent: buyQuote.takerFeePercent,
+          sellExchange: sellQuote.exchangeName,
+          sellBidPrice: sellQuote.bidPrice,
+          sellTakerFeePercent: sellQuote.takerFeePercent,
+          networkFeeUsd: 1,
+          // standard USDT TRC20/BSC fee
+          slippagePercent: 0.05
+        });
+        const oppId = `arb_${pair.replace("/", "_")}_${buyQuote.exchangeId}_${sellQuote.exchangeId}`;
+        const timeSinceBuy = now - new Date(buyQuote.lastUpdated).getTime();
+        const timeSinceSell = now - new Date(sellQuote.lastUpdated).getTime();
+        const isStale = timeSinceBuy > 15e3 || timeSinceSell > 15e3;
+        const opp = {
+          id: oppId,
+          pair,
+          baseAsset,
+          quoteAsset,
+          buyExchange: {
+            id: buyQuote.exchangeId,
+            name: buyQuote.exchangeName,
+            askPrice: buyQuote.askPrice,
+            liquidityUsd: buyQuote.liquidityUsd,
+            takerFeePercent: buyQuote.takerFeePercent,
+            lastUpdated: buyQuote.lastUpdated
+          },
+          sellExchange: {
+            id: sellQuote.exchangeId,
+            name: sellQuote.exchangeName,
+            bidPrice: sellQuote.bidPrice,
+            liquidityUsd: sellQuote.liquidityUsd,
+            takerFeePercent: sellQuote.takerFeePercent,
+            lastUpdated: sellQuote.lastUpdated
+          },
+          priceDifference: Number(priceDiff.toFixed(2)),
+          grossSpreadPercent,
+          netSpreadPercent: Number(netCalc.netRoiPercent.toFixed(3)),
+          estimatedNetProfitUsd: netCalc.netProfitUsd,
+          liquidityAvailableUsd: Math.min(buyQuote.liquidityUsd, sellQuote.liquidityUsd),
+          networkFeeUsd: 1,
+          slippagePercent: 0.05,
+          transferRisk: grossSpreadPercent > 2 ? "medium" : "low",
+          isStale,
+          staleReason: isStale ? "Exchange orderbook snapshot is older than 15 seconds" : void 0,
+          detectedAt: (/* @__PURE__ */ new Date()).toISOString(),
+          lastVerifiedAt: (/* @__PURE__ */ new Date()).toISOString(),
+          tierRequirement: grossSpreadPercent > 0.8 ? "pro" : "normal"
+        };
+        detected.push(opp);
+      }
+    }
+  }
+  detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
+  cachedCryptoOpportunities = detected.slice(0, MAX_OPPORTUNITIES);
+  lastFetchedAt = now;
+}
 async function scanCryptoArbitrage(options) {
   const now = Date.now();
   if (now - lastFetchedAt > CACHE_TTL_MS) {
-    const activeExchangeIds = Object.keys(EXCHANGES_REGISTRY).filter(
-      (id) => EXCHANGES_REGISTRY[id].enabled
-    );
-    const fetchPromises = activeExchangeIds.map((id) => fetchExchangeQuotes(id));
-    const allQuotesResults = await Promise.all(fetchPromises);
-    const newQuotesByPair = /* @__PURE__ */ new Map();
-    for (const pair of TRACKED_PAIRS) {
-      newQuotesByPair.set(pair, /* @__PURE__ */ new Map());
-    }
-    for (const exchangeQuotes of allQuotesResults) {
-      for (const quote of exchangeQuotes) {
-        if (quote.pair && quote.bidPrice > 0 && quote.askPrice > 0) {
-          newQuotesByPair.get(quote.pair)?.set(quote.exchangeId, quote);
-        }
-      }
-    }
-    latestQuotes = newQuotesByPair;
-    const detected = [];
-    for (const pair of TRACKED_PAIRS) {
-      const pairQuotes = latestQuotes.get(pair);
-      if (!pairQuotes || pairQuotes.size < 2) continue;
-      const [baseAsset, quoteAsset] = pair.split("/");
-      const quotesList = Array.from(pairQuotes.values());
-      for (let i = 0; i < quotesList.length; i++) {
-        for (let j = 0; j < quotesList.length; j++) {
-          if (i === j) continue;
-          const buyQuote = quotesList[i];
-          const sellQuote = quotesList[j];
-          const priceDiff = sellQuote.bidPrice - buyQuote.askPrice;
-          const grossSpreadPercent = Number((priceDiff / buyQuote.askPrice * 100).toFixed(3));
-          const standardCapital = 1e3;
-          const netCalc = calculateCryptoArbitrage({
-            pair,
-            capitalUsd: standardCapital,
-            buyExchange: buyQuote.exchangeName,
-            buyAskPrice: buyQuote.askPrice,
-            buyTakerFeePercent: buyQuote.takerFeePercent,
-            sellExchange: sellQuote.exchangeName,
-            sellBidPrice: sellQuote.bidPrice,
-            sellTakerFeePercent: sellQuote.takerFeePercent,
-            networkFeeUsd: 1,
-            // standard USDT TRC20/BSC fee
-            slippagePercent: 0.05
-          });
-          const oppId = `arb_${pair.replace("/", "_")}_${buyQuote.exchangeId}_${sellQuote.exchangeId}`;
-          const timeSinceBuy = now - new Date(buyQuote.lastUpdated).getTime();
-          const timeSinceSell = now - new Date(sellQuote.lastUpdated).getTime();
-          const isStale = timeSinceBuy > 15e3 || timeSinceSell > 15e3;
-          const opp = {
-            id: oppId,
-            pair,
-            baseAsset,
-            quoteAsset,
-            buyExchange: {
-              id: buyQuote.exchangeId,
-              name: buyQuote.exchangeName,
-              askPrice: buyQuote.askPrice,
-              liquidityUsd: buyQuote.liquidityUsd,
-              takerFeePercent: buyQuote.takerFeePercent,
-              lastUpdated: buyQuote.lastUpdated
-            },
-            sellExchange: {
-              id: sellQuote.exchangeId,
-              name: sellQuote.exchangeName,
-              bidPrice: sellQuote.bidPrice,
-              liquidityUsd: sellQuote.liquidityUsd,
-              takerFeePercent: sellQuote.takerFeePercent,
-              lastUpdated: sellQuote.lastUpdated
-            },
-            priceDifference: Number(priceDiff.toFixed(2)),
-            grossSpreadPercent,
-            netSpreadPercent: Number(netCalc.netRoiPercent.toFixed(3)),
-            estimatedNetProfitUsd: netCalc.netProfitUsd,
-            liquidityAvailableUsd: Math.min(buyQuote.liquidityUsd, sellQuote.liquidityUsd),
-            networkFeeUsd: 1,
-            slippagePercent: 0.05,
-            transferRisk: grossSpreadPercent > 2 ? "medium" : "low",
-            isStale,
-            staleReason: isStale ? "Exchange orderbook snapshot is older than 15 seconds" : void 0,
-            detectedAt: (/* @__PURE__ */ new Date()).toISOString(),
-            lastVerifiedAt: (/* @__PURE__ */ new Date()).toISOString(),
-            tierRequirement: grossSpreadPercent > 0.8 ? "pro" : "normal"
-          };
-          detected.push(opp);
-        }
-      }
-    }
-    detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
-    cachedCryptoOpportunities = detected;
-    lastFetchedAt = now;
+    refreshInFlight ??= refreshMarketData(now).finally(() => {
+      refreshInFlight = void 0;
+    });
+    await refreshInFlight;
   }
   let filtered = [...cachedCryptoOpportunities];
   if (options?.pair && options.pair !== "all") {
@@ -375,7 +393,7 @@ async function verifyCryptoOpportunity(id) {
   }
   return opp;
 }
-var EXCHANGES_REGISTRY, TRACKED_PAIRS, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS;
+var EXCHANGES_REGISTRY, TRACKED_PAIRS, QUOTE_ASSET, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight;
 var init_crypto_arbitrage_service = __esm({
   "apps/api/src/services/crypto-arbitrage-service.ts"() {
     init_arbitrage();
@@ -979,6 +997,11 @@ var init_crypto_arbitrage_service = __esm({
       "BNB/USDT",
       "DOGE/USDT"
     ];
+    QUOTE_ASSET = "USDT";
+    MIN_QUOTE_VOLUME_USD = 5e4;
+    MAX_BOOK_SPREAD_PERCENT = 3;
+    MAX_PLAUSIBLE_GROSS_PERCENT = 25;
+    MAX_OPPORTUNITIES = 300;
     latestQuotes = /* @__PURE__ */ new Map();
     cachedCryptoOpportunities = [];
     lastFetchedAt = 0;
