@@ -96,7 +96,7 @@ falling back to memory. Still in memory (lost on restart): airdrop tracking, dai
 
 The repo ships a Vercel setup: the Vite app is served statically and the Express API runs as a single function (`api/index.js` is a bundle of `server.ts` built by `npm run build:api` from `apps/api/src/vercel-entry.ts`; **re-run `npm run build:api` and commit `api/index.js` whenever you change server code**; `vercel.json` rewrites `/api/*` to it). Without it, `/api/auth/*` returns **HTTP 404**.
 
-1. Run `supabase/migrations/001_users_and_payments.sql` in the Supabase SQL editor.
+1. Run `supabase/migrations/001_users_and_payments.sql`, then `supabase/migrations/002_user_state.sql` (daily rewards, airdrop tracking, alerts and notifications), in the Supabase SQL editor.
 2. In Vercel > Project > Settings > Environment Variables add (Production + Preview):
    - `JWT_SECRET` (long random string), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (service_role key, not anon)
    - Optional: `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI`, `ADMIN_EMAILS`, `APP_URL`, `DARAJA_*`, `WISE_*`

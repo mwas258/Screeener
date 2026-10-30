@@ -102,6 +102,7 @@ import {
 } from './apps/api/src/services/rewards-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
+import { registerStateCodec, hydrateUserState, persistUserState, StateConflictError } from './apps/api/src/services/user-state.js';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types.js';
 
 const app = express();
@@ -142,10 +143,26 @@ app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf;
 const alertRulesStore: Map<string, AlertRule[]> = new Map();
 const notificationsStore: Map<string, InAppNotification[]> = new Map();
 
+registerStateCodec({
+  kind: 'alerts',
+  exportState: userId => alertRulesStore.get(userId),
+  importState: (userId, data) => void alertRulesStore.set(userId, data as AlertRule[]),
+  clearState: userId => void alertRulesStore.delete(userId),
+});
+registerStateCodec({
+  kind: 'notifications',
+  exportState: userId => notificationsStore.get(userId),
+  importState: (userId, data) => void notificationsStore.set(userId, data as InAppNotification[]),
+  clearState: userId => void notificationsStore.delete(userId),
+});
+
 // Map any failure to a safe HTTP response. Database problems are 503 ("try again"), never a silent fallback to
 // memory (that would create accounts that vanish) and never a crash: an unhandled rejection kills Node.
 function sendServerError(res: Response, err: unknown) {
   if (res.headersSent) return;
+  if (err instanceof StateConflictError) {
+    return res.status(409).json({ error: err.message });
+  }
   if (err instanceof DbConflictError) {
     return res.status(409).json({ error: 'That record already exists' });
   }
@@ -206,6 +223,32 @@ async function optionalAuthMiddleware(req: Request, res: Response, next: NextFun
   }
   next();
 }
+
+// Rewards, airdrop tracking, alerts and notifications keep their logic in memory; this loads the signed-in user's saved
+// state before the route runs and saves any change before the response is sent (so it survives serverless restarts).
+async function userStateMiddleware(req: Request, res: Response, next: NextFunction) {
+  const user: StoredUser | undefined = (req as any).user;
+  if (!user || !isDbEnabled()) return next();
+  let snapshot;
+  try {
+    snapshot = await hydrateUserState(user.id);
+  } catch (err) {
+    return sendServerError(res, err);
+  }
+  const originalJson = res.json.bind(res);
+  (res as any).json = (body: unknown) => {
+    persistUserState(user.id, snapshot).then(
+      () => originalJson(body),
+      err => {
+        (res as any).json = originalJson;
+        sendServerError(res, err);
+      }
+    );
+    return res;
+  };
+  next();
+}
+app.use(['/api/rewards', '/api/airdrops', '/api/alerts', '/api/notifications'], optionalAuthMiddleware, userStateMiddleware);
 
 // Sign-in/sign-up need a signing secret and a real database in production. If either is missing, say so clearly
 // (and in /api/health) instead of failing with an opaque error.

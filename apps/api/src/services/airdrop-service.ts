@@ -12,6 +12,7 @@ import {
   ParticipationStatus,
   ClaimedRewardRecord,
 } from '../../../../packages/shared/src/types.js';
+import { registerStateCodec } from './user-state.js';
 
 // Transparent scoring weights
 export function calculateAirdropScore(params: {
@@ -1152,3 +1153,23 @@ export function getSecurityChecklist() {
     },
   ];
 }
+
+// ---- durable state (see user-state.ts) ----
+
+const trackingPrefix = (userId: string) => `${userId}::`;
+
+registerStateCodec({
+  kind: 'airdrops',
+  exportState(userId) {
+    const rows: UserAirdropTracking[] = [];
+    for (const [key, value] of userAirdropTrackingStore) if (key.startsWith(trackingPrefix(userId))) rows.push(value);
+    return rows.length ? rows : undefined;
+  },
+  importState(userId, data) {
+    for (const key of Array.from(userAirdropTrackingStore.keys())) if (key.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key);
+    for (const row of data as UserAirdropTracking[]) userAirdropTrackingStore.set(`${userId}::${row.airdropId}`, row);
+  },
+  clearState(userId) {
+    for (const key of Array.from(userAirdropTrackingStore.keys())) if (key.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key);
+  },
+});
