@@ -99,6 +99,7 @@ import {
   getYesterdayUtcDate,
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service.js';
+import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types.js';
@@ -405,6 +406,19 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
   });
 
   res.json(result);
+});
+
+// DEX scanning (DexScreener data). Free accounts see the single best gap; paid plans see all.
+app.get('/api/dex', optionalAuthMiddleware, async (req, res) => {
+  const user: StoredUser | undefined = (req as any).user;
+  const paid = user?.subscription?.status === 'active' && user.subscription.tier !== 'free';
+  const result = await scanDexArbitrage();
+  res.json({
+    opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+    totalFound: result.opportunities.length,
+    lastSyncAt: result.lastSyncAt,
+    error: result.error,
+  });
 });
 
 app.get('/api/opportunities/:id', (req, res) => {

@@ -786,7 +786,7 @@ export default function App() {
                   {([
                     ['all', 'All', opportunities.length],
                     ['cex', 'CEX', opportunities.length],
-                    ['dex', 'DEX', 0],
+                    ['dex', 'DEX', dexCount ?? 0],
                   ] as const).map(([key, label, count]) => (
                     <button
                       key={key}
@@ -1048,13 +1048,13 @@ export default function App() {
                     ))}
 
                   {venueTab === 'dex' && (
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
-                      <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
-                      <div className="text-xs font-bold text-[#F5F7FA]">DEX scanning is coming soon</div>
-                      <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
-                        The scanner currently compares centralised exchanges. Switch to CEX to see live spreads.
-                      </div>
-                    </div>
+                    <DexView
+                      token={token}
+                      isPaid={userProfile?.subscription?.status === 'active' && userProfile?.subscription?.tier !== 'free'}
+                      onUpgrade={() => setIsSubscriptionModalOpen(true)}
+                      onUnauthorized={handleSignOut}
+                      onCount={setDexCount}
+                    />
                   )}
 
                   {filteredOpportunities.length === 0 && !loadingOpps && venueTab !== 'dex' && (
