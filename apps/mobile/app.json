@@ -9,25 +9,27 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#080d1a"
+      "backgroundColor": "#0B0E14"
     },
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.arbitragefinder.pro"
+      "bundleIdentifier": "com.arbitragefinder.pro",
+      "buildNumber": "1"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#080d1a"
+        "backgroundColor": "#0B0E14"
       },
       "package": "com.arbitragefinder.pro",
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE"
-      ]
+      ],
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -40,6 +42,7 @@
     "scheme": "arbitragefinderpro",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "description": "Live cryptocurrency arbitrage scanner: cross-exchange, triangular and DEX spreads with profit calculator."
   }
 }
