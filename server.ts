@@ -109,6 +109,31 @@ const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY === '0' ? false : 1);
 const PORT = Number(process.env.PORT) || 3000; // hosts such as Cloud Run / Render assign the port via $PORT
 
+// Express 4 ignores rejected promises from async handlers, which leaves the request hanging or crashes the
+// function (HTTP 500 FUNCTION_INVOCATION_FAILED on Vercel). Wrap every route handler so any throw or rejection
+// reaches the error middleware below and becomes a clean JSON response.
+for (const method of ['get', 'post', 'put', 'delete', 'patch'] as const) {
+  const original = (app as any)[method].bind(app);
+  (app as any)[method] = (path: unknown, ...handlers: any[]) => {
+    if (handlers.length === 0) return original(path); // app.get('setting')
+    return original(
+      path,
+      ...handlers.map(h =>
+        typeof h === 'function' && h.length < 4
+          ? (req: Request, res: Response, next: NextFunction) => {
+              try {
+                const out = h(req, res, next);
+                if (out && typeof out.catch === 'function') out.catch(next);
+              } catch (err) {
+                next(err);
+              }
+            }
+          : h
+      )
+    );
+  };
+}
+
 // Keep the raw bytes: webhook signatures (Wise) are computed over the exact body that was sent.
 app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf; } }));
 
@@ -1180,6 +1205,24 @@ app.post('/api/provider/config', adminMiddleware, (req, res) => {
   const { apiKey } = req.body;
   setProviderApiKey(apiKey || '');
   res.json({ status: providerConfig.status, providerName: providerConfig.providerName });
+});
+
+// Unknown API routes must answer JSON (not the SPA's index.html) so the client can show a real message.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: `No such API endpoint: ${req.method} ${req.originalUrl.split('?')[0]}` });
+});
+
+// Final error handler: malformed JSON is the caller's fault (400); everything else is a safe 500/503.
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+  if (err?.type === 'entity.parse.failed') {
+    if (!res.headersSent) res.status(400).json({ error: 'Request body is not valid JSON' });
+    return;
+  }
+  if (err?.type === 'entity.too.large') {
+    if (!res.headersSent) res.status(413).json({ error: 'Request body is too large' });
+    return;
+  }
+  sendServerError(res, err);
 });
 
 // -------------------------------------------------------------

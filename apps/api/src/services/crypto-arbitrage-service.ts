@@ -7,7 +7,6 @@
  * Read-only access: no trades placed, no funds moved.
  */
 
-import ccxt from 'ccxt';
 import {
   ExchangeInfo,
   CryptoArbitrageOpportunity,
@@ -633,20 +632,38 @@ let cachedCryptoOpportunities: CryptoArbitrageOpportunity[] = [];
 let lastFetchedAt: number = 0;
 const CACHE_TTL_MS = 3000; // 3 seconds refresh
 
-// Initial ccxt clients for Binance, Bybit, OKX
-const ccxtClients: Record<string, any> = {
-  binance: new ccxt.binance({ enableRateLimit: true, timeout: 5000 }),
-  bybit: new ccxt.bybit({ enableRateLimit: true, timeout: 5000 }),
-  okx: new ccxt.okx({ enableRateLimit: true, timeout: 5000 }),
-};
+// ccxt is large (100+ exchange classes). Load it on first use, never at import time: on serverless hosts a heavy
+// top-level import slows every cold start and, if it fails, would take down unrelated routes such as sign-in.
+let ccxtModule: any;
+async function loadCcxt(): Promise<any> {
+  if (!ccxtModule) {
+    const mod: any = await import('ccxt');
+    ccxtModule = mod.default ?? mod;
+  }
+  return ccxtModule;
+}
+
+const ccxtClients: Record<string, any> = {};
+const DEFAULT_CCXT_IDS = ['binance', 'bybit', 'okx'];
+
+async function getClient(exchangeId: string): Promise<any | undefined> {
+  if (ccxtClients[exchangeId]) return ccxtClients[exchangeId];
+  const lib = await loadCcxt();
+  if (!DEFAULT_CCXT_IDS.includes(exchangeId) && !lib[exchangeId]) return undefined;
+  const Ctor = lib[exchangeId];
+  if (typeof Ctor !== 'function') return undefined;
+  ccxtClients[exchangeId] = new Ctor({ enableRateLimit: true, timeout: 5000 });
+  return ccxtClients[exchangeId];
+}
 
 /**
  * Real connectivity probe: fetches one live ticker and reports latency.
  * Used by the test runner so "connected" means a request actually succeeded.
  */
 export async function pingExchange(exchangeId: string, pair = 'BTC/USDT'): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
-  const client = ccxtClients[exchangeId];
   const started = Date.now();
+  let client: any;
+  try { client = await getClient(exchangeId); } catch { client = undefined; }
   if (!client) return { ok: false, latencyMs: 0, error: 'No client for this exchange' };
   try {
     const t = await client.fetchTicker(pair);
@@ -681,11 +698,7 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
 
   try {
     // If we have an instantiated CCXT client
-    let client = ccxtClients[exchangeId];
-    if (!client && (ccxt as any)[exchangeId]) {
-      client = new (ccxt as any)[exchangeId]({ enableRateLimit: true, timeout: 5000 });
-      ccxtClients[exchangeId] = client;
-    }
+    const client = await getClient(exchangeId);
 
     if (client) {
       // Fetch tickers in parallel for tracked pairs
@@ -918,8 +931,8 @@ export async function verifyCryptoOpportunity(id: string): Promise<CryptoArbitra
   if (!opp) return null;
 
   try {
-    const buyClient = ccxtClients[opp.buyExchange.id];
-    const sellClient = ccxtClients[opp.sellExchange.id];
+    const buyClient = await getClient(opp.buyExchange.id);
+    const sellClient = await getClient(opp.sellExchange.id);
 
     if (buyClient && sellClient) {
       const [buyTicker, sellTicker] = await Promise.all([

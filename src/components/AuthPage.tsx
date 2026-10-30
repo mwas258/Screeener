@@ -138,7 +138,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
           : 'Unexpected response from the server. Please try again.'
       );
     }
-    if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+    if (!res.ok) throw new Error(`${data.error || `Request failed (HTTP ${res.status})`}${data.detail ? ` (${data.detail})` : ''}`);
     if (!data.token || !data.user) throw new Error('The server returned an incomplete response. Please try again.');
     onAuthenticated({ token: data.token, user: data.user, isNew: data.isNew });
   };
