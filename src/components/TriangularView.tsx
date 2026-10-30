@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertCircle, ArrowRight, Lock, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowRight, Link2, Lock, RefreshCw } from 'lucide-react';
 
 interface TriLeg { action: 'Buy' | 'Sell'; symbol: string; price: number }
 interface TriOpp {
@@ -22,6 +22,7 @@ interface Props {
   modeSwitch: ReactNode;
   onUpgrade: () => void;
   onUnauthorized: () => void;
+  onOpenExchangeLinks: () => void;
 }
 
 const REFRESH_MS = 10_000;
@@ -32,7 +33,7 @@ function fmtPrice(n: number) {
   return n.toPrecision(4);
 }
 
-export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, onUnauthorized }: Props) {
+export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, onUnauthorized, onOpenExchangeLinks }: Props) {
   const [opps, setOpps] = useState<TriOpp[]>([]);
   const [total, setTotal] = useState(0);
   const [exchangeIds, setExchangeIds] = useState<string[]>([]);
@@ -88,6 +89,14 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
   return (
     <div className="space-y-3.5">
       {modeSwitch}
+
+      <button
+        type="button"
+        onClick={onOpenExchangeLinks}
+        className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] text-xs font-bold text-[#F5C542] transition-colors"
+      >
+        <Link2 className="w-4 h-4" /> Exchange signup links
+      </button>
 
       <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
         Triangular arbitrage trades a loop <span className="text-[#F5F7FA] font-semibold">inside one exchange</span> (USDT → coin → coin → USDT).

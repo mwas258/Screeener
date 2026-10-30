@@ -3705,6 +3705,21 @@ async function handleSocialLogin(provider, req, res) {
     res.status(notConfigured ? 503 : 401).json({ error: err?.message || "Social sign-in failed" });
   }
 }
+function loadReferralLinks() {
+  try {
+    const raw = process.env.EXCHANGE_REFERRAL_LINKS;
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const out = {};
+    for (const [id, url] of Object.entries(parsed)) {
+      if (typeof url === "string" && /^https:\/\//i.test(url)) out[id] = url;
+    }
+    return out;
+  } catch {
+    console.error("[config] EXCHANGE_REFERRAL_LINKS is not valid JSON; ignoring it.");
+    return {};
+  }
+}
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
@@ -3942,6 +3957,17 @@ var init_server = __esm({
         totalSupported: Object.keys(EXCHANGES_REGISTRY).length,
         initialTestingExchanges: ["binance", "bybit", "okx"]
       });
+    });
+    app.get("/api/exchanges/links", (req, res) => {
+      const referrals = loadReferralLinks();
+      const links = Object.values(EXCHANGES_REGISTRY).filter((ex) => referrals[ex.id] || /^https:\/\//i.test(ex.websiteUrl || "")).map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        url: referrals[ex.id] || ex.websiteUrl,
+        isReferral: Boolean(referrals[ex.id]),
+        active: ex.enabled
+      })).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+      res.json({ links, hasReferrals: links.some((l) => l.isReferral) });
     });
     app.post("/api/exchanges/toggle", adminMiddleware, (req, res) => {
       const { exchangeId, enabled } = req.body;

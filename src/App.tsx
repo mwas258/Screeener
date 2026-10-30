@@ -43,6 +43,7 @@ import {
   EyeOff,
   ArrowRightLeft,
   Lock,
+  Link2,
   X,
 } from 'lucide-react';
 
@@ -785,6 +786,7 @@ export default function App() {
                 isPaid={userProfile?.subscription?.status === 'active' && userProfile?.subscription?.tier !== 'free'}
                 onUpgrade={() => setIsSubscriptionModalOpen(true)}
                 onUnauthorized={handleSignOut}
+                onOpenExchangeLinks={() => setShowExchangeLinks(true)}
                 modeSwitch={
                   <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
                   {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
@@ -821,6 +823,13 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExchangeLinks(true)}
+                  className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] text-xs font-bold text-[#F5C542] transition-colors"
+                >
+                  <Link2 className="w-4 h-4" /> Exchange signup links
+                </button>
                 {/* Venue tabs */}
                 <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
                   {([
@@ -2117,6 +2126,7 @@ export default function App() {
           </div>
         </div>
       </main>
+      {showExchangeLinks && <ExchangeLinksModal onClose={() => setShowExchangeLinks(false)} />}
 
       {/* Opportunity Detail Modal */}
       {activeDetailOpp && (
