@@ -59,7 +59,7 @@ async function failure(res: Response): Promise<DbError> {
     res.status === 401 || res.status === 403
       ? ' (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)'
       : body?.code === '42P01' || body?.code === 'PGRST205'
-      ? ' (tables are missing: run supabase/migrations/001_users_and_payments.sql in the SQL editor)'
+      ? ' (tables are missing: run the SQL files in supabase/migrations (001, then 002) in the SQL editor)'
       : '';
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
@@ -89,6 +89,23 @@ export async function dbUpsert(table: string, row: Record<string, unknown>, onCo
   if (!res.ok) throw await failure(res);
 }
 
+/**
+ * UPDATE rows matching equality filters; returns how many rows changed. Used for optimistic locking:
+ * dbUpdateWhere('user_state', { user_id, kind, version: '3' }, { data, version: 4 }) changes nothing if someone else got there first.
+ */
+export async function dbUpdateWhere(table: string, filters: Record<string, string>, patch: Record<string, unknown>): Promise<number> {
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, {
+    method: 'PATCH',
+    headers: headers({ Prefer: 'return=representation' }),
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw await failure(res);
+  const rows = (await res.json().catch(() => [])) as unknown[];
+  return Array.isArray(rows) ? rows.length : 0;
+}
+
 export interface DbStatus {
   provider: 'supabase' | 'in-memory';
   persistent: boolean;
@@ -109,6 +126,7 @@ export async function getDbStatus(force = false): Promise<DbStatus> {
   try {
     await dbSelect('app_users', {}, 1);
     await dbSelect('payment_attempts', {}, 1);
+    await dbSelect('user_state', {}, 1);
     value = { provider: 'supabase', persistent: true, connected: true, checkedAt: new Date().toISOString() };
   } catch (err: any) {
     value = { provider: 'supabase', persistent: true, connected: false, error: err?.message || 'Unknown error', checkedAt: new Date().toISOString() };

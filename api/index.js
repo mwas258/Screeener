@@ -1333,7 +1333,7 @@ async function failure(res) {
   if (res.status === 409 || body?.code === "23505") {
     return new DbConflictError(body?.message || "Duplicate record");
   }
-  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run supabase/migrations/001_users_and_payments.sql in the SQL editor)" : "";
+  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations (001, then 002) in the SQL editor)" : "";
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
 async function dbSelect(table, filters, limit = 1) {
@@ -1355,6 +1355,18 @@ async function dbUpsert(table, row, onConflict = "id") {
   });
   if (!res.ok) throw await failure(res);
 }
+async function dbUpdateWhere(table, filters, patch) {
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, {
+    method: "PATCH",
+    headers: headers({ Prefer: "return=representation" }),
+    body: JSON.stringify(patch)
+  });
+  if (!res.ok) throw await failure(res);
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows.length : 0;
+}
 async function getDbStatus(force = false) {
   if (!isDbEnabled()) {
     return { provider: "in-memory", persistent: false, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
@@ -1364,6 +1376,7 @@ async function getDbStatus(force = false) {
   try {
     await dbSelect("app_users", {}, 1);
     await dbSelect("payment_attempts", {}, 1);
+    await dbSelect("user_state", {}, 1);
     value = { provider: "supabase", persistent: true, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
   } catch (err) {
     value = { provider: "supabase", persistent: true, connected: false, error: err?.message || "Unknown error", checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
@@ -2240,6 +2253,63 @@ var init_wise_service = __esm({
   }
 });
 
+// apps/api/src/services/user-state.ts
+function registerStateCodec(codec) {
+  if (!codecs.some((c) => c.kind === codec.kind)) codecs.push(codec);
+}
+async function hydrateUserState(userId) {
+  const snapshot = /* @__PURE__ */ new Map();
+  if (!isDbEnabled()) return snapshot;
+  const rows = await dbSelect("user_state", { user_id: userId }, codecs.length + 4);
+  for (const codec of codecs) {
+    const row = rows.find((r) => r.kind === codec.kind);
+    if (row) codec.importState(userId, row.data);
+    else codec.clearState(userId);
+    const exported = codec.exportState(userId);
+    snapshot.set(codec.kind, { version: row ? row.version : null, json: exported === void 0 ? void 0 : JSON.stringify(exported) });
+  }
+  return snapshot;
+}
+async function persistUserState(userId, snapshot) {
+  if (!isDbEnabled()) return;
+  for (const codec of codecs) {
+    const base = snapshot.get(codec.kind);
+    if (!base) continue;
+    const exported = codec.exportState(userId);
+    if (exported === void 0) continue;
+    const json = JSON.stringify(exported);
+    if (json === base.json) continue;
+    if (base.version === null) {
+      try {
+        await dbInsert("user_state", { user_id: userId, kind: codec.kind, data: exported, version: 1 });
+      } catch (err) {
+        if (err instanceof DbConflictError) throw new StateConflictError();
+        throw err;
+      }
+    } else {
+      const changed = await dbUpdateWhere(
+        "user_state",
+        { user_id: userId, kind: codec.kind, version: String(base.version) },
+        { data: exported, version: base.version + 1, updated_at: (/* @__PURE__ */ new Date()).toISOString() }
+      );
+      if (changed === 0) throw new StateConflictError();
+    }
+  }
+}
+var StateConflictError, codecs;
+var init_user_state = __esm({
+  "apps/api/src/services/user-state.ts"() {
+    init_db();
+    StateConflictError = class extends Error {
+      constructor() {
+        super("Your data was updated on another device at the same moment. Please try again.");
+        this.name = "StateConflictError";
+      }
+    };
+    codecs = [];
+  }
+});
+
 // apps/api/src/services/airdrop-service.ts
 function calculateAirdropScore(params) {
   let credibility = 15;
@@ -2523,9 +2593,10 @@ function getSecurityChecklist() {
     }
   ];
 }
-var VERIFIED_AIRDROPS_STORE, userAirdropTrackingStore;
+var VERIFIED_AIRDROPS_STORE, userAirdropTrackingStore, trackingPrefix;
 var init_airdrop_service = __esm({
   "apps/api/src/services/airdrop-service.ts"() {
+    init_user_state();
     VERIFIED_AIRDROPS_STORE = [
       {
         id: "monad-l1-testnet",
@@ -3249,6 +3320,22 @@ var init_airdrop_service = __esm({
       }
     ];
     userAirdropTrackingStore = /* @__PURE__ */ new Map();
+    trackingPrefix = (userId) => `${userId}::`;
+    registerStateCodec({
+      kind: "airdrops",
+      exportState(userId) {
+        const rows = [];
+        for (const [key, value] of userAirdropTrackingStore) if (key.startsWith(trackingPrefix(userId))) rows.push(value);
+        return rows.length ? rows : void 0;
+      },
+      importState(userId, data) {
+        for (const key of Array.from(userAirdropTrackingStore.keys())) if (key.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key);
+        for (const row of data) userAirdropTrackingStore.set(`${userId}::${row.airdropId}`, row);
+      },
+      clearState(userId) {
+        for (const key of Array.from(userAirdropTrackingStore.keys())) if (key.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key);
+      }
+    });
   }
 });
 
@@ -3516,9 +3603,10 @@ function setTestUserRewardsState(userId, state) {
   if (state.lastCheckInDate !== void 0) record.lastCheckInDate = state.lastCheckInDate;
   return record;
 }
-var userRewardsStore, STREAK_REWARD_TABLE, STANDARD_DAILY_TASKS, DAILY_QUIZ_QUESTION;
+var userRewardsStore, STREAK_REWARD_TABLE, STANDARD_DAILY_TASKS, DAILY_QUIZ_QUESTION, mapOfSetsToJson, jsonToMapOfSets;
 var init_rewards_service = __esm({
   "apps/api/src/services/rewards-service.ts"() {
+    init_user_state();
     userRewardsStore = /* @__PURE__ */ new Map();
     STREAK_REWARD_TABLE = {
       1: { base: 10, bonus: 0, total: 10 },
@@ -3580,6 +3668,33 @@ var init_rewards_service = __esm({
       correctOptionId: "opt_b",
       explanation: "True arbitrage requires net profitability: Gross price difference must exceed all exchange taker fees, blockchain withdrawal fees, and estimated orderbook slippage."
     };
+    mapOfSetsToJson = (m) => Object.fromEntries(Array.from(m.entries()).map(([k, v]) => [k, Array.from(v)]));
+    jsonToMapOfSets = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [k, new Set(v)]));
+    registerStateCodec({
+      kind: "rewards",
+      exportState(userId) {
+        const r = userRewardsStore.get(userId);
+        if (!r) return void 0;
+        const out = {
+          ...r,
+          completedTasksByDate: mapOfSetsToJson(r.completedTasksByDate),
+          claimedTasksByDate: mapOfSetsToJson(r.claimedTasksByDate)
+        };
+        return out;
+      },
+      importState(userId, data) {
+        const d = data;
+        userRewardsStore.set(userId, {
+          ...d,
+          userId,
+          completedTasksByDate: jsonToMapOfSets(d.completedTasksByDate),
+          claimedTasksByDate: jsonToMapOfSets(d.claimedTasksByDate)
+        });
+      },
+      clearState(userId) {
+        userRewardsStore.delete(userId);
+      }
+    });
   }
 });
 
@@ -3627,6 +3742,9 @@ import dotenv from "dotenv";
 import crypto5 from "crypto";
 function sendServerError(res, err) {
   if (res.headersSent) return;
+  if (err instanceof StateConflictError) {
+    return res.status(409).json({ error: err.message });
+  }
   if (err instanceof DbConflictError) {
     return res.status(409).json({ error: "That record already exists" });
   }
@@ -3672,6 +3790,28 @@ async function optionalAuthMiddleware(req, res, next) {
       }
     }
   }
+  next();
+}
+async function userStateMiddleware(req, res, next) {
+  const user = req.user;
+  if (!user || !isDbEnabled()) return next();
+  let snapshot;
+  try {
+    snapshot = await hydrateUserState(user.id);
+  } catch (err) {
+    return sendServerError(res, err);
+  }
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    persistUserState(user.id, snapshot).then(
+      () => originalJson(body),
+      (err) => {
+        res.json = originalJson;
+        sendServerError(res, err);
+      }
+    );
+    return res;
+  };
   next();
 }
 function requireConfigured(req, res, next) {
@@ -3765,6 +3905,7 @@ var init_server = __esm({
     init_rewards_service();
     init_db();
     init_rate_limit();
+    init_user_state();
     dotenv.config();
     app = express();
     app.set("trust proxy", process.env.TRUST_PROXY === "0" ? false : 1);
@@ -3793,7 +3934,20 @@ var init_server = __esm({
     } }));
     alertRulesStore = /* @__PURE__ */ new Map();
     notificationsStore = /* @__PURE__ */ new Map();
+    registerStateCodec({
+      kind: "alerts",
+      exportState: (userId) => alertRulesStore.get(userId),
+      importState: (userId, data) => void alertRulesStore.set(userId, data),
+      clearState: (userId) => void alertRulesStore.delete(userId)
+    });
+    registerStateCodec({
+      kind: "notifications",
+      exportState: (userId) => notificationsStore.get(userId),
+      importState: (userId, data) => void notificationsStore.set(userId, data),
+      clearState: (userId) => void notificationsStore.delete(userId)
+    });
     wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => sendServerError(res, err));
+    app.use(["/api/rewards", "/api/airdrops", "/api/alerts", "/api/notifications"], optionalAuthMiddleware, userStateMiddleware);
     authRateLimit = createFailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1e3 });
     app.get("/api/health", wrap(async (req, res) => {
       const db = await getDbStatus();
