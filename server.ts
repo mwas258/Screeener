@@ -19,6 +19,7 @@ import {
   EXCHANGES_REGISTRY,
   toggleExchangeEnabled,
   pingExchange,
+  scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
 import {
   SUBSCRIPTION_PLANS,
@@ -407,6 +408,20 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
   res.json(result);
 });
 
+// Triangular arbitrage: loops inside one exchange. Free accounts see the single best loop; paid plans see all.
+app.get('/api/triangular', optionalAuthMiddleware, async (req, res) => {
+  const user: StoredUser | undefined = (req as any).user;
+  const paid = user?.subscription?.status === 'active' && user.subscription.tier !== 'free';
+  const exchangeId = typeof req.query.exchange === 'string' ? req.query.exchange : 'all';
+  const result = await scanTriangularArbitrage({ exchangeId });
+  res.json({
+    opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+    totalFound: result.opportunities.length,
+    exchangeIds: result.exchangeIds,
+    lastSyncAt: result.lastSyncAt,
+  });
+});
+
 app.get('/api/opportunities/:id', (req, res) => {
   const opp = getOpportunityById(req.params.id);
   if (!opp) {
@@ -430,6 +445,42 @@ app.get('/api/exchanges', (req, res) => {
     totalSupported: Object.keys(EXCHANGES_REGISTRY).length,
     initialTestingExchanges: ['binance', 'bybit', 'okx'],
   });
+});
+
+// Where to open an exchange account. Set EXCHANGE_REFERRAL_LINKS to a JSON object such as
+// {"binance":"https://accounts.binance.com/register?ref=YOURCODE","okx":"https://www.okx.com/join/YOURCODE"}
+// to use your own referral links; exchanges without one fall back to their public website.
+function loadReferralLinks(): Record<string, string> {
+  try {
+    const raw = process.env.EXCHANGE_REFERRAL_LINKS;
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const out: Record<string, string> = {};
+    for (const [id, url] of Object.entries(parsed)) {
+      // https only: this value ends up in an <a href>, so never allow javascript: or other schemes.
+      if (typeof url === 'string' && /^https:\/\//i.test(url)) out[id] = url;
+    }
+    return out;
+  } catch {
+    console.error('[config] EXCHANGE_REFERRAL_LINKS is not valid JSON; ignoring it.');
+    return {};
+  }
+}
+
+app.get('/api/exchanges/links', (req, res) => {
+  const referrals = loadReferralLinks();
+  const links = Object.values(EXCHANGES_REGISTRY)
+    .filter(ex => referrals[ex.id] || /^https:\/\//i.test(ex.websiteUrl || ''))
+    .map(ex => ({
+      id: ex.id,
+      name: ex.name,
+      url: referrals[ex.id] || ex.websiteUrl,
+      isReferral: Boolean(referrals[ex.id]),
+      active: ex.enabled,
+    }))
+    // Exchanges the scanner reads first, then A-Z
+    .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  res.json({ links, hasReferrals: links.some(l => l.isReferral) });
 });
 
 app.post('/api/exchanges/toggle', adminMiddleware, (req, res) => {

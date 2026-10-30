@@ -633,6 +633,11 @@ const MAX_BOOK_SPREAD_PERCENT = 3; // a bid/ask gap wider than this on ONE excha
 const MAX_PLAUSIBLE_GROSS_PERCENT = 25; // bigger "spreads" are almost always two different tokens sharing a ticker
 const MAX_OPPORTUNITIES = 300;
 
+// Latest raw spot tickers per exchange (every quote currency, not only USDT). Triangular scanning reads these,
+// so it costs no extra exchange requests.
+interface RawTicker { bid: number; ask: number; quoteVolume: number; timestamp: number }
+const rawTickersByExchange: Map<string, { at: number; tickers: Record<string, RawTicker> }> = new Map();
+
 // In-memory cache for live quotes and detected arbitrage opportunities
 let latestQuotes: Map<string, Map<string, CryptoExchangeQuote>> = new Map();
 let cachedCryptoOpportunities: CryptoArbitrageOpportunity[] = [];
@@ -728,6 +733,13 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
       if (client.has?.fetchTickers) {
         // One request returns every market on the exchange: discover all X/USDT spot pairs automatically.
         const tickers: Record<string, any> = await client.fetchTickers();
+        const compact: Record<string, RawTicker> = {};
+        for (const [symbol, t] of Object.entries(tickers)) {
+          if (symbol.includes(':') || !symbol.includes('/')) continue;
+          if (!(t?.bid > 0) || !(t?.ask > 0) || t.ask < t.bid) continue;
+          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now() };
+        }
+        rawTickersByExchange.set(exchangeId, { at: Date.now(), tickers: compact });
         for (const [symbol, ticker] of Object.entries(tickers)) {
           if (!symbol.endsWith('/' + QUOTE_ASSET) || symbol.includes(':')) continue; // spot only, no futures/swaps
           const market = client.markets?.[symbol];
@@ -877,6 +889,136 @@ async function refreshMarketData(now: number): Promise<void> {
 
 let refreshInFlight: Promise<void> | undefined;
 
+/** Refresh exchange data if the cache expired. Concurrent callers share one refresh instead of each hitting every exchange. */
+async function ensureMarketDataFresh(): Promise<void> {
+  const now = Date.now();
+  if (now - lastFetchedAt > CACHE_TTL_MS) {
+    refreshInFlight ??= refreshMarketData(now).finally(() => {
+      refreshInFlight = undefined;
+    });
+    await refreshInFlight;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Triangular arbitrage: USDT -> A -> B -> USDT on a SINGLE exchange (no transfers, so no withdrawal risk)
+// ---------------------------------------------------------------------------
+export interface TriangularLeg {
+  action: 'Buy' | 'Sell';
+  symbol: string;
+  price: number;
+}
+
+export interface TriangularOpportunity {
+  id: string;
+  exchangeId: string;
+  exchangeName: string;
+  path: string; // "USDT -> BTC -> ETH -> USDT"
+  legs: TriangularLeg[];
+  grossPercent: number; // before fees
+  netPercent: number; // after three taker fees
+  estimatedProfitUsd: number; // on a $1,000 start
+  liquidityUsd: number; // thinnest leg, in USD
+  detectedAt: string;
+}
+
+const TRI_MAX_BOOK_SPREAD_PERCENT = 1.5;
+const TRI_MAX_PLAUSIBLE_GROSS_PERCENT = 5;
+const TRI_MAX_TICKER_AGE_MS = 60_000;
+const TRI_MAX_RESULTS = 100;
+
+/** Pure calculation over one exchange's tickers; exported for testing. */
+export function findTriangularOpportunities(
+  exchangeId: string,
+  exchangeName: string,
+  tickers: Record<string, RawTicker>,
+  takerFeePercent: number,
+  now = Date.now()
+): TriangularOpportunity[] {
+  const fresh = (t?: RawTicker) => !!t && now - t.timestamp <= TRI_MAX_TICKER_AGE_MS;
+  const tight = (t: RawTicker) => ((t.ask - t.bid) / t.bid) * 100 <= TRI_MAX_BOOK_SPREAD_PERCENT;
+  const usable = (t?: RawTicker): t is RawTicker => fresh(t) && !!t && tight(t);
+
+  const usdt: Record<string, RawTicker> = {};
+  for (const [sym, t] of Object.entries(tickers)) {
+    if (sym.endsWith('/USDT') && usable(t) && t.quoteVolume >= MIN_QUOTE_VOLUME_USD) usdt[sym.split('/')[0]] = t;
+  }
+
+  const feeFactor = Math.pow(1 - takerFeePercent / 100, 3);
+  const out: TriangularOpportunity[] = [];
+
+  for (const [sym, cross] of Object.entries(tickers)) {
+    const [x, y] = sym.split('/'); // X/Y: price of one X in Y
+    if (!y || y === 'USDT' || x === 'USDT' || !usdt[x] || !usdt[y] || !usable(cross)) continue;
+    const xu = usdt[x];
+    const yu = usdt[y];
+    const crossUsd = cross.quoteVolume * ((yu.bid + yu.ask) / 2);
+    if (crossUsd < MIN_QUOTE_VOLUME_USD) continue;
+    const liquidityUsd = Math.min(xu.quoteVolume, yu.quoteVolume, crossUsd) * 0.05;
+
+    const candidates: { path: string; mult: number; legs: TriangularLeg[] }[] = [
+      {
+        // buy Y with USDT, buy X with Y, sell X for USDT
+        path: `USDT -> ${y} -> ${x} -> USDT`,
+        mult: (1 / yu.ask) * (1 / cross.ask) * xu.bid,
+        legs: [
+          { action: 'Buy', symbol: `${y}/USDT`, price: yu.ask },
+          { action: 'Buy', symbol: sym, price: cross.ask },
+          { action: 'Sell', symbol: `${x}/USDT`, price: xu.bid },
+        ],
+      },
+      {
+        // buy X with USDT, sell X for Y, sell Y for USDT
+        path: `USDT -> ${x} -> ${y} -> USDT`,
+        mult: (1 / xu.ask) * cross.bid * yu.bid,
+        legs: [
+          { action: 'Buy', symbol: `${x}/USDT`, price: xu.ask },
+          { action: 'Sell', symbol: sym, price: cross.bid },
+          { action: 'Sell', symbol: `${y}/USDT`, price: yu.bid },
+        ],
+      },
+    ];
+
+    for (const c of candidates) {
+      const grossPercent = (c.mult - 1) * 100;
+      if (!isFinite(grossPercent) || Math.abs(grossPercent) > TRI_MAX_PLAUSIBLE_GROSS_PERCENT) continue;
+      const netPercent = (c.mult * feeFactor - 1) * 100;
+      out.push({
+        id: `tri_${exchangeId}_${c.path.replace(/[ >-]+/g, '_')}`,
+        exchangeId,
+        exchangeName,
+        path: c.path,
+        legs: c.legs,
+        grossPercent: Number(grossPercent.toFixed(3)),
+        netPercent: Number(netPercent.toFixed(3)),
+        estimatedProfitUsd: Number((netPercent * 10).toFixed(2)), // % of $1,000
+        liquidityUsd: Math.round(liquidityUsd),
+        detectedAt: new Date(now).toISOString(),
+      });
+    }
+  }
+  return out;
+}
+
+export async function scanTriangularArbitrage(options?: { exchangeId?: string }): Promise<{
+  opportunities: TriangularOpportunity[];
+  exchangeIds: string[];
+  lastSyncAt: string;
+}> {
+  await ensureMarketDataFresh();
+  const all: TriangularOpportunity[] = [];
+  const exchangeIds: string[] = [];
+  for (const [id, entry] of rawTickersByExchange) {
+    const ex = EXCHANGES_REGISTRY[id];
+    if (!ex || !ex.enabled) continue;
+    exchangeIds.push(id);
+    if (options?.exchangeId && options.exchangeId !== 'all' && options.exchangeId !== id) continue;
+    all.push(...findTriangularOpportunities(id, ex.name, entry.tickers, ex.takerFeePercent));
+  }
+  all.sort((a, b) => b.netPercent - a.netPercent);
+  return { opportunities: all.slice(0, TRI_MAX_RESULTS), exchangeIds, lastSyncAt: new Date(lastFetchedAt || Date.now()).toISOString() };
+}
+
 /**
  * Scans real market data across all enabled exchanges and builds arbitrage opportunities
  */
@@ -891,15 +1033,7 @@ export async function scanCryptoArbitrage(options?: {
   totalFound: number;
   lastSyncAt: string;
 }> {
-  const now = Date.now();
-
-  // Refresh data if cache expired. Concurrent requests share one refresh instead of each hitting every exchange.
-  if (now - lastFetchedAt > CACHE_TTL_MS) {
-    refreshInFlight ??= refreshMarketData(now).finally(() => {
-      refreshInFlight = undefined;
-    });
-    await refreshInFlight;
-  }
+  await ensureMarketDataFresh();
 
   // Filter by pair or minSpread
   let filtered = [...cachedCryptoOpportunities];
