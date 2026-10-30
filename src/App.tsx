@@ -1281,8 +1281,25 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="text-xs text-[#A4ADBC]">
-                      Buy on {opp.buyExchange.name} → Sell on {opp.sellExchange.name}
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="bg-[#111722] border border-[#2A3445] rounded-xl p-2">
+                        <div className="text-[9px] font-bold text-[#31C48D] tracking-wider">BUY</div>
+                        <div className="font-bold text-[#F5F7FA] truncate">{opp.buyExchange.name}</div>
+                        <div className="font-mono text-[#A4ADBC] tabular-nums">${opp.buyExchange.askPrice.toLocaleString()}</div>
+                      </div>
+                      <div className="bg-[#111722] border border-[#2A3445] rounded-xl p-2">
+                        <div className="text-[9px] font-bold text-[#F87171] tracking-wider">SELL</div>
+                        <div className="font-bold text-[#F5F7FA] truncate">{opp.sellExchange.name}</div>
+                        <div className="font-mono text-[#A4ADBC] tabular-nums">${opp.sellExchange.bidPrice.toLocaleString()}</div>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] text-[#A4ADBC]">
+                      Liquidity: <span className="font-mono font-semibold text-[#F5F7FA]">${Math.round(opp.liquidityAvailableUsd).toLocaleString()}</span>
+                      {' | '}Profit (per $1,000):{' '}
+                      <span className={`font-mono font-bold ${opp.estimatedNetProfitUsd >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                        {opp.estimatedNetProfitUsd >= 0 ? '+' : '-'}${Math.abs(opp.estimatedNetProfitUsd).toFixed(2)}
+                      </span>
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-[#2A3445] text-xs">
@@ -1935,20 +1952,22 @@ export default function App() {
             )}
           </div>
 
-          {/* ----------------- FLOATING GLASS BOTTOM NAVIGATION (Strict 4 Tabs: Home, Go PRO, Chat Room, Profile) ----------------- */}
+          {/* ----------------- FLOATING GLASS BOTTOM NAVIGATION (6 tabs: Home, Scanner, Saved, Go PRO, Chat Room, Profile) ----------------- */}
           <div className="sticky bottom-3 z-30 px-3 pb-1 pt-1 pointer-events-none">
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#111722]/90 backdrop-blur-xl border border-[#2A3445] rounded-3xl grid grid-cols-4 py-1.5 px-1.5 shadow-2xl shadow-black/80">
+            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#111722]/90 backdrop-blur-xl border border-[#2A3445] rounded-3xl grid grid-cols-6 py-1.5 px-1 shadow-2xl shadow-black/80">
               {[
                 { id: 'home', label: 'Home', icon: Zap },
+                { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
+                { id: 'saved', label: 'Saved', icon: Bookmark },
                 { id: 'pro', label: 'Go PRO', icon: Crown },
                 { id: 'chat', label: 'Chat Room', icon: MessageSquare },
                 { id: 'profile', label: 'Profile', icon: User },
               ].map(tab => {
                 const Icon = tab.icon;
                 const isActive =
-                  (tab.id === 'home' &&
-                    (activeTab === 'home' || activeTab === 'scanner' || activeTab === 'calculator' || activeTab === 'saved')) ||
+                  (tab.id === 'home' && (activeTab === 'home' || activeTab === 'calculator' || activeTab === 'airdrops')) ||
                   activeTab === tab.id;
+                const badge = tab.id === 'saved' ? watchlist.length : 0;
                 return (
                   <button
                     key={tab.id}
@@ -1958,7 +1977,9 @@ export default function App() {
                         setProfileSubScreen('menu');
                       }
                     }}
-                    className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition-all ${
+                    aria-label={tab.label}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-2xl transition-all ${
                       isActive
                         ? 'bg-[#F5C542]/15 text-[#F5C542]'
                         : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
@@ -1969,8 +1990,13 @@ export default function App() {
                         isActive ? 'text-[#F5C542] stroke-[2.5]' : 'text-[#A4ADBC]'
                       }`}
                     />
+                    {badge > 0 && (
+                      <span className="absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#F5C542] text-[#0B0E14] text-[9px] font-bold flex items-center justify-center">
+                        {badge > 99 ? '99+' : badge}
+                      </span>
+                    )}
                     <span
-                      className={`text-[10px] mt-0.5 font-medium transition-colors ${
+                      className={`text-[9px] mt-0.5 font-medium whitespace-nowrap transition-colors ${
                         isActive ? 'text-[#F5C542] font-bold' : 'text-[#A4ADBC]'
                       }`}
                     >
