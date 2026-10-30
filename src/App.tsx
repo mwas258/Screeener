@@ -42,6 +42,7 @@ import {
   CalendarCheck,
   EyeOff,
   ArrowRightLeft,
+  Lock,
   X,
 } from 'lucide-react';
 
@@ -77,6 +78,7 @@ export default function App() {
   const [togglingExchangeId, setTogglingExchangeId] = useState<string | null>(null);
   const [selectedPair, setSelectedPair] = useState<string>('All Pairs');
   const [discoveredPairs, setDiscoveredPairs] = useState<string[]>([]);
+  const [venueTab, setVenueTab] = useState<'all' | 'cex' | 'dex'>('all');
   const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0.1);
   const [searchQuery, setSearchQuery] = useState('');
   const [exchangesList, setExchangesList] = useState<any[]>([]);
@@ -422,7 +424,9 @@ export default function App() {
   const savedOpportunitiesList = opportunities.filter(opp => watchlist.includes(opp.id));
 
   // Filtered Opportunities
+  // Everything the scanner reads today comes from centralised exchanges, so the DEX view is empty until a DEX feed exists.
   const filteredOpportunities = opportunities.filter(opp => {
+    if (venueTab === 'dex') return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -777,6 +781,29 @@ export default function App() {
             {/* ----------------- TAB: SCANNER ----------------- */}
             {activeTab === 'scanner' && (
               <div className="space-y-3.5">
+                {/* Venue tabs */}
+                <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                  {([
+                    ['all', 'All', opportunities.length],
+                    ['cex', 'CEX', opportunities.length],
+                    ['dex', 'DEX', 0],
+                  ] as const).map(([key, label, count]) => (
+                    <button
+                      key={key}
+                      role="tab"
+                      aria-selected={venueTab === key}
+                      onClick={() => setVenueTab(key)}
+                      className={`py-2 rounded-xl font-bold transition-all ${
+                        venueTab === key
+                          ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20'
+                          : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                      }`}
+                    >
+                      {label} <span className={venueTab === key ? 'opacity-70' : 'text-[#707B8D]'}>{count}</span>
+                    </button>
+                  ))}
+                </div>
+
                 {/* Search & Filter Bar */}
                 <div className="space-y-2">
                   <div className="relative">
@@ -929,6 +956,17 @@ export default function App() {
                         </div>
                       </div>
 
+                      {/* At-a-glance summary */}
+                      <div className="flex items-center justify-between text-[11px] text-[#A4ADBC]">
+                        <span>
+                          Liquidity: <span className="font-mono font-semibold text-[#F5F7FA]">${Math.round(opp.liquidityAvailableUsd).toLocaleString()}</span>
+                          {' | '}Profit (per $1,000):{' '}
+                          <span className={`font-mono font-bold ${opp.estimatedNetProfitUsd >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                            {opp.estimatedNetProfitUsd >= 0 ? '+' : '-'}${Math.abs(opp.estimatedNetProfitUsd).toFixed(2)}
+                          </span>
+                        </span>
+                      </div>
+
                       {/* Buy vs Sell Exchange Matrix */}
                       <div className="grid grid-cols-2 gap-2 bg-[#111722] p-2.5 rounded-2xl border border-[#2A3445] text-xs">
                         {/* Buy Side */}
@@ -975,7 +1013,7 @@ export default function App() {
                       <div className="flex items-center justify-between pt-1">
                         <span className="text-[11px] text-[#707B8D] flex items-center gap-1 font-mono">
                           <Clock className="w-3 h-3" />
-                          Live {new Date(opp.lastVerifiedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          Verified {Math.max(0, Math.round((Date.now() - new Date(opp.lastVerifiedAt).getTime()) / 1000))}s ago
                         </span>
 
                         <button
@@ -989,7 +1027,37 @@ export default function App() {
                     </div>
                   ))}
 
-                  {filteredOpportunities.length === 0 && !loadingOpps && (
+                  {/* Free plan: the server sends only one spread, so the rest appear as locked placeholders (no data is hidden client-side) */}
+                  {userProfile?.subscription?.tier === 'free' && venueTab !== 'dex' &&
+                    Array.from({ length: Math.min(3, Math.max(0, totalFound - filteredOpportunities.length)) }).map((_, i) => (
+                      <button
+                        key={`locked-${i}`}
+                        type="button"
+                        onClick={() => setIsSubscriptionModalOpen(true)}
+                        className="w-full flex items-center gap-3 bg-[#171E2B] border border-[#2A3445] hover:border-[#F5C542]/40 rounded-3xl p-4 text-left transition-all"
+                      >
+                        <span className="w-11 h-11 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542] shrink-0">
+                          <Lock className="w-5 h-5" />
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-bold text-[#F5F7FA]">Pair hidden</span>
+                          <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see this opportunity</span>
+                        </span>
+                        <span className="text-xs font-bold text-[#F5C542] shrink-0">Upgrade →</span>
+                      </button>
+                    ))}
+
+                  {venueTab === 'dex' && (
+                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
+                      <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
+                      <div className="text-xs font-bold text-[#F5F7FA]">DEX scanning is coming soon</div>
+                      <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
+                        The scanner currently compares centralised exchanges. Switch to CEX to see live spreads.
+                      </div>
+                    </div>
+                  )}
+
+                  {filteredOpportunities.length === 0 && !loadingOpps && venueTab !== 'dex' && (
                     <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
                       <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
                       <div className="text-xs font-bold text-[#F5F7FA]">No Arbitrage Opportunities Found</div>
