@@ -43,6 +43,7 @@ import {
   EyeOff,
   ArrowRightLeft,
   Lock,
+  SlidersHorizontal,
   Link2,
   X,
 } from 'lucide-react';
@@ -428,6 +429,10 @@ export default function App() {
   // Everything the scanner reads today comes from centralised exchanges, so the DEX view is empty until a DEX feed exists.
   const filteredOpportunities = opportunities.filter(opp => {
     if (venueTab === 'dex') return false;
+    if (filters.minLiquidityUsd > 0 && opp.liquidityAvailableUsd < filters.minLiquidityUsd) return false;
+    if (filters.excludedExchanges.includes(opp.buyExchange.id) || filters.excludedExchanges.includes(opp.sellExchange.id)) return false;
+    if (filters.profitableOnly && !(opp.netSpreadPercent > 0)) return false;
+    if (filters.minNetPercent !== 0 && opp.netSpreadPercent < filters.minNetPercent) return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -901,6 +906,114 @@ export default function App() {
                       </span>
                     </div>
                   </div>
+
+                  {/* More filters */}
+                  <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setShowFilters(v => !v)}
+                      aria-expanded={showFilters}
+                      className="w-full flex items-center justify-between px-3 py-2"
+                    >
+                      <span className="flex items-center gap-2 text-[#F5F7FA] font-semibold">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#F5C542]" /> Filters
+                        {activeFilterCount > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F5C542] text-[#0B0E14] text-[10px] font-bold flex items-center justify-center">
+                            {activeFilterCount}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight className={`w-4 h-4 text-[#707B8D] transition-transform ${showFilters ? 'rotate-90' : ''}`} />
+                    </button>
+
+                    {showFilters && (
+                      <div className="px-3 pb-3 space-y-3 border-t border-[#2A3445] pt-3">
+                        <div>
+                          <div className="text-[#A4ADBC] mb-1.5">Minimum liquidity</div>
+                          <div className="flex gap-1.5 flex-wrap">
+                            {[0, 1000, 10000, 100000].map(v => (
+                              <button
+                                key={v}
+                                onClick={() => setFilters(f => ({ ...f, minLiquidityUsd: v }))}
+                                className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
+                                  filters.minLiquidityUsd === v
+                                    ? 'bg-[#F5C542] text-[#0B0E14]'
+                                    : 'bg-[#111722] text-[#A4ADBC] border border-[#2A3445] hover:text-[#F5F7FA]'
+                                }`}
+                              >
+                                {v === 0 ? 'Any' : `$${v >= 1000 ? v / 1000 + 'k' : v}+`}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between text-[#A4ADBC] mb-1.5">
+                            <span>Minimum net profit</span>
+                            <span className="font-mono font-bold text-[#F5C542] tabular-nums">
+                              {filters.minNetPercent > 0 ? '+' : ''}
+                              {filters.minNetPercent.toFixed(1)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min="-2"
+                            max="3"
+                            step="0.1"
+                            value={filters.minNetPercent}
+                            onChange={e => setFilters(f => ({ ...f, minNetPercent: parseFloat(e.target.value) }))}
+                            className="w-full accent-[#F5C542]"
+                          />
+                          <label className="flex items-center gap-1.5 mt-1.5 text-[#A4ADBC] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={filters.profitableOnly}
+                              onChange={e => setFilters(f => ({ ...f, profitableOnly: e.target.checked }))}
+                              className="accent-[#F5C542]"
+                            />
+                            Only show spreads that are profitable after fees
+                          </label>
+                        </div>
+
+                        {exchangesList.length > 0 && (
+                          <div>
+                            <div className="text-[#A4ADBC] mb-1.5">Exchanges (tap to hide)</div>
+                            <div className="flex gap-1.5 flex-wrap">
+                              {exchangesList
+                                .filter((ex: any) => ex.enabled)
+                                .map((ex: any) => {
+                                  const hiddenEx = filters.excludedExchanges.includes(ex.id);
+                                  return (
+                                    <button
+                                      key={ex.id}
+                                      onClick={() =>
+                                        setFilters(f => ({
+                                          ...f,
+                                          excludedExchanges: hiddenEx ? f.excludedExchanges.filter(id => id !== ex.id) : [...f.excludedExchanges, ex.id],
+                                        }))
+                                      }
+                                      className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
+                                        hiddenEx
+                                          ? 'bg-[#111722] text-[#707B8D] border border-[#2A3445] line-through'
+                                          : 'bg-[#31C48D]/15 text-[#31C48D] border border-[#31C48D]/30'
+                                      }`}
+                                    >
+                                      {ex.name}
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          </div>
+                        )}
+
+                        {activeFilterCount > 0 && (
+                          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[#F5C542] font-bold">
+                            Reset filters
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Header Stats */}
@@ -1113,6 +1226,11 @@ export default function App() {
                       <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
                         Try lowering your minimum spread threshold or selecting &quot;All Pairs&quot;.
                       </div>
+                      {activeFilterCount > 0 && (
+                        <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs font-bold text-[#F5C542]">
+                          {activeFilterCount} filter{activeFilterCount === 1 ? ' is' : 's are'} on. Reset filters
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
