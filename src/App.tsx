@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
+import OpportunityDetail from './components/OpportunityDetail';
 import {
   TrendingUp,
   Calculator,
@@ -79,6 +80,9 @@ export default function App() {
   const [selectedPair, setSelectedPair] = useState<string>('All Pairs');
   const [discoveredPairs, setDiscoveredPairs] = useState<string[]>([]);
   const [venueTab, setVenueTab] = useState<'all' | 'cex' | 'dex'>('all');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  // When each spread was first seen this session (the server re-stamps detectedAt on every refresh).
+  const firstSeenRef = useRef<Map<string, number>>(new Map());
   const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0.1);
   const [searchQuery, setSearchQuery] = useState('');
   const [exchangesList, setExchangesList] = useState<any[]>([]);
@@ -217,6 +221,16 @@ export default function App() {
       if (!res.ok) throw new Error(`Scanner returned ${res.status}`);
       const data = await res.json();
       setOpportunities(data.opportunities || []);
+      {
+        const seen = firstSeenRef.current;
+        const live = new Set<string>();
+        for (const o of (data.opportunities || []) as { id: string }[]) {
+          live.add(o.id);
+          if (!seen.has(o.id)) seen.set(o.id, Date.now());
+        }
+        // Forget spreads that closed so a re-opened one starts a new "live for" clock.
+        if (pairParam === 'all') for (const id of Array.from(seen.keys())) if (!live.has(id)) seen.delete(id);
+      }
       if (pairParam === 'all') {
         // Remember every pair the server found (in spread order) so the chips stay put when one is selected.
         setDiscoveredPairs(prev => {
@@ -924,8 +938,16 @@ export default function App() {
                       className="bg-[#171E2B] border border-[#2A3445] hover:border-[#2A3445]/80 rounded-3xl p-4 transition-all space-y-3"
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setDetailId(opp.id)}
+                          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setDetailId(opp.id)}
+                          className="flex items-center gap-2 cursor-pointer"
+                          title="Open full details"
+                        >
                           <span className="text-sm font-bold text-[#F5F7FA]">{opp.pair}</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-[#707B8D]" />
                           <span className="text-[10px] bg-[#111722] text-[#A4ADBC] border border-[#2A3445] px-1.5 py-0.5 rounded-lg font-mono">
                             SPOT
                           </span>
@@ -1016,13 +1038,21 @@ export default function App() {
                           Verified {Math.max(0, Math.round((Date.now() - new Date(opp.lastVerifiedAt).getTime()) / 1000))}s ago
                         </span>
 
-                        <button
-                          onClick={() => loadOpportunityToCalculator(opp)}
-                          className="px-3 py-1.5 bg-[#F5C542]/15 hover:bg-[#F5C542]/25 border border-[#F5C542]/40 text-[#F5C542] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
-                        >
-                          <Calculator className="w-3.5 h-3.5" />
-                          <span>Calculate Trade</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setDetailId(opp.id)}
+                            className="px-3 py-1.5 bg-[#1D2635] hover:bg-[#232E41] border border-[#2A3445] text-[#F5F7FA] text-xs font-bold rounded-xl transition-all"
+                          >
+                            Details
+                          </button>
+                          <button
+                            onClick={() => loadOpportunityToCalculator(opp)}
+                            className="px-3 py-1.5 bg-[#F5C542]/15 hover:bg-[#F5C542]/25 border border-[#F5C542]/40 text-[#F5C542] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
+                          >
+                            <Calculator className="w-3.5 h-3.5" />
+                            <span>Calculate Trade</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1335,7 +1365,9 @@ export default function App() {
                     className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#F5F7FA]">{opp.pair}</span>
+                      <button onClick={() => setDetailId(opp.id)} className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1">
+                        {opp.pair} <ChevronRight className="w-3.5 h-3.5 text-[#707B8D]" />
+                      </button>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-mono font-bold text-[#31C48D] tabular-nums">
                           +{opp.grossSpreadPercent}%
@@ -2077,6 +2109,30 @@ export default function App() {
           </div>
         </div>
       </main>
+      {detailId && (() => {
+        const detailOpp = opportunities.find(o => o.id === detailId);
+        if (!detailOpp) return null;
+        return (
+          <OpportunityDetail
+            opp={detailOpp}
+            allOpps={opportunities}
+            exchanges={exchangesList}
+            isPro={userProfile?.subscription?.tier === 'pro' && userProfile?.subscription?.status === 'active'}
+            firstSeenAt={firstSeenRef.current.get(detailId) ?? Date.now()}
+            saved={watchlist.includes(detailId)}
+            onBack={() => setDetailId(null)}
+            onToggleSave={() => toggleSaveWatchlist(detailId)}
+            onCalculate={() => {
+              setDetailId(null);
+              loadOpportunityToCalculator(detailOpp);
+            }}
+            onUpgrade={() => {
+              setDetailId(null);
+              setIsSubscriptionModalOpen(true);
+            }}
+          />
+        );
+      })()}
 
       {/* Opportunity Detail Modal */}
       {activeDetailOpp && (
