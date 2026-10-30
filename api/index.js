@@ -1,0 +1,4482 @@
+var __defProp = Object.defineProperty;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// packages/shared/src/arbitrage.ts
+function calculateCryptoArbitrage(input) {
+  const {
+    capitalUsd,
+    buyAskPrice,
+    buyTakerFeePercent = 0.1,
+    // standard 0.1% spot fee
+    sellBidPrice,
+    sellTakerFeePercent = 0.1,
+    networkFeeUsd = 1,
+    // standard USDT TRON/BSC withdrawal
+    slippagePercent = 0.05
+    // default 0.05% orderbook slippage
+  } = input;
+  const warnings = [];
+  if (capitalUsd <= 0 || !Number.isFinite(capitalUsd)) {
+    return {
+      isArbitrage: false,
+      capitalUsd: Math.max(0, capitalUsd || 0),
+      coinAmountBought: 0,
+      buyCostUsd: 0,
+      buyFeeUsd: 0,
+      networkFeeUsd: 0,
+      coinAmountAfterTransfer: 0,
+      grossRevenueUsd: 0,
+      sellFeeUsd: 0,
+      netRevenueUsd: 0,
+      netProfitUsd: 0,
+      netRoiPercent: 0,
+      grossSpreadPercent: 0,
+      breakevenSpreadPercent: 0,
+      warnings: ["Capital must be a positive number."]
+    };
+  }
+  if (buyAskPrice <= 0 || sellBidPrice <= 0 || !Number.isFinite(buyAskPrice) || !Number.isFinite(sellBidPrice)) {
+    return {
+      isArbitrage: false,
+      capitalUsd,
+      coinAmountBought: 0,
+      buyCostUsd: 0,
+      buyFeeUsd: 0,
+      networkFeeUsd: 0,
+      coinAmountAfterTransfer: 0,
+      grossRevenueUsd: 0,
+      sellFeeUsd: 0,
+      netRevenueUsd: 0,
+      netProfitUsd: 0,
+      netRoiPercent: 0,
+      grossSpreadPercent: 0,
+      breakevenSpreadPercent: 0,
+      warnings: ["Buy and sell prices must be strictly positive."]
+    };
+  }
+  const priceDiff = sellBidPrice - buyAskPrice;
+  const grossSpreadPercent = Number((priceDiff / buyAskPrice * 100).toFixed(4));
+  const buyFeeUsd = Number((capitalUsd * (buyTakerFeePercent / 100)).toFixed(4));
+  const capitalForAsset = capitalUsd - buyFeeUsd;
+  const coinAmountBought = Number((capitalForAsset / buyAskPrice).toFixed(8));
+  const coinNetworkFee = Number((networkFeeUsd / buyAskPrice).toFixed(8));
+  const coinAmountAfterTransfer = Math.max(0, Number((coinAmountBought - coinNetworkFee).toFixed(8)));
+  const grossRevenueUsd = Number((coinAmountAfterTransfer * sellBidPrice).toFixed(4));
+  const sellFeeUsd = Number((grossRevenueUsd * (sellTakerFeePercent / 100)).toFixed(4));
+  const slippageUsd = Number((grossRevenueUsd * (slippagePercent / 100)).toFixed(4));
+  const netRevenueUsd = Number((grossRevenueUsd - sellFeeUsd - slippageUsd).toFixed(2));
+  const netProfitUsd = Number((netRevenueUsd - capitalUsd).toFixed(2));
+  const netRoiPercent = Number((netProfitUsd / capitalUsd * 100).toFixed(3));
+  const totalFeePercent = buyTakerFeePercent + sellTakerFeePercent + slippagePercent;
+  const networkFeePercent = networkFeeUsd / capitalUsd * 100;
+  const breakevenSpreadPercent = Number((totalFeePercent + networkFeePercent).toFixed(3));
+  const isArbitrage = netProfitUsd > 0 && grossSpreadPercent > breakevenSpreadPercent;
+  if (!isArbitrage) {
+    if (grossSpreadPercent > 0) {
+      warnings.push(`Gross spread (+${grossSpreadPercent}%) is insufficient to cover fees and network transfer (Breakeven requires +${breakevenSpreadPercent}%).`);
+    } else {
+      warnings.push(`Negative spread (${grossSpreadPercent}%). Selling price is lower than buying price.`);
+    }
+  }
+  if (networkFeeUsd > capitalUsd * 0.05) {
+    warnings.push(`Network withdrawal fee ($${networkFeeUsd}) represents >5% of your trade size. Consider a larger capital base to amortize network costs.`);
+  }
+  return {
+    isArbitrage,
+    capitalUsd,
+    coinAmountBought,
+    buyCostUsd: capitalUsd,
+    buyFeeUsd,
+    networkFeeUsd,
+    coinAmountAfterTransfer,
+    grossRevenueUsd,
+    sellFeeUsd,
+    netRevenueUsd,
+    netProfitUsd,
+    netRoiPercent,
+    grossSpreadPercent,
+    breakevenSpreadPercent,
+    warnings
+  };
+}
+var init_arbitrage = __esm({
+  "packages/shared/src/arbitrage.ts"() {
+  }
+});
+
+// apps/api/src/services/crypto-arbitrage-service.ts
+async function loadCcxt() {
+  if (!ccxtModule) {
+    const mod = await import("ccxt");
+    ccxtModule = mod.default ?? mod;
+  }
+  return ccxtModule;
+}
+async function getClient(exchangeId) {
+  if (ccxtClients[exchangeId]) return ccxtClients[exchangeId];
+  const lib = await loadCcxt();
+  if (!DEFAULT_CCXT_IDS.includes(exchangeId) && !lib[exchangeId]) return void 0;
+  const Ctor = lib[exchangeId];
+  if (typeof Ctor !== "function") return void 0;
+  ccxtClients[exchangeId] = new Ctor({ enableRateLimit: true, timeout: 5e3 });
+  return ccxtClients[exchangeId];
+}
+async function pingExchange(exchangeId, pair = "BTC/USDT") {
+  const started = Date.now();
+  let client;
+  try {
+    client = await getClient(exchangeId);
+  } catch {
+    client = void 0;
+  }
+  if (!client) return { ok: false, latencyMs: 0, error: "No client for this exchange" };
+  try {
+    const t = await client.fetchTicker(pair);
+    const ok = Boolean(t && t.bid > 0 && t.ask > 0);
+    const latencyMs = Date.now() - started;
+    const ex = EXCHANGES_REGISTRY[exchangeId];
+    if (ex) {
+      ex.status = ok ? "connected" : "error";
+      ex.lastPingMs = latencyMs;
+      ex.errorMessage = ok ? void 0 : "Empty ticker";
+    }
+    return { ok, latencyMs, error: ok ? void 0 : "Empty ticker" };
+  } catch (err) {
+    const ex = EXCHANGES_REGISTRY[exchangeId];
+    if (ex) {
+      ex.status = "error";
+      ex.errorMessage = err?.message || "Unreachable";
+    }
+    return { ok: false, latencyMs: Date.now() - started, error: err?.message || "Unreachable" };
+  }
+}
+async function fetchExchangeQuotes(exchangeId) {
+  const exConfig = EXCHANGES_REGISTRY[exchangeId];
+  if (!exConfig || !exConfig.enabled) return [];
+  const startTime = Date.now();
+  const quotes = [];
+  try {
+    const client = await getClient(exchangeId);
+    if (client) {
+      const tickerPromises = TRACKED_PAIRS.map(async (pair) => {
+        try {
+          const ticker = await client.fetchTicker(pair);
+          if (ticker && ticker.bid && ticker.ask && ticker.bid > 0 && ticker.ask > 0) {
+            return {
+              exchangeId,
+              exchangeName: exConfig.name,
+              pair,
+              bidPrice: ticker.bid,
+              askPrice: ticker.ask,
+              bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
+              askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
+              liquidityUsd: Number(((ticker.quoteVolume || 5e5) * 0.05).toFixed(2)),
+              takerFeePercent: exConfig.takerFeePercent,
+              makerFeePercent: exConfig.makerFeePercent,
+              lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString()
+            };
+          }
+        } catch {
+        }
+        return null;
+      });
+      const results = await Promise.all(tickerPromises);
+      for (const res of results) {
+        if (res) quotes.push(res);
+      }
+      exConfig.status = "connected";
+      exConfig.lastPingMs = Date.now() - startTime;
+      exConfig.lastSyncAt = (/* @__PURE__ */ new Date()).toISOString();
+      exConfig.errorMessage = void 0;
+    }
+  } catch (err) {
+    exConfig.status = "error";
+    exConfig.errorMessage = err.message || "Error connecting to exchange API";
+  }
+  return quotes;
+}
+async function scanCryptoArbitrage(options) {
+  const now = Date.now();
+  if (now - lastFetchedAt > CACHE_TTL_MS) {
+    const activeExchangeIds = Object.keys(EXCHANGES_REGISTRY).filter(
+      (id) => EXCHANGES_REGISTRY[id].enabled
+    );
+    const fetchPromises = activeExchangeIds.map((id) => fetchExchangeQuotes(id));
+    const allQuotesResults = await Promise.all(fetchPromises);
+    const newQuotesByPair = /* @__PURE__ */ new Map();
+    for (const pair of TRACKED_PAIRS) {
+      newQuotesByPair.set(pair, /* @__PURE__ */ new Map());
+    }
+    for (const exchangeQuotes of allQuotesResults) {
+      for (const quote of exchangeQuotes) {
+        if (quote.pair && quote.bidPrice > 0 && quote.askPrice > 0) {
+          newQuotesByPair.get(quote.pair)?.set(quote.exchangeId, quote);
+        }
+      }
+    }
+    latestQuotes = newQuotesByPair;
+    const detected = [];
+    for (const pair of TRACKED_PAIRS) {
+      const pairQuotes = latestQuotes.get(pair);
+      if (!pairQuotes || pairQuotes.size < 2) continue;
+      const [baseAsset, quoteAsset] = pair.split("/");
+      const quotesList = Array.from(pairQuotes.values());
+      for (let i = 0; i < quotesList.length; i++) {
+        for (let j = 0; j < quotesList.length; j++) {
+          if (i === j) continue;
+          const buyQuote = quotesList[i];
+          const sellQuote = quotesList[j];
+          const priceDiff = sellQuote.bidPrice - buyQuote.askPrice;
+          const grossSpreadPercent = Number((priceDiff / buyQuote.askPrice * 100).toFixed(3));
+          const standardCapital = 1e3;
+          const netCalc = calculateCryptoArbitrage({
+            pair,
+            capitalUsd: standardCapital,
+            buyExchange: buyQuote.exchangeName,
+            buyAskPrice: buyQuote.askPrice,
+            buyTakerFeePercent: buyQuote.takerFeePercent,
+            sellExchange: sellQuote.exchangeName,
+            sellBidPrice: sellQuote.bidPrice,
+            sellTakerFeePercent: sellQuote.takerFeePercent,
+            networkFeeUsd: 1,
+            // standard USDT TRC20/BSC fee
+            slippagePercent: 0.05
+          });
+          const oppId = `arb_${pair.replace("/", "_")}_${buyQuote.exchangeId}_${sellQuote.exchangeId}`;
+          const timeSinceBuy = now - new Date(buyQuote.lastUpdated).getTime();
+          const timeSinceSell = now - new Date(sellQuote.lastUpdated).getTime();
+          const isStale = timeSinceBuy > 15e3 || timeSinceSell > 15e3;
+          const opp = {
+            id: oppId,
+            pair,
+            baseAsset,
+            quoteAsset,
+            buyExchange: {
+              id: buyQuote.exchangeId,
+              name: buyQuote.exchangeName,
+              askPrice: buyQuote.askPrice,
+              liquidityUsd: buyQuote.liquidityUsd,
+              takerFeePercent: buyQuote.takerFeePercent,
+              lastUpdated: buyQuote.lastUpdated
+            },
+            sellExchange: {
+              id: sellQuote.exchangeId,
+              name: sellQuote.exchangeName,
+              bidPrice: sellQuote.bidPrice,
+              liquidityUsd: sellQuote.liquidityUsd,
+              takerFeePercent: sellQuote.takerFeePercent,
+              lastUpdated: sellQuote.lastUpdated
+            },
+            priceDifference: Number(priceDiff.toFixed(2)),
+            grossSpreadPercent,
+            netSpreadPercent: Number(netCalc.netRoiPercent.toFixed(3)),
+            estimatedNetProfitUsd: netCalc.netProfitUsd,
+            liquidityAvailableUsd: Math.min(buyQuote.liquidityUsd, sellQuote.liquidityUsd),
+            networkFeeUsd: 1,
+            slippagePercent: 0.05,
+            transferRisk: grossSpreadPercent > 2 ? "medium" : "low",
+            isStale,
+            staleReason: isStale ? "Exchange orderbook snapshot is older than 15 seconds" : void 0,
+            detectedAt: (/* @__PURE__ */ new Date()).toISOString(),
+            lastVerifiedAt: (/* @__PURE__ */ new Date()).toISOString(),
+            tierRequirement: grossSpreadPercent > 0.8 ? "pro" : "normal"
+          };
+          detected.push(opp);
+        }
+      }
+    }
+    detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
+    cachedCryptoOpportunities = detected;
+    lastFetchedAt = now;
+  }
+  let filtered = [...cachedCryptoOpportunities];
+  if (options?.pair && options.pair !== "all") {
+    filtered = filtered.filter((opp) => opp.pair === options.pair);
+  }
+  if (options?.minSpread !== void 0 && options.minSpread > 0) {
+    filtered = filtered.filter((opp) => opp.grossSpreadPercent >= options.minSpread);
+  }
+  if (options?.userTier === "free") {
+    filtered = filtered.slice(0, 1);
+  } else if (options?.userTier === "normal") {
+    filtered = filtered.filter((opp) => opp.tierRequirement === "normal");
+  }
+  const activeCount = Object.values(EXCHANGES_REGISTRY).filter((e) => e.enabled).length;
+  return {
+    opportunities: filtered,
+    exchanges: Object.values(EXCHANGES_REGISTRY),
+    activeExchangesCount: activeCount,
+    totalFound: cachedCryptoOpportunities.length,
+    lastSyncAt: new Date(lastFetchedAt).toISOString()
+  };
+}
+function toggleExchangeEnabled(exchangeId, enabled) {
+  const ex = EXCHANGES_REGISTRY[exchangeId];
+  if (!ex) return null;
+  ex.enabled = enabled;
+  ex.status = enabled ? ex.isInitialTesting ? "connected" : "enabled" : "available";
+  lastFetchedAt = 0;
+  return ex;
+}
+function getCryptoOpportunityById(id) {
+  return cachedCryptoOpportunities.find((o) => o.id === id);
+}
+async function verifyCryptoOpportunity(id) {
+  const opp = cachedCryptoOpportunities.find((o) => o.id === id);
+  if (!opp) return null;
+  try {
+    const buyClient = await getClient(opp.buyExchange.id);
+    const sellClient = await getClient(opp.sellExchange.id);
+    if (buyClient && sellClient) {
+      const [buyTicker, sellTicker] = await Promise.all([
+        buyClient.fetchTicker(opp.pair),
+        sellClient.fetchTicker(opp.pair)
+      ]);
+      if (buyTicker?.ask && sellTicker?.bid) {
+        opp.buyExchange.askPrice = buyTicker.ask;
+        opp.buyExchange.lastUpdated = (/* @__PURE__ */ new Date()).toISOString();
+        opp.sellExchange.bidPrice = sellTicker.bid;
+        opp.sellExchange.lastUpdated = (/* @__PURE__ */ new Date()).toISOString();
+        opp.priceDifference = Number((sellTicker.bid - buyTicker.ask).toFixed(2));
+        opp.grossSpreadPercent = Number(((sellTicker.bid - buyTicker.ask) / buyTicker.ask * 100).toFixed(3));
+        opp.lastVerifiedAt = (/* @__PURE__ */ new Date()).toISOString();
+        opp.isStale = false;
+        opp.staleReason = void 0;
+        const calc = calculateCryptoArbitrage({
+          pair: opp.pair,
+          capitalUsd: 1e3,
+          buyExchange: opp.buyExchange.name,
+          buyAskPrice: buyTicker.ask,
+          buyTakerFeePercent: opp.buyExchange.takerFeePercent,
+          sellExchange: opp.sellExchange.name,
+          sellBidPrice: sellTicker.bid,
+          sellTakerFeePercent: opp.sellExchange.takerFeePercent,
+          networkFeeUsd: 1,
+          slippagePercent: 0.05
+        });
+        opp.netSpreadPercent = Number(calc.netRoiPercent.toFixed(3));
+        opp.estimatedNetProfitUsd = calc.netProfitUsd;
+      }
+    }
+  } catch (err) {
+    console.error("Error verifying opportunity:", err);
+  }
+  return opp;
+}
+var EXCHANGES_REGISTRY, TRACKED_PAIRS, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS;
+var init_crypto_arbitrage_service = __esm({
+  "apps/api/src/services/crypto-arbitrage-service.ts"() {
+    init_arbitrage();
+    EXCHANGES_REGISTRY = {
+      // --- INITIAL TESTING EXCHANGES (ACTIVE BY DEFAULT) ---
+      binance: {
+        id: "binance",
+        name: "Binance",
+        status: "connected",
+        isInitialTesting: true,
+        enabled: true,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.binance.com",
+        supportedPairsCount: 1650
+      },
+      bybit: {
+        id: "bybit",
+        name: "Bybit",
+        status: "connected",
+        isInitialTesting: true,
+        enabled: true,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.bybit.com",
+        supportedPairsCount: 820
+      },
+      okx: {
+        id: "okx",
+        name: "OKX",
+        status: "connected",
+        isInitialTesting: true,
+        enabled: true,
+        makerFeePercent: 0.08,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.okx.com",
+        supportedPairsCount: 650
+      },
+      // --- 50+ ADDITIONAL GLOBAL EXCHANGES (READY TO BE ENABLED) ---
+      coinbase: {
+        id: "coinbase",
+        name: "Coinbase Advanced",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.4,
+        takerFeePercent: 0.6,
+        withdrawalFeeUsd: 2.5,
+        websiteUrl: "https://www.coinbase.com",
+        supportedPairsCount: 410
+      },
+      kraken: {
+        id: "kraken",
+        name: "Kraken",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.16,
+        takerFeePercent: 0.26,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.kraken.com",
+        supportedPairsCount: 520
+      },
+      kucoin: {
+        id: "kucoin",
+        name: "KuCoin",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.kucoin.com",
+        supportedPairsCount: 950
+      },
+      gateio: {
+        id: "gateio",
+        name: "Gate.io",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.gate.io",
+        supportedPairsCount: 1800
+      },
+      bitfinex: {
+        id: "bitfinex",
+        name: "Bitfinex",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 3,
+        websiteUrl: "https://www.bitfinex.com",
+        supportedPairsCount: 420
+      },
+      htx: {
+        id: "htx",
+        name: "HTX (Huobi)",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.htx.com",
+        supportedPairsCount: 780
+      },
+      bitstamp: {
+        id: "bitstamp",
+        name: "Bitstamp",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.3,
+        takerFeePercent: 0.4,
+        withdrawalFeeUsd: 2.5,
+        websiteUrl: "https://www.bitstamp.net",
+        supportedPairsCount: 190
+      },
+      mexc: {
+        id: "mexc",
+        name: "MEXC Global",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.mexc.com",
+        supportedPairsCount: 1950
+      },
+      bitget: {
+        id: "bitget",
+        name: "Bitget",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.bitget.com",
+        supportedPairsCount: 680
+      },
+      cryptocom: {
+        id: "cryptocom",
+        name: "Crypto.com Exchange",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.25,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://crypto.com/exchange",
+        supportedPairsCount: 380
+      },
+      gemini: {
+        id: "gemini",
+        name: "Gemini",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.4,
+        withdrawalFeeUsd: 3,
+        websiteUrl: "https://www.gemini.com",
+        supportedPairsCount: 140
+      },
+      bingx: {
+        id: "bingx",
+        name: "BingX",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://bingx.com",
+        supportedPairsCount: 620
+      },
+      whitebit: {
+        id: "whitebit",
+        name: "WhiteBIT",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://whitebit.com",
+        supportedPairsCount: 310
+      },
+      lbank: {
+        id: "lbank",
+        name: "LBank",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.lbank.com",
+        supportedPairsCount: 750
+      },
+      phemex: {
+        id: "phemex",
+        name: "Phemex",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://phemex.com",
+        supportedPairsCount: 340
+      },
+      coinex: {
+        id: "coinex",
+        name: "CoinEx",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.16,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.coinex.com",
+        supportedPairsCount: 720
+      },
+      xt: {
+        id: "xt",
+        name: "XT.COM",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://www.xt.com",
+        supportedPairsCount: 610
+      },
+      deribit: {
+        id: "deribit",
+        name: "Deribit",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.05,
+        takerFeePercent: 0.05,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.deribit.com",
+        supportedPairsCount: 50
+      },
+      poloniex: {
+        id: "poloniex",
+        name: "Poloniex",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.14,
+        takerFeePercent: 0.15,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://poloniex.com",
+        supportedPairsCount: 390
+      },
+      upbit: {
+        id: "upbit",
+        name: "Upbit",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.05,
+        takerFeePercent: 0.05,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://upbit.com",
+        supportedPairsCount: 220
+      },
+      bithumb: {
+        id: "bithumb",
+        name: "Bithumb",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.04,
+        takerFeePercent: 0.04,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.bithumb.com",
+        supportedPairsCount: 180
+      },
+      bitvavo: {
+        id: "bitvavo",
+        name: "Bitvavo",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.25,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://bitvavo.com",
+        supportedPairsCount: 230
+      },
+      bitflyer: {
+        id: "bitflyer",
+        name: "bitFlyer",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.15,
+        withdrawalFeeUsd: 3,
+        websiteUrl: "https://bitflyer.com",
+        supportedPairsCount: 60
+      },
+      probit: {
+        id: "probit",
+        name: "ProBit Global",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.probit.com",
+        supportedPairsCount: 500
+      },
+      indodax: {
+        id: "indodax",
+        name: "Indodax",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.3,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://indodax.com",
+        supportedPairsCount: 190
+      },
+      paribu: {
+        id: "paribu",
+        name: "Paribu",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.25,
+        takerFeePercent: 0.35,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.paribu.com",
+        supportedPairsCount: 110
+      },
+      btcturk: {
+        id: "btcturk",
+        name: "BtcTurk PRO",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.18,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://pro.btcturk.com",
+        supportedPairsCount: 90
+      },
+      bitso: {
+        id: "bitso",
+        name: "Bitso",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.15,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://bitso.com",
+        supportedPairsCount: 80
+      },
+      mercadobitcoin: {
+        id: "mercadobitcoin",
+        name: "Mercado Bitcoin",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.3,
+        takerFeePercent: 0.7,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.mercadobitcoin.com.br",
+        supportedPairsCount: 130
+      },
+      bitkub: {
+        id: "bitkub",
+        name: "Bitkub",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.25,
+        takerFeePercent: 0.25,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.bitkub.com",
+        supportedPairsCount: 75
+      },
+      woo: {
+        id: "woo",
+        name: "WOO X",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.05,
+        takerFeePercent: 0.05,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://x.woo.org",
+        supportedPairsCount: 220
+      },
+      cex: {
+        id: "cex",
+        name: "CEX.IO",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.25,
+        withdrawalFeeUsd: 2.5,
+        websiteUrl: "https://cex.io",
+        supportedPairsCount: 140
+      },
+      digifinex: {
+        id: "digifinex",
+        name: "DigiFinex",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.digifinex.com",
+        supportedPairsCount: 480
+      },
+      ascendex: {
+        id: "ascendex",
+        name: "AscendEX",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://ascendex.com",
+        supportedPairsCount: 300
+      },
+      latoken: {
+        id: "latoken",
+        name: "LATOKEN",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.22,
+        takerFeePercent: 0.22,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://latoken.com",
+        supportedPairsCount: 420
+      },
+      exmo: {
+        id: "exmo",
+        name: "EXMO",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.3,
+        takerFeePercent: 0.3,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://exmo.me",
+        supportedPairsCount: 160
+      },
+      coinstore: {
+        id: "coinstore",
+        name: "Coinstore",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.coinstore.com",
+        supportedPairsCount: 310
+      },
+      coinone: {
+        id: "coinone",
+        name: "Coinone",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://coinone.co.kr",
+        supportedPairsCount: 170
+      },
+      bitbank: {
+        id: "bitbank",
+        name: "bitbank",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.02,
+        takerFeePercent: 0.12,
+        withdrawalFeeUsd: 2.5,
+        websiteUrl: "https://bitbank.cc",
+        supportedPairsCount: 35
+      },
+      zaif: {
+        id: "zaif",
+        name: "Zaif",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 2.5,
+        websiteUrl: "https://zaif.jp",
+        supportedPairsCount: 25
+      },
+      tokocrypto: {
+        id: "tokocrypto",
+        name: "Tokocrypto",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.1,
+        withdrawalFeeUsd: 1.5,
+        websiteUrl: "https://www.tokocrypto.com",
+        supportedPairsCount: 280
+      },
+      wazirx: {
+        id: "wazirx",
+        name: "WazirX",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://wazirx.com",
+        supportedPairsCount: 210
+      },
+      coindcx: {
+        id: "coindcx",
+        name: "CoinDCX",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://coindcx.com",
+        supportedPairsCount: 320
+      },
+      bitpanda: {
+        id: "bitpanda",
+        name: "Bitpanda",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.15,
+        takerFeePercent: 0.25,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://www.bitpanda.com",
+        supportedPairsCount: 220
+      },
+      tradeogre: {
+        id: "tradeogre",
+        name: "TradeOgre",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.2,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 1,
+        websiteUrl: "https://tradeogre.com",
+        supportedPairsCount: 90
+      },
+      bit2me: {
+        id: "bit2me",
+        name: "Bit2Me",
+        status: "available",
+        isInitialTesting: false,
+        enabled: false,
+        makerFeePercent: 0.1,
+        takerFeePercent: 0.2,
+        withdrawalFeeUsd: 2,
+        websiteUrl: "https://bit2me.com",
+        supportedPairsCount: 160
+      }
+    };
+    TRACKED_PAIRS = [
+      "BTC/USDT",
+      "ETH/USDT",
+      "SOL/USDT",
+      "XRP/USDT",
+      "BNB/USDT",
+      "DOGE/USDT"
+    ];
+    latestQuotes = /* @__PURE__ */ new Map();
+    cachedCryptoOpportunities = [];
+    lastFetchedAt = 0;
+    CACHE_TTL_MS = 3e3;
+    ccxtClients = {};
+    DEFAULT_CCXT_IDS = ["binance", "bybit", "okx"];
+  }
+});
+
+// packages/shared/src/pricing.ts
+function getAuthoritativePlanPrice(tier, period) {
+  const planKey = `${tier}-${period}`;
+  const plan = SUBSCRIPTION_PLANS[planKey];
+  if (!plan) {
+    throw new Error(`Invalid plan requested: ${tier} (${period})`);
+  }
+  let finalPrice = plan.priceUsd;
+  let originalPrice = plan.originalPriceUsd || plan.priceUsd;
+  let discountUsd = plan.discountUsd || 0;
+  if (period === "yearly") {
+    const expectedOriginal = tier === "normal" ? 180 : 420;
+    const expectedDiscount = tier === "normal" ? 18 : 42;
+    const expectedFinal = tier === "normal" ? 162 : 378;
+    if (finalPrice !== expectedFinal || discountUsd !== expectedDiscount || originalPrice !== expectedOriginal) {
+      throw new Error(`Price invariant violation for yearly plan ${tier}`);
+    }
+  }
+  return {
+    planId: plan.id,
+    tier,
+    billingPeriod: period,
+    priceUsd: finalPrice,
+    originalPriceUsd: originalPrice,
+    discountUsd,
+    discountPercent: period === "yearly" ? 10 : 0
+  };
+}
+function calculateMpesaAmount(amountUsd, exchangeRate = DEFAULT_USD_TO_KES_RATE) {
+  return Math.round(amountUsd * exchangeRate);
+}
+var DEFAULT_USD_TO_KES_RATE, SUBSCRIPTION_PLANS;
+var init_pricing = __esm({
+  "packages/shared/src/pricing.ts"() {
+    DEFAULT_USD_TO_KES_RATE = 130;
+    SUBSCRIPTION_PLANS = {
+      "normal-monthly": {
+        id: "normal-monthly",
+        tier: "normal",
+        title: "Normal Monthly",
+        billingPeriod: "monthly",
+        priceUsd: 15,
+        features: [
+          "Standard arbitrage scanner (2-way & 3-way)",
+          "Basic sport, market, and bookmaker filters",
+          "Interactive stake & commission calculator",
+          "Up to 15 saved opportunities",
+          "Configurable custom margin alerts (up to 3 rules)",
+          "Standard 24h opportunity history"
+        ],
+        entitlements: {
+          maxSavedOpportunities: 15,
+          maxAlertRules: 3,
+          accessAdvancedFilters: false,
+          accessExtendedHistory: false,
+          refreshRateSeconds: 30,
+          exportEnabled: false
+        }
+      },
+      "normal-yearly": {
+        id: "normal-yearly",
+        tier: "normal",
+        title: "Normal Yearly",
+        billingPeriod: "yearly",
+        priceUsd: 162,
+        originalPriceUsd: 180,
+        discountUsd: 18,
+        discountPercent: 10,
+        features: [
+          "All Normal Monthly features",
+          "Save 10% ($18 discount applied)",
+          "12 months uninterrupted scanner access",
+          "Priority odds refresh (20s rate)"
+        ],
+        entitlements: {
+          maxSavedOpportunities: 25,
+          maxAlertRules: 5,
+          accessAdvancedFilters: false,
+          accessExtendedHistory: false,
+          refreshRateSeconds: 20,
+          exportEnabled: false
+        }
+      },
+      "pro-monthly": {
+        id: "pro-monthly",
+        tier: "pro",
+        title: "Pro Monthly",
+        billingPeriod: "monthly",
+        priceUsd: 35,
+        features: [
+          "Ultra-fast arbitrage scanner (5s real-time feeds)",
+          "Advanced filters: bookmaker blacklists & market deep-dive",
+          "Expanded saved opportunities (up to 100)",
+          "Unlimited custom alert rules & instant in-app alerts",
+          "Extended 30-day opportunity history & analytics",
+          "One-click CSV & JSON export",
+          "Priority bookmaker odds change detection"
+        ],
+        entitlements: {
+          maxSavedOpportunities: 100,
+          maxAlertRules: 50,
+          accessAdvancedFilters: true,
+          accessExtendedHistory: true,
+          refreshRateSeconds: 5,
+          exportEnabled: true
+        }
+      },
+      "pro-yearly": {
+        id: "pro-yearly",
+        tier: "pro",
+        title: "Pro Yearly",
+        billingPeriod: "yearly",
+        priceUsd: 378,
+        originalPriceUsd: 420,
+        discountUsd: 42,
+        discountPercent: 10,
+        features: [
+          "All Pro Monthly features",
+          "Save 10% ($42 discount applied)",
+          "12 months uninterrupted Pro access",
+          "VIP odds refresh rate (3s live stream)",
+          "Direct API webhook feeds access"
+        ],
+        entitlements: {
+          maxSavedOpportunities: 250,
+          maxAlertRules: 100,
+          accessAdvancedFilters: true,
+          accessExtendedHistory: true,
+          refreshRateSeconds: 3,
+          exportEnabled: true
+        }
+      }
+    };
+  }
+});
+
+// packages/shared/src/validation.ts
+import { z } from "zod";
+function normalizeMpesaPhone(phone) {
+  const clean = phone.replace(/[\s\-\+]/g, "");
+  const match = clean.match(/^(?:254|0)?([17]\d{8})$/);
+  if (!match) {
+    throw new Error("Invalid Kenyan mobile number. Must be Safaricom (e.g. 0712345678 or 254712345678)");
+  }
+  return `254${match[1]}`;
+}
+var registerSchema, loginSchema, socialLoginSchema, forgotPasswordSchema, resetPasswordSchema, calculationInputSchema, mpesaPhoneRegex, mpesaInitiateSchema, wiseInitiateSchema, alertRuleSchema;
+var init_validation = __esm({
+  "packages/shared/src/validation.ts"() {
+    registerSchema = z.object({
+      email: z.string().email("Please enter a valid email address"),
+      password: z.string().min(8, "Password must be at least 8 characters").regex(/[A-Z]/, "Must contain at least one uppercase letter").regex(/[0-9]/, "Must contain at least one number"),
+      displayName: z.string().min(2, "Display name must be at least 2 characters").max(50)
+    });
+    loginSchema = z.object({
+      email: z.string().email("Please enter a valid email address"),
+      password: z.string().min(1, "Password is required")
+    });
+    socialLoginSchema = z.object({
+      // Signed OIDC ID token issued by Google or Apple
+      idToken: z.string().min(20, "Missing identity token").max(8192),
+      // Apple only returns the user's name on first authorization; the client forwards it
+      displayName: z.string().min(1).max(50).optional()
+    });
+    forgotPasswordSchema = z.object({
+      email: z.string().email("Please enter a valid email address")
+    });
+    resetPasswordSchema = z.object({
+      token: z.string().min(1, "Reset token is required"),
+      newPassword: z.string().min(8, "Password must be at least 8 characters").regex(/[A-Z]/, "Must contain at least one uppercase letter").regex(/[0-9]/, "Must contain at least one number")
+    });
+    calculationInputSchema = z.object({
+      totalStake: z.number().positive("Total stake must be greater than zero"),
+      roundStakeTo: z.number().min(0).max(100).default(0.01),
+      minStake: z.number().min(0).default(0),
+      outcomes: z.array(
+        z.object({
+          name: z.string().min(1),
+          odds: z.number().gt(1, "Decimal odds must be strictly greater than 1.00"),
+          bookmaker: z.string().default("Bookmaker"),
+          commissionPercent: z.number().min(0).max(90).default(0),
+          customStake: z.number().optional()
+        })
+      ).min(2, "At least 2 outcomes required").max(5, "Maximum 5 outcomes supported")
+    });
+    mpesaPhoneRegex = /^(?:254|\+254|0)?([17]\d{8})$/;
+    mpesaInitiateSchema = z.object({
+      tier: z.enum(["normal", "pro"]),
+      billingPeriod: z.enum(["monthly", "yearly"]),
+      phoneNumber: z.string().refine((val) => mpesaPhoneRegex.test(val.replace(/[\s\-\+]/g, "")), {
+        message: "Invalid Safaricom phone number. Provide valid Kenyan mobile format."
+      })
+    });
+    wiseInitiateSchema = z.object({
+      tier: z.enum(["normal", "pro"]),
+      billingPeriod: z.enum(["monthly", "yearly"]),
+      currency: z.enum(["USD", "EUR", "GBP"]).default("USD")
+    });
+    alertRuleSchema = z.object({
+      name: z.string().min(1, "Name is required").max(50),
+      sport: z.enum(["all", "football", "basketball", "tennis", "baseball", "icehockey", "mma", "cricket"]).default("all"),
+      minMarginPercent: z.number().min(0.1, "Min margin must be at least 0.1%").max(50),
+      bookmakerId: z.string().optional(),
+      market: z.enum(["all", "h2h", "totals", "spreads", "outrights"]).default("all")
+    });
+  }
+});
+
+// apps/api/src/services/db.ts
+function baseUrl() {
+  return (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+}
+function isDbEnabled() {
+  return Boolean(baseUrl() && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+function headers(extra = {}) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...extra };
+}
+async function request(path2, init) {
+  if (!isDbEnabled()) throw new DbError("Database is not configured");
+  try {
+    return await fetch(`${baseUrl()}/rest/v1/${path2}`, { ...init, signal: AbortSignal.timeout(8e3) });
+  } catch (err) {
+    throw new DbError(`Cannot reach the database (${err?.name === "TimeoutError" ? "timeout" : "network error"})`);
+  }
+}
+async function failure(res) {
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 409 || body?.code === "23505") {
+    return new DbConflictError(body?.message || "Duplicate record");
+  }
+  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run supabase/migrations/001_users_and_payments.sql in the SQL editor)" : "";
+  return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
+}
+async function dbSelect(table, filters, limit = 1) {
+  const params = new URLSearchParams({ select: "*", limit: String(limit) });
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
+  if (!res.ok) throw await failure(res);
+  return await res.json();
+}
+async function dbInsert(table, row) {
+  const res = await request(table, { method: "POST", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify(row) });
+  if (!res.ok) throw await failure(res);
+}
+async function dbUpsert(table, row, onConflict = "id") {
+  const res = await request(`${table}?on_conflict=${encodeURIComponent(onConflict)}`, {
+    method: "POST",
+    headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+    body: JSON.stringify(row)
+  });
+  if (!res.ok) throw await failure(res);
+}
+async function getDbStatus(force = false) {
+  if (!isDbEnabled()) {
+    return { provider: "in-memory", persistent: false, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  }
+  if (!force && lastStatus && Date.now() - lastStatus.at < 3e4) return lastStatus.value;
+  let value;
+  try {
+    await dbSelect("app_users", {}, 1);
+    await dbSelect("payment_attempts", {}, 1);
+    value = { provider: "supabase", persistent: true, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  } catch (err) {
+    value = { provider: "supabase", persistent: true, connected: false, error: err?.message || "Unknown error", checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  }
+  lastStatus = { at: Date.now(), value };
+  return value;
+}
+var DbError, DbConflictError, lastStatus;
+var init_db = __esm({
+  "apps/api/src/services/db.ts"() {
+    DbError = class extends Error {
+      constructor(message, status, code) {
+        super(message);
+        this.name = "DbError";
+        this.status = status;
+        this.code = code;
+      }
+    };
+    DbConflictError = class extends DbError {
+      constructor(message) {
+        super(message, 409, "23505");
+        this.name = "DbConflictError";
+      }
+    };
+    lastStatus = null;
+  }
+});
+
+// apps/api/src/services/auth-service.ts
+import crypto from "crypto";
+function getJwtSecret() {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("JWT_SECRET must be set in production");
+  }
+  return devSecret ??= crypto.randomBytes(32).toString("hex");
+}
+function configProblems() {
+  const problems = [];
+  if (process.env.NODE_ENV === "production") {
+    if (!process.env.JWT_SECRET) problems.push("JWT_SECRET is not set");
+    if (!isDbEnabled() && process.env.ALLOW_IN_MEMORY_STORAGE !== "true") {
+      problems.push("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not set (serverless hosts cannot keep accounts in memory)");
+    }
+  }
+  return problems;
+}
+function roleForEmail(email, emailVerified) {
+  return emailVerified && ADMIN_EMAILS.includes(email.toLowerCase()) ? "admin" : "customer";
+}
+function hashPassword(password, salt) {
+  return crypto.pbkdf2Sync(password, salt, 1e4, 64, "sha512").toString("hex");
+}
+function verifyPassword(user, password) {
+  if (!user.passwordHash || !user.passwordSalt) return false;
+  const expected = Buffer.from(user.passwordHash, "hex");
+  const actual = Buffer.from(hashPassword(password, user.passwordSalt), "hex");
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+function generateToken(user) {
+  const payload = {
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+    tier: user.subscription.tier,
+    exp: Math.floor(Date.now() / 1e3) + 60 * 60 * 24 * 7
+    // 7 days
+  };
+  const str = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", getJwtSecret()).update(str).digest("base64url");
+  return `${str}.${signature}`;
+}
+function verifyToken(token) {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [payloadStr, signature] = parts;
+    const expectedSig = crypto.createHmac("sha256", getJwtSecret()).update(payloadStr).digest("base64url");
+    if (signature !== expectedSig) return null;
+    const payload = JSON.parse(Buffer.from(payloadStr, "base64url").toString("utf8"));
+    if (payload.exp && payload.exp < Math.floor(Date.now() / 1e3)) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+function seedDefaultUsers() {
+  if (process.env.NODE_ENV !== "production" && !isDbEnabled() && usersStore.size === 0) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const demoUser = {
+      id: "usr_demo_pro_101",
+      email: "trader@arbitragefinder.pro",
+      passwordSalt: salt,
+      passwordHash: hashPassword("ProTrader2026!", salt),
+      displayName: "Alex Kimani",
+      role: "customer",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      emailVerified: true,
+      subscription: {
+        id: "sub_demo_1",
+        userId: "usr_demo_pro_101",
+        tier: "pro",
+        billingPeriod: "yearly",
+        status: "active",
+        startsAt: new Date(Date.now() - 30 * 24 * 3600 * 1e3).toISOString(),
+        expiresAt: new Date(Date.now() + 335 * 24 * 3600 * 1e3).toISOString(),
+        autoRenew: true
+      },
+      preferences: {
+        defaultCurrency: "USD",
+        defaultTradeCapital: 1e3,
+        minSpreadFilter: 0.1,
+        soundAlerts: true,
+        theme: "dark"
+      },
+      savedOpportunities: []
+    };
+    usersStore.set(demoUser.id, demoUser);
+  }
+}
+function userToRow(u) {
+  return {
+    id: u.id,
+    email: u.email.toLowerCase(),
+    password_hash: u.passwordHash || "",
+    password_salt: u.passwordSalt || "",
+    display_name: u.displayName,
+    role: u.role,
+    email_verified: u.emailVerified,
+    auth_providers: u.authProviders || [],
+    avatar_url: u.avatarUrl ?? null,
+    subscription: u.subscription,
+    preferences: u.preferences,
+    saved_opportunities: u.savedOpportunities || [],
+    created_at: u.createdAt,
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function rowToUser(r) {
+  return {
+    id: r.id,
+    email: r.email,
+    passwordHash: r.password_hash || "",
+    passwordSalt: r.password_salt || "",
+    displayName: r.display_name,
+    role: r.role === "admin" ? "admin" : "customer",
+    createdAt: r.created_at,
+    emailVerified: Boolean(r.email_verified),
+    subscription: r.subscription,
+    preferences: r.preferences,
+    savedOpportunities: Array.isArray(r.saved_opportunities) ? r.saved_opportunities : [],
+    authProviders: Array.isArray(r.auth_providers) ? r.auth_providers : [],
+    avatarUrl: r.avatar_url ?? void 0
+  };
+}
+function cacheUser(fresh) {
+  const existing = usersStore.get(fresh.id);
+  const target = existing ? Object.assign(existing, fresh) : fresh;
+  usersStore.set(target.id, target);
+  cachedAt.set(target.id, Date.now());
+  return target;
+}
+async function getUserByEmail(email) {
+  const wanted = email.trim().toLowerCase();
+  for (const user of usersStore.values()) {
+    if (user.email.toLowerCase() === wanted) {
+      if (isDbEnabled() && Date.now() - (cachedAt.get(user.id) || 0) > CACHE_TTL_MS2) break;
+      return user;
+    }
+  }
+  if (!isDbEnabled()) return void 0;
+  const rows = await dbSelect("app_users", { email: wanted });
+  return rows[0] ? cacheUser(rowToUser(rows[0])) : void 0;
+}
+async function getUserById(id) {
+  let user = usersStore.get(id);
+  if (isDbEnabled() && (!user || Date.now() - (cachedAt.get(id) || 0) > CACHE_TTL_MS2)) {
+    const rows = await dbSelect("app_users", { id });
+    if (rows[0]) {
+      user = cacheUser(rowToUser(rows[0]));
+    } else {
+      usersStore.delete(id);
+      cachedAt.delete(id);
+      return void 0;
+    }
+  }
+  if (!user) return void 0;
+  if (user.subscription.status === "active" && user.subscription.expiresAt) {
+    const expDate = new Date(user.subscription.expiresAt).getTime();
+    if (Date.now() > expDate) {
+      user.subscription.status = "expired";
+      user.subscription.tier = "free";
+    }
+  }
+  return user;
+}
+async function createUser(user) {
+  user.email = user.email.toLowerCase();
+  if (isDbEnabled()) {
+    await dbInsert("app_users", userToRow(user));
+  } else if (await getUserByEmail(user.email)) {
+    throw new DbConflictError("An account with this email already exists");
+  }
+  usersStore.set(user.id, user);
+  cachedAt.set(user.id, Date.now());
+  return user;
+}
+async function saveUser(user) {
+  if (isDbEnabled()) await dbUpsert("app_users", userToRow(user), "id");
+  usersStore.set(user.id, user);
+  cachedAt.set(user.id, Date.now());
+}
+async function activateSubscription(userId, plan) {
+  const user = await getUserById(userId);
+  if (!user) return void 0;
+  const durationDays = plan.billingPeriod === "yearly" ? 365 : 30;
+  user.subscription = {
+    id: `sub_${Date.now()}`,
+    userId: user.id,
+    tier: plan.tier,
+    billingPeriod: plan.billingPeriod,
+    status: "active",
+    startsAt: (/* @__PURE__ */ new Date()).toISOString(),
+    expiresAt: new Date(Date.now() + durationDays * 24 * 3600 * 1e3).toISOString(),
+    autoRenew: false,
+    lastPaymentId: plan.paymentId
+  };
+  await saveUser(user);
+  return user;
+}
+function toPublicUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    subscription: user.subscription,
+    preferences: user.preferences,
+    avatarUrl: user.avatarUrl,
+    authProviders: user.authProviders || []
+  };
+}
+async function findOrCreateSocialUser(profile, displayNameHint) {
+  const existing = await getUserByEmail(profile.email);
+  if (existing) {
+    if (!existing.emailVerified && existing.passwordHash) {
+      existing.passwordHash = "";
+      existing.passwordSalt = "";
+    }
+    existing.emailVerified = true;
+    existing.role = roleForEmail(existing.email, true);
+    existing.authProviders = Array.from(/* @__PURE__ */ new Set([...existing.authProviders || [], profile.provider]));
+    if (!existing.avatarUrl && profile.picture) existing.avatarUrl = profile.picture;
+    await saveUser(existing);
+    return { user: await getUserById(existing.id) || existing, isNew: false };
+  }
+  const id = `usr_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+  const fallbackName = profile.email.split("@")[0];
+  const displayName = (profile.name || displayNameHint || fallbackName).trim().slice(0, 50) || fallbackName;
+  const user = {
+    id,
+    email: profile.email,
+    passwordSalt: "",
+    passwordHash: "",
+    displayName: displayName.length >= 2 ? displayName : fallbackName,
+    role: roleForEmail(profile.email, true),
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    emailVerified: true,
+    subscription: {
+      id: `sub_${Date.now()}`,
+      userId: id,
+      tier: "free",
+      billingPeriod: "monthly",
+      status: "active",
+      startsAt: (/* @__PURE__ */ new Date()).toISOString(),
+      expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1e3).toISOString(),
+      autoRenew: false
+    },
+    preferences: {
+      defaultCurrency: "USD",
+      defaultTradeCapital: 1e3,
+      minSpreadFilter: 0.1,
+      soundAlerts: true,
+      theme: "dark"
+    },
+    savedOpportunities: [],
+    authProviders: [profile.provider],
+    avatarUrl: profile.picture
+  };
+  try {
+    await createUser(user);
+  } catch (err) {
+    if (err instanceof DbConflictError) {
+      const winner = await getUserByEmail(profile.email);
+      if (winner) return findOrCreateSocialUser(profile, displayNameHint);
+    }
+    throw err;
+  }
+  return { user, isNew: true };
+}
+var devSecret, ADMIN_EMAILS, usersStore, CACHE_TTL_MS2, cachedAt;
+var init_auth_service = __esm({
+  "apps/api/src/services/auth-service.ts"() {
+    init_db();
+    ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+    usersStore = /* @__PURE__ */ new Map();
+    seedDefaultUsers();
+    CACHE_TTL_MS2 = 1e4;
+    cachedAt = /* @__PURE__ */ new Map();
+  }
+});
+
+// apps/api/src/services/social-auth.ts
+import crypto2 from "crypto";
+function getSocialConfig() {
+  const googleClientId = process.env.GOOGLE_CLIENT_ID || "";
+  const appleClientId = process.env.APPLE_CLIENT_ID || "";
+  const appleRedirectUri = process.env.APPLE_REDIRECT_URI || "";
+  return {
+    google: { enabled: Boolean(googleClientId), clientId: googleClientId },
+    apple: {
+      enabled: Boolean(appleClientId && appleRedirectUri),
+      clientId: appleClientId,
+      redirectUri: appleRedirectUri
+    }
+  };
+}
+async function getKey(url, kid, fetchJwks) {
+  const cached = jwksCache.get(url);
+  const fresh = cached && Date.now() - cached.fetchedAt < JWKS_TTL_MS;
+  if (fresh) {
+    const hit = cached.keys.find((k) => k.kid === kid);
+    if (hit) return hit;
+    if (Date.now() - cached.fetchedAt < 6e4) return void 0;
+  }
+  const { keys } = await fetchJwks(url);
+  jwksCache.set(url, { keys, fetchedAt: Date.now() });
+  return keys.find((k) => k.kid === kid);
+}
+function decodeSegment(segment) {
+  return JSON.parse(Buffer.from(segment, "base64url").toString("utf8"));
+}
+async function verifySocialIdToken(provider, idToken, opts = {}) {
+  const config = getSocialConfig()[provider];
+  if (!config.enabled) {
+    throw new Error(`${provider === "google" ? "Google" : "Apple"} sign-in is not configured on this server`);
+  }
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw new Error("Malformed identity token");
+  let header;
+  let claims;
+  try {
+    header = decodeSegment(parts[0]);
+    claims = decodeSegment(parts[1]);
+  } catch {
+    throw new Error("Malformed identity token");
+  }
+  if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported identity token");
+  const spec = PROVIDERS[provider];
+  let jwk;
+  try {
+    jwk = await getKey(spec.jwksUrl, header.kid, opts.fetchJwks ?? defaultFetchJwks);
+  } catch {
+    throw new Error("Could not reach the identity provider. Please try again.");
+  }
+  if (!jwk) throw new Error("Unknown signing key");
+  let valid = false;
+  try {
+    const publicKey = crypto2.createPublicKey({ key: jwk, format: "jwk" });
+    valid = crypto2.verify(
+      "RSA-SHA256",
+      Buffer.from(`${parts[0]}.${parts[1]}`),
+      publicKey,
+      Buffer.from(parts[2], "base64url")
+    );
+  } catch {
+    valid = false;
+  }
+  if (!valid) throw new Error("Invalid identity token signature");
+  const nowSec = Math.floor((opts.now ?? Date.now()) / 1e3);
+  if (!spec.issuers.includes(claims.iss)) throw new Error("Untrusted token issuer");
+  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!aud.includes(config.clientId)) throw new Error("Token was not issued for this application");
+  if (typeof claims.exp !== "number" || claims.exp + CLOCK_SKEW_SEC < nowSec) throw new Error("Identity token expired");
+  if (typeof claims.iat === "number" && claims.iat - CLOCK_SKEW_SEC > nowSec) throw new Error("Identity token not yet valid");
+  if (typeof claims.sub !== "string" || !claims.sub) throw new Error("Identity token has no subject");
+  if (typeof claims.email !== "string" || !claims.email) {
+    throw new Error("Your account did not share an email address. Please allow email access and retry.");
+  }
+  const emailVerified = claims.email_verified === true || claims.email_verified === "true";
+  if (!emailVerified) throw new Error("Your email address is not verified with the provider");
+  return {
+    provider,
+    providerUserId: claims.sub,
+    email: claims.email.toLowerCase(),
+    emailVerified,
+    name: typeof claims.name === "string" ? claims.name : void 0,
+    picture: typeof claims.picture === "string" ? claims.picture : void 0
+  };
+}
+var PROVIDERS, JWKS_TTL_MS, CLOCK_SKEW_SEC, jwksCache, defaultFetchJwks;
+var init_social_auth = __esm({
+  "apps/api/src/services/social-auth.ts"() {
+    PROVIDERS = {
+      google: {
+        jwksUrl: "https://www.googleapis.com/oauth2/v3/certs",
+        issuers: ["https://accounts.google.com", "accounts.google.com"]
+      },
+      apple: {
+        jwksUrl: "https://appleid.apple.com/auth/keys",
+        issuers: ["https://appleid.apple.com"]
+      }
+    };
+    JWKS_TTL_MS = 60 * 60 * 1e3;
+    CLOCK_SKEW_SEC = 60;
+    jwksCache = /* @__PURE__ */ new Map();
+    defaultFetchJwks = async (url) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5e3) });
+      if (!res.ok) throw new Error(`JWKS fetch failed (${res.status})`);
+      return await res.json();
+    };
+  }
+});
+
+// apps/api/src/services/odds-service.ts
+async function getArbitrageOpportunities(options) {
+  const pair = options?.pair || (options?.sport && options.sport !== "all" ? options.sport : void 0);
+  const minSpread = options?.minMargin;
+  const result = await scanCryptoArbitrage({
+    pair,
+    minSpread,
+    userTier: options?.userTier
+  });
+  return {
+    opportunities: result.opportunities,
+    providerStatus: {
+      ...providerConfig,
+      lastSyncTime: result.lastSyncAt
+    },
+    exchanges: result.exchanges,
+    totalFound: result.totalFound,
+    filteredCount: result.opportunities.length
+  };
+}
+function setProviderApiKey(_apiKey) {
+}
+var providerConfig, getOpportunityById, verifyOpportunityOdds;
+var init_odds_service = __esm({
+  "apps/api/src/services/odds-service.ts"() {
+    init_crypto_arbitrage_service();
+    init_crypto_arbitrage_service();
+    providerConfig = {
+      apiKey: "",
+      baseUrl: "https://api.binance.com, https://api.bybit.com, https://www.okx.com",
+      providerName: "CCXT & Multi-Exchange REST API (Binance, Bybit, OKX)",
+      rateLimitRemaining: 1200,
+      lastSyncTime: (/* @__PURE__ */ new Date()).toISOString(),
+      status: "connected",
+      errorMessage: void 0
+    };
+    getOpportunityById = getCryptoOpportunityById;
+    verifyOpportunityOdds = verifyCryptoOpportunity;
+  }
+});
+
+// apps/api/src/services/mpesa-service.ts
+import crypto3 from "crypto";
+function remember(a) {
+  paymentAttemptsStore.set(a.merchantTransactionId, a);
+  paymentAttemptsStore.set(a.id, a);
+  if (a.providerReference) paymentAttemptsStore.set(a.providerReference, a);
+}
+function paymentToRow(a) {
+  return {
+    id: a.id,
+    user_id: a.userId,
+    merchant_transaction_id: a.merchantTransactionId,
+    provider_reference: a.providerReference ?? null,
+    provider_receipt_number: a.providerReceiptNumber ?? null,
+    status: a.status,
+    payload: a,
+    created_at: a.createdAt,
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function savePayment(a) {
+  a.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  remember(a);
+  if (isDbEnabled()) await dbUpsert("payment_attempts", paymentToRow(a), "id");
+}
+async function findPayment(ref, opts = {}) {
+  const cached = paymentAttemptsStore.get(ref);
+  if (!isDbEnabled() || cached && !opts.fresh) return cached;
+  for (const column of ["merchant_transaction_id", "provider_reference", "id"]) {
+    const rows = await dbSelect("payment_attempts", { [column]: ref });
+    if (rows[0]) {
+      const fresh = rows[0].payload;
+      const target = cached ? Object.assign(cached, fresh) : fresh;
+      remember(target);
+      return target;
+    }
+  }
+  return cached;
+}
+async function receiptAlreadyUsed(receipt) {
+  if (usedReceipts.has(receipt)) return true;
+  if (!isDbEnabled()) return false;
+  const rows = await dbSelect("payment_attempts", { provider_receipt_number: receipt });
+  return rows.length > 0;
+}
+function isProduction() {
+  return process.env.NODE_ENV === "production";
+}
+function isMpesaLive() {
+  return Boolean(
+    process.env.DARAJA_CONSUMER_KEY && process.env.DARAJA_CONSUMER_SECRET && process.env.DARAJA_PASSKEY && darajaConfig.shortCodeOrTill && darajaConfig.callbackUrl
+  );
+}
+function isPaymentSimulationAllowed() {
+  return !isProduction() || process.env.ALLOW_PAYMENT_SIMULATION === "true";
+}
+async function getPaymentStatusForUser(userId, ref) {
+  const attempt = await findPayment(ref, { fresh: true });
+  if (!attempt || attempt.userId !== userId) return null;
+  if ((attempt.status === "initiated" || attempt.status === "pending") && attempt.expiresAt && Date.now() > new Date(attempt.expiresAt).getTime()) {
+    attempt.status = "expired";
+    attempt.statusReason = "Payment window elapsed before confirmation";
+    await savePayment(attempt);
+  }
+  return {
+    id: attempt.id,
+    status: attempt.status,
+    statusReason: attempt.statusReason,
+    method: attempt.paymentMethod,
+    tier: attempt.tier,
+    billingPeriod: attempt.billingPeriod,
+    chargedAmount: attempt.chargedAmount,
+    currency: attempt.currency,
+    providerReference: attempt.providerReference,
+    expiresAt: attempt.expiresAt,
+    confirmedAt: attempt.confirmedAt
+  };
+}
+async function initiateMpesaPayment(params) {
+  const { userId, tier, billingPeriod, phoneNumber } = params;
+  const user = await getUserById(userId);
+  if (!user) {
+    throw new Error("User not found");
+  }
+  const planInfo = getAuthoritativePlanPrice(tier, billingPeriod);
+  const exchangeRate = params.exchangeRate || DEFAULT_USD_TO_KES_RATE;
+  const kesAmount = calculateMpesaAmount(planInfo.priceUsd, exchangeRate);
+  const formattedPhone = normalizeMpesaPhone(phoneNumber);
+  const merchantTransactionId = `AFP-MPESA-${Date.now()}-${crypto3.randomBytes(3).toString("hex").toUpperCase()}`;
+  const checkoutRequestId = `ws_CO_${Date.now()}_${crypto3.randomBytes(4).toString("hex")}`;
+  const idempotencyKey = crypto3.createHash("sha256").update(`${userId}:${tier}:${billingPeriod}:${merchantTransactionId}`).digest("hex");
+  const paymentAttempt = {
+    id: `pay_${Date.now()}_${crypto3.randomBytes(3).toString("hex")}`,
+    userId,
+    planId: planInfo.planId,
+    tier,
+    billingPeriod,
+    amountUsd: planInfo.priceUsd,
+    currency: "KES",
+    chargedAmount: kesAmount,
+    exchangeRateUsdToKes: exchangeRate,
+    paymentMethod: "mpesa",
+    merchantTransactionId,
+    providerReference: isMpesaLive() ? void 0 : checkoutRequestId,
+    status: "initiated",
+    phoneNumber: formattedPhone,
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    expiresAt: new Date(Date.now() + 15 * 60 * 1e3).toISOString()
+    // 15 mins to complete
+  };
+  await savePayment(paymentAttempt);
+  let customerMessage = `Please enter your M-Pesa PIN on phone ${formattedPhone} to complete payment of KSh ${kesAmount.toLocaleString()} to Buy Goods Till ${darajaConfig.shortCodeOrTill}.`;
+  let simulated = false;
+  if (isMpesaLive()) {
+    try {
+      const base = darajaConfig.environment === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
+      const auth = Buffer.from(`${darajaConfig.consumerKey}:${darajaConfig.consumerSecret}`).toString("base64");
+      const tokenRes = await fetch(`${base}/oauth/v1/generate?grant_type=client_credentials`, {
+        headers: { Authorization: `Basic ${auth}` },
+        signal: AbortSignal.timeout(1e4)
+      });
+      if (!tokenRes.ok) throw new Error(`Daraja auth failed (${tokenRes.status})`);
+      const { access_token } = await tokenRes.json();
+      const timestamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[^0-9]/g, "").slice(0, 14);
+      const password = Buffer.from(`${darajaConfig.shortCodeOrTill}${darajaConfig.passkey}${timestamp}`).toString("base64");
+      const stkRes = await fetch(`${base}/mpesa/stkpush/v1/processrequest`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${access_token}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15e3),
+        body: JSON.stringify({
+          BusinessShortCode: darajaConfig.shortCodeOrTill,
+          Password: password,
+          Timestamp: timestamp,
+          TransactionType: "CustomerBuyGoodsOnline",
+          Amount: kesAmount,
+          PartyA: formattedPhone,
+          PartyB: darajaConfig.partyB,
+          PhoneNumber: formattedPhone,
+          CallBackURL: darajaConfig.callbackUrl,
+          AccountReference: `AFP-${tier.toUpperCase()}`,
+          TransactionDesc: `Subscription for ${tier} ${billingPeriod}`
+        })
+      });
+      const stk = await stkRes.json().catch(() => ({}));
+      if (!stkRes.ok || String(stk.ResponseCode) !== "0" || !stk.CheckoutRequestID) {
+        throw new Error(stk.errorMessage || stk.ResponseDescription || "Safaricom rejected the request");
+      }
+      paymentAttempt.providerReference = stk.CheckoutRequestID;
+      paymentAttempt.status = "pending";
+      customerMessage = stk.CustomerMessage || customerMessage;
+    } catch (err) {
+      paymentAttempt.status = "failed";
+      paymentAttempt.statusReason = err.message;
+      await savePayment(paymentAttempt).catch(() => {
+      });
+      console.error("Daraja STK push error:", err);
+      throw new Error(`Could not start the M-Pesa prompt: ${err.message}`);
+    }
+  } else if (isProduction()) {
+    paymentAttempt.status = "failed";
+    paymentAttempt.statusReason = "M-Pesa is not configured";
+    await savePayment(paymentAttempt).catch(() => {
+    });
+    throw new Error("M-Pesa payments are temporarily unavailable. Please use Wise or try again later.");
+  } else {
+    simulated = true;
+    paymentAttempt.status = "pending";
+    customerMessage = `[Sandbox] No Daraja credentials configured, so no real prompt was sent. Use the simulator below to complete KSh ${kesAmount.toLocaleString()}.`;
+  }
+  await savePayment(paymentAttempt);
+  return {
+    paymentAttempt,
+    simulated,
+    stkResponse: {
+      CheckoutRequestID: paymentAttempt.providerReference || "",
+      ResponseDescription: "Success. Request accepted for processing",
+      CustomerMessage: customerMessage
+    }
+  };
+}
+async function handleDarajaCallback(payload) {
+  const stkCallback = payload?.Body?.stkCallback;
+  if (!stkCallback) {
+    return { success: false, status: "failed", message: "Malformed Safaricom callback payload" };
+  }
+  const { MerchantRequestID, CheckoutRequestID, ResultCode, ResultDesc, CallbackMetadata } = stkCallback;
+  const attempt = await findPayment(CheckoutRequestID, { fresh: true }) || await findPayment(MerchantRequestID, { fresh: true });
+  if (!attempt) {
+    return { success: false, status: "failed", message: `Unknown payment reference ${CheckoutRequestID}` };
+  }
+  if (attempt.status === "confirmed") {
+    return { success: true, status: "confirmed", message: "Payment already processed and activated" };
+  }
+  if (ResultCode === 0) {
+    let mpesaReceiptNumber;
+    let paidAmount;
+    if (CallbackMetadata?.Item && Array.isArray(CallbackMetadata.Item)) {
+      for (const item of CallbackMetadata.Item) {
+        if (item.Name === "MpesaReceiptNumber") mpesaReceiptNumber = String(item.Value);
+        if (item.Name === "Amount") paidAmount = Number(item.Value);
+      }
+    }
+    const problem = !mpesaReceiptNumber ? "Callback had no M-Pesa receipt number" : await receiptAlreadyUsed(mpesaReceiptNumber) ? `Receipt ${mpesaReceiptNumber} was already applied` : paidAmount === void 0 || !Number.isFinite(paidAmount) ? "Callback had no paid amount" : paidAmount < attempt.chargedAmount ? `Paid KSh ${paidAmount} is less than the required KSh ${attempt.chargedAmount}` : null;
+    if (problem) {
+      attempt.status = "under_review";
+      attempt.statusReason = problem;
+      console.warn(`M-Pesa payment ${attempt.id} held for review: ${problem}`);
+      await savePayment(attempt);
+      return { success: false, status: "under_review", message: problem };
+    }
+    await activateSubscription(attempt.userId, { tier: attempt.tier, billingPeriod: attempt.billingPeriod, paymentId: attempt.id });
+    attempt.status = "confirmed";
+    attempt.confirmedAt = (/* @__PURE__ */ new Date()).toISOString();
+    attempt.providerReceiptNumber = mpesaReceiptNumber;
+    attempt.statusReason = ResultDesc || "Payment confirmed by Safaricom";
+    try {
+      await savePayment(attempt);
+    } catch (err) {
+      if (err instanceof DbConflictError) {
+        attempt.status = "under_review";
+        attempt.statusReason = `Receipt ${mpesaReceiptNumber} was already applied`;
+        attempt.providerReceiptNumber = void 0;
+        await savePayment(attempt);
+        return { success: false, status: "under_review", message: attempt.statusReason };
+      }
+      throw err;
+    }
+    usedReceipts.add(mpesaReceiptNumber);
+    return {
+      success: true,
+      status: "confirmed",
+      message: `M-Pesa payment confirmed (Receipt: ${attempt.providerReceiptNumber}). ${attempt.tier.toUpperCase()} subscription activated.`
+    };
+  } else {
+    attempt.status = ResultCode === 1032 ? "cancelled" : "failed";
+    attempt.statusReason = ResultDesc || "Transaction failed or rejected by customer";
+    await savePayment(attempt);
+    return {
+      success: false,
+      status: attempt.status,
+      message: attempt.statusReason || "Transaction failed or rejected by customer"
+    };
+  }
+}
+async function simulateMpesaPinAuthorization(checkoutRequestId, approve = true, userId) {
+  if (!isPaymentSimulationAllowed()) throw new Error("Payment simulation is disabled");
+  if (isMpesaLive() && isProduction()) throw new Error("Payment simulation is disabled");
+  const attempt = await findPayment(checkoutRequestId, { fresh: true });
+  if (!attempt || userId && attempt.userId !== userId) throw new Error("Transaction not found");
+  if (approve) {
+    const fakeReceipt = `QGH${Math.floor(1e6 + Math.random() * 9e6)}B`;
+    return handleDarajaCallback({
+      Body: {
+        stkCallback: {
+          MerchantRequestID: attempt.merchantTransactionId,
+          CheckoutRequestID: checkoutRequestId,
+          ResultCode: 0,
+          ResultDesc: "The service request is processed successfully.",
+          CallbackMetadata: {
+            Item: [
+              { Name: "Amount", Value: attempt.chargedAmount },
+              { Name: "MpesaReceiptNumber", Value: fakeReceipt },
+              { Name: "TransactionDate", Value: Date.now() },
+              { Name: "PhoneNumber", Value: attempt.phoneNumber }
+            ]
+          }
+        }
+      }
+    });
+  } else {
+    return handleDarajaCallback({
+      Body: {
+        stkCallback: {
+          MerchantRequestID: attempt.merchantTransactionId,
+          CheckoutRequestID: checkoutRequestId,
+          ResultCode: 1032,
+          ResultDesc: "Request cancelled by user"
+        }
+      }
+    });
+  }
+}
+var darajaConfig, paymentAttemptsStore, usedReceipts;
+var init_mpesa_service = __esm({
+  "apps/api/src/services/mpesa-service.ts"() {
+    init_pricing();
+    init_validation();
+    init_auth_service();
+    init_db();
+    darajaConfig = {
+      consumerKey: process.env.DARAJA_CONSUMER_KEY || "daraja_live_key_placeholder",
+      consumerSecret: process.env.DARAJA_CONSUMER_SECRET || "daraja_live_secret_placeholder",
+      passkey: process.env.DARAJA_PASSKEY || "daraja_passkey_placeholder",
+      shortCodeOrTill: process.env.DARAJA_TILL_NUMBER || "",
+      // Merchant Buy Goods Till (set DARAJA_TILL_NUMBER)
+      partyB: process.env.DARAJA_TILL_NUMBER || "",
+      // Safaricom does not sign callbacks, so the URL carries a shared secret that the handler checks.
+      callbackUrl: process.env.APP_URL ? `${process.env.APP_URL}/api/payments/mpesa/callback${process.env.DARAJA_CALLBACK_SECRET ? `?secret=${encodeURIComponent(process.env.DARAJA_CALLBACK_SECRET)}` : ""}` : "",
+      environment: process.env.DARAJA_ENV || "production"
+    };
+    paymentAttemptsStore = /* @__PURE__ */ new Map();
+    usedReceipts = /* @__PURE__ */ new Set();
+  }
+});
+
+// apps/api/src/services/wise-service.ts
+import crypto4 from "crypto";
+function verifyWiseSignature(rawBody, signatureHeader) {
+  if (!wiseConfig.webhookPublicKey) return process.env.NODE_ENV !== "production";
+  if (!rawBody || !signatureHeader) return false;
+  try {
+    const verifier = crypto4.createVerify("RSA-SHA256");
+    verifier.update(rawBody);
+    const pem = wiseConfig.webhookPublicKey.includes("BEGIN") ? wiseConfig.webhookPublicKey.replace(/\\n/g, "\n") : `-----BEGIN PUBLIC KEY-----
+${wiseConfig.webhookPublicKey}
+-----END PUBLIC KEY-----`;
+    return verifier.verify(pem, signatureHeader, "base64");
+  } catch {
+    return false;
+  }
+}
+async function initiateWisePayment(params) {
+  const { userId, tier, billingPeriod, currency = "USD" } = params;
+  const user = await getUserById(userId);
+  if (!user) throw new Error("User not found");
+  if (!wiseConfig.merchantIban) throw new Error("Bank transfer payments are temporarily unavailable. Please use M-Pesa or try again later.");
+  const planInfo = getAuthoritativePlanPrice(tier, billingPeriod);
+  const merchantTransactionId = `AFP-WISE-${Date.now()}-${crypto4.randomBytes(3).toString("hex").toUpperCase()}`;
+  const wiseTransferReference = `TR-${merchantTransactionId}`;
+  const paymentAttempt = {
+    id: `pay_wise_${Date.now()}`,
+    userId,
+    planId: planInfo.planId,
+    tier,
+    billingPeriod,
+    amountUsd: planInfo.priceUsd,
+    currency,
+    chargedAmount: planInfo.priceUsd,
+    paymentMethod: "wise",
+    merchantTransactionId,
+    providerReference: wiseTransferReference,
+    status: "pending",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    expiresAt: new Date(Date.now() + 48 * 3600 * 1e3).toISOString()
+    // 48h to deposit
+  };
+  await savePayment(paymentAttempt);
+  return {
+    paymentAttempt,
+    instructions: {
+      recipientName: wiseConfig.recipientName,
+      iban: wiseConfig.merchantIban,
+      reference: wiseTransferReference,
+      amount: planInfo.priceUsd,
+      currency,
+      note: "Please include the exact payment reference in your transfer so the system can verify and activate your subscription automatically.",
+      webhookConfigured: wiseConfig.isLiveConfigured
+    }
+  };
+}
+async function handleWiseWebhook(event) {
+  const { event_type, data } = event;
+  const resource = data?.resource;
+  if (!resource || !resource.reference) {
+    return { success: false, message: "Invalid Wise event structure" };
+  }
+  const attempt = await findPayment(resource.reference, { fresh: true });
+  if (!attempt) {
+    return { success: false, message: `No pending payment found for reference ${resource.reference}` };
+  }
+  if (attempt.status === "confirmed") {
+    return { success: true, message: "Payment already processed" };
+  }
+  if (resource.target_amount !== void 0 && resource.target_amount < attempt.chargedAmount) {
+    attempt.status = "under_review";
+    attempt.statusReason = `Received ${resource.target_amount} ${resource.target_currency || ""} but ${attempt.chargedAmount} ${attempt.currency} was required`.replace(/\s+/g, " ");
+    await savePayment(attempt);
+    return { success: false, message: attempt.statusReason };
+  }
+  if (event_type === "transfers#state-change" && (resource.status === "outgoing_payment_sent" || resource.status === "funds_cleared" || resource.status === "COMPLETED")) {
+    await activateSubscription(attempt.userId, { tier: attempt.tier, billingPeriod: attempt.billingPeriod, paymentId: attempt.id });
+    attempt.status = "confirmed";
+    attempt.confirmedAt = (/* @__PURE__ */ new Date()).toISOString();
+    attempt.statusReason = "Payment settled and verified by Wise webhook";
+    await savePayment(attempt);
+    return { success: true, message: `Subscription activated for ${attempt.tier}` };
+  }
+  return { success: true, message: `Event acknowledged: ${resource.status}` };
+}
+var wiseConfig;
+var init_wise_service = __esm({
+  "apps/api/src/services/wise-service.ts"() {
+    init_pricing();
+    init_auth_service();
+    init_mpesa_service();
+    wiseConfig = {
+      apiToken: process.env.WISE_API_TOKEN || "",
+      profileId: process.env.WISE_PROFILE_ID || "",
+      webhookPublicKey: process.env.WISE_WEBHOOK_PUBLIC_KEY || "",
+      // Never default to a placeholder IBAN in production: customers would be told to wire money to an account that is not ours.
+      merchantIban: process.env.WISE_MERCHANT_IBAN || (process.env.NODE_ENV === "production" ? "" : "GB82WEST12345698765432"),
+      recipientName: process.env.WISE_RECIPIENT_NAME || "Arbitrage Finder Pro Ltd",
+      isLiveConfigured: Boolean(process.env.WISE_API_TOKEN && process.env.WISE_PROFILE_ID)
+    };
+  }
+});
+
+// apps/api/src/services/airdrop-service.ts
+function calculateAirdropScore(params) {
+  let credibility = 15;
+  if (params.vcFundingUsdMillions >= 100) credibility += 12;
+  else if (params.vcFundingUsdMillions >= 30) credibility += 8;
+  else if (params.vcFundingUsdMillions >= 10) credibility += 4;
+  credibility += Math.min(8, params.tier1VCCount * 3);
+  credibility = Math.min(35, credibility);
+  let ecosystem = 10;
+  if (params.tvlOrVolumeEstimateUsdMillions >= 500) ecosystem += 12;
+  else if (params.tvlOrVolumeEstimateUsdMillions >= 100) ecosystem += 8;
+  else if (params.tvlOrVolumeEstimateUsdMillions >= 20) ecosystem += 5;
+  if (params.hasActiveTestnet) ecosystem += 3;
+  ecosystem = Math.min(25, ecosystem);
+  let accessibility = params.costIsFree ? 20 : 12;
+  let clarity = 10;
+  if (params.hasClearTasks) clarity += 5;
+  if (params.hasSybilProtection) clarity += 5;
+  let riskPenalty = 0;
+  if (params.smartContractRiskLevel === "high") riskPenalty = -15;
+  else if (params.smartContractRiskLevel === "medium") riskPenalty = -6;
+  const totalScore = Math.max(
+    10,
+    Math.min(100, credibility + ecosystem + accessibility + clarity + riskPenalty)
+  );
+  const rationale = `Calculated with transparent formula: VC Credibility (${credibility}/35), Ecosystem Growth (${ecosystem}/25), Capital Accessibility (${accessibility}/20), Task Clarity (${clarity}/20), Risk Deduction (${riskPenalty}). No guaranteed rewards.`;
+  return {
+    credibility,
+    ecosystem,
+    accessibility,
+    clarity,
+    riskPenalty,
+    totalScore,
+    rationale
+  };
+}
+function ensureDemoUserData(userId) {
+  const demoKey = `${userId}::monad-l1-testnet`;
+  if (!userAirdropTrackingStore.has(demoKey)) {
+    userAirdropTrackingStore.set(demoKey, {
+      id: `track-${Date.now()}-1`,
+      userId,
+      airdropId: "monad-l1-testnet",
+      status: "active",
+      completedTaskIds: ["mon-task-1", "mon-task-2"],
+      notes: "Claimed testnet tokens. Remember to test DEX swaps on Friday.",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  }
+  const demoBeraKey = `${userId}::berachain-bartio`;
+  if (!userAirdropTrackingStore.has(demoBeraKey)) {
+    userAirdropTrackingStore.set(demoBeraKey, {
+      id: `track-${Date.now()}-2`,
+      userId,
+      airdropId: "berachain-bartio",
+      status: "bookmarked",
+      completedTaskIds: ["bera-task-1"],
+      notes: "bArtio testnet faucet claimed.",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  }
+}
+function getAirdrops(userId, filters) {
+  if (userId) {
+    ensureDemoUserData(userId);
+  }
+  return VERIFIED_AIRDROPS_STORE.map((item) => {
+    let userTracking;
+    if (userId) {
+      userTracking = userAirdropTrackingStore.get(`${userId}::${item.id}`);
+    }
+    return {
+      ...item,
+      userTracking
+    };
+  }).filter((item) => {
+    if (!filters) return true;
+    if (filters.category && filters.category !== "all") {
+      if (filters.category === "confirmed" && item.rewardStatus !== "confirmed") return false;
+      if (filters.category === "speculative" && item.rewardStatus !== "speculative") return false;
+      if (filters.category === "testnets" && item.category !== "testnet") return false;
+      if (filters.category === "points" && item.category !== "points") return false;
+      if (filters.category === "quests" && item.category !== "quest") return false;
+      if (filters.category === "tge_soon" && item.category !== "tge_soon" && !item.isExpiringSoon)
+        return false;
+      if (filters.category === "expiring_soon" && !item.isExpiringSoon) return false;
+    }
+    if (filters.network && filters.network !== "all") {
+      if (item.network.toLowerCase() !== filters.network.toLowerCase()) return false;
+    }
+    if (filters.riskLevel && filters.riskLevel !== "all") {
+      if (item.riskLevel !== filters.riskLevel) return false;
+    }
+    if (filters.isExpiringSoon && !item.isExpiringSoon) {
+      return false;
+    }
+    if (filters.statusFilter && filters.statusFilter !== "all") {
+      if (filters.statusFilter === "saved" || filters.statusFilter === "bookmarked") {
+        if (!item.userTracking || item.userTracking.status !== "bookmarked" && item.userTracking.status !== "active") {
+          return false;
+        }
+      } else if (filters.statusFilter === "active") {
+        if (!item.userTracking || item.userTracking.status !== "active") return false;
+      } else if (filters.statusFilter === "completed") {
+        if (!item.userTracking || item.userTracking.status !== "completed") return false;
+      } else if (filters.statusFilter === "claimed") {
+        if (!item.userTracking || item.userTracking.status !== "claimed") return false;
+      }
+    }
+    if (filters.search && filters.search.trim() !== "") {
+      const q = filters.search.toLowerCase();
+      const match = item.name.toLowerCase().includes(q) || item.symbol && item.symbol.toLowerCase().includes(q) || item.network.toLowerCase().includes(q) || item.summary.toLowerCase().includes(q) || item.backers.some((b) => b.toLowerCase().includes(q));
+      if (!match) return false;
+    }
+    return true;
+  });
+}
+function getAirdropById(id, userId) {
+  if (userId) {
+    ensureDemoUserData(userId);
+  }
+  const item = VERIFIED_AIRDROPS_STORE.find((a) => a.id === id);
+  if (!item) return null;
+  let userTracking;
+  if (userId) {
+    userTracking = userAirdropTrackingStore.get(`${userId}::${item.id}`);
+  }
+  return {
+    ...item,
+    userTracking
+  };
+}
+function toggleTrackAirdrop(userId, airdropId, status, notes) {
+  const key = `${userId}::${airdropId}`;
+  const existing = userAirdropTrackingStore.get(key);
+  const updated = {
+    id: existing?.id || `track-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    userId,
+    airdropId,
+    status,
+    completedTaskIds: existing?.completedTaskIds || [],
+    notes: notes !== void 0 ? notes : existing?.notes,
+    reminderDate: existing?.reminderDate,
+    claimedReward: existing?.claimedReward,
+    createdAt: existing?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  userAirdropTrackingStore.set(key, updated);
+  return updated;
+}
+function removeTrackedAirdrop(userId, airdropId) {
+  const key = `${userId}::${airdropId}`;
+  return userAirdropTrackingStore.delete(key);
+}
+function toggleAirdropTask(userId, airdropId, taskId) {
+  const airdrop = VERIFIED_AIRDROPS_STORE.find((a) => a.id === airdropId);
+  if (!airdrop) {
+    throw new Error("Airdrop not found");
+  }
+  const key = `${userId}::${airdropId}`;
+  let tracking = userAirdropTrackingStore.get(key);
+  if (!tracking) {
+    tracking = {
+      id: `track-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      userId,
+      airdropId,
+      status: "active",
+      completedTaskIds: [],
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  let completedTaskIds = [...tracking.completedTaskIds];
+  const isAlreadyDone = completedTaskIds.includes(taskId);
+  if (isAlreadyDone) {
+    completedTaskIds = completedTaskIds.filter((id) => id !== taskId);
+  } else {
+    completedTaskIds.push(taskId);
+  }
+  const totalTasks = airdrop.tasks.length;
+  const progressPercent = totalTasks > 0 ? Math.round(completedTaskIds.length / totalTasks * 100) : 0;
+  let newStatus = tracking.status;
+  if (completedTaskIds.length === totalTasks && totalTasks > 0) {
+    newStatus = "completed";
+  } else if (completedTaskIds.length > 0 && tracking.status === "bookmarked") {
+    newStatus = "active";
+  }
+  const updatedTracking = {
+    ...tracking,
+    status: newStatus,
+    completedTaskIds,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  userAirdropTrackingStore.set(key, updatedTracking);
+  return {
+    userTracking: updatedTracking,
+    isCompleted: !isAlreadyDone,
+    progressPercent
+  };
+}
+function recordClaimedReward(userId, airdropId, reward) {
+  const key = `${userId}::${airdropId}`;
+  let tracking = userAirdropTrackingStore.get(key);
+  if (!tracking) {
+    tracking = {
+      id: `track-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      userId,
+      airdropId,
+      status: "claimed",
+      completedTaskIds: [],
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  const updated = {
+    ...tracking,
+    status: "claimed",
+    claimedReward: reward,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  userAirdropTrackingStore.set(key, updated);
+  return updated;
+}
+function getUserAirdropPortfolio(userId) {
+  ensureDemoUserData(userId);
+  const userTracks = [];
+  for (const [key, value] of userAirdropTrackingStore.entries()) {
+    if (key.startsWith(`${userId}::`)) {
+      userTracks.push(value);
+    }
+  }
+  let totalEstimatedRewardsUsd = 0;
+  const claimedRewards = [];
+  let totalTasksCompleted = 0;
+  userTracks.forEach((t) => {
+    totalTasksCompleted += t.completedTaskIds.length;
+    if (t.claimedReward) {
+      claimedRewards.push(t.claimedReward);
+      totalEstimatedRewardsUsd += t.claimedReward.estimatedValueUsd || 0;
+    }
+  });
+  return {
+    totalTracked: userTracks.length,
+    activeCount: userTracks.filter((t) => t.status === "active").length,
+    completedCount: userTracks.filter((t) => t.status === "completed").length,
+    claimedCount: userTracks.filter((t) => t.status === "claimed").length,
+    totalTasksCompleted,
+    totalEstimatedRewardsUsd,
+    claimedRewards,
+    trackings: userTracks
+  };
+}
+function getSecurityChecklist() {
+  return [
+    {
+      title: "Never Share Seed Phrase or Private Keys",
+      description: "No legitimate airdrop, testnet, or crypto team will EVER ask you for your 12/24-word seed phrase or private key.",
+      level: "critical"
+    },
+    {
+      title: "Use Dedicated Burner Wallets for Testnets",
+      description: "Never use your main storage wallet with high-value assets to interact with new testnet contracts or claim faucets.",
+      level: "critical"
+    },
+    {
+      title: "Beware of Permit & Permit2 Signatures",
+      description: "Wallet drainers use off-chain gasless signatures (ERC-20 Permit / Permit2) to steal tokens. Carefully read what Rabby or MetaMask warns about.",
+      level: "critical"
+    },
+    {
+      title: "Double-Check URLs against Official Handles",
+      description: "Always verify project domains against official verified Twitter/X accounts or GitHub repositories. Never click sponsored Google Search airdrop ads.",
+      level: "high"
+    },
+    {
+      title: "Revoke Inactive Contract Approvals",
+      description: "Periodically check Revoke.cash or your wallet security tool to revoke unlimited spending permissions on contracts you are no longer using.",
+      level: "medium"
+    }
+  ];
+}
+var VERIFIED_AIRDROPS_STORE, userAirdropTrackingStore;
+var init_airdrop_service = __esm({
+  "apps/api/src/services/airdrop-service.ts"() {
+    VERIFIED_AIRDROPS_STORE = [
+      {
+        id: "monad-l1-testnet",
+        name: "Monad Network",
+        symbol: "MON",
+        network: "Monad",
+        category: "testnet",
+        rewardStatus: "speculative",
+        summary: "High-performance 10,000 TPS EVM Layer 1 with asynchronous execution. Over $225M in venture funding led by Paradigm.",
+        detailedAnalysis: "Monad is one of the most heavily anticipated Layer 1 blockchains with complete EVM bytecode compatibility and pipelined execution. While no native token distribution has been officially announced or promised by the foundation, early testnet participation, faucet testing, Discord community roles, and ecosystem interactions are widely monitored by analysts as potential qualification vectors.",
+        score: 94,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 225,
+          tier1VCCount: 3,
+          hasActiveTestnet: true,
+          tvlOrVolumeEstimateUsdMillions: 450,
+          costIsFree: true,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://monad.xyz",
+        campaignUrl: "https://testnet.monad.xyz",
+        twitterHandle: "@monad_xyz",
+        discordUrl: "https://discord.gg/monad",
+        docsUrl: "https://docs.monad.xyz",
+        eligibilityRequirements: [
+          "EVM-compatible wallet (MetaMask, Rabby, or Coinbase Wallet)",
+          "Active testnet participation on Monad Devnet/Testnet",
+          "Anti-sybil verification through official Discord and social connections"
+        ],
+        tasks: [
+          {
+            id: "mon-task-1",
+            title: "Add Monad Testnet RPC",
+            description: "Configure Monad Testnet network details inside Rabby or MetaMask via official docs.",
+            directUrl: "https://docs.monad.xyz",
+            isMandatory: true,
+            estimatedMinutes: 3
+          },
+          {
+            id: "mon-task-2",
+            title: "Claim Monad Testnet Faucet",
+            description: "Request free testnet tokens from the official authenticated faucet portal.",
+            directUrl: "https://testnet.monad.xyz",
+            isMandatory: true,
+            estimatedMinutes: 2
+          },
+          {
+            id: "mon-task-3",
+            title: "Execute Test Swaps on Ecosystem DEX",
+            description: "Perform at least 3 test swaps on community DEX testnets deployed on Monad.",
+            isMandatory: false,
+            estimatedMinutes: 8
+          },
+          {
+            id: "mon-task-4",
+            title: "Join Official Discord & Verify Role",
+            description: "Complete human verification in the official Monad Discord server to prevent bot disqualification.",
+            directUrl: "https://discord.gg/monad",
+            isMandatory: true,
+            estimatedMinutes: 5
+          }
+        ],
+        costRequirement: "zero_free_testnet",
+        costEstimateLabel: "$0 (100% Free Testnet)",
+        riskLevel: "low",
+        riskReason: "Zero real funds required. All actions occur on testnet. Only use burner wallets for testnet safety.",
+        estimatedEffort: "low",
+        deadline: "Q3 2026 (Ongoing Testnet Phase)",
+        isExpiringSoon: false,
+        backers: ["Paradigm", "Dragonfly Capital", "Electric Capital", "Greenoaks"],
+        fundingAmountUsd: "$225,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Official Monad documentation & Paradigm announcement",
+        securityWarnings: [
+          "Monad has NO live mainnet token for sale. Beware of fake DEX tokens and Telegram bots claiming to sell $MON.",
+          "Never input your mainnet private key or seed phrase on any testnet faucet."
+        ]
+      },
+      {
+        id: "berachain-bartio",
+        name: "Berachain (bArtio)",
+        symbol: "BERA",
+        network: "Berachain",
+        category: "testnet",
+        rewardStatus: "points_program",
+        summary: "Proof-of-Liquidity Layer 1 blockchain built on Cosmos SDK with full EVM compatibility. $142M+ backing.",
+        detailedAnalysis: "Berachain features a novel tri-token economy (BERA for gas, BGT for governance, HONEY as stablecoin) powered by Proof-of-Liquidity. The public bArtio testnet invites active testing across BEX (decentralized exchange), BEND (lending), BERPS (perpetuals), and Honey minting.",
+        score: 91,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 142,
+          tier1VCCount: 3,
+          hasActiveTestnet: true,
+          tvlOrVolumeEstimateUsdMillions: 300,
+          costIsFree: true,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://berachain.com",
+        campaignUrl: "https://bartio.faucet.berachain.com",
+        twitterHandle: "@berachain",
+        discordUrl: "https://discord.gg/berachain",
+        docsUrl: "https://docs.berachain.com",
+        eligibilityRequirements: [
+          "EVM wallet with at least 0.001 ETH on Ethereum Mainnet (for faucet anti-bot gate)",
+          "bArtio testnet transaction history across core native dApps"
+        ],
+        tasks: [
+          {
+            id: "bera-task-1",
+            title: "Claim bArtio Testnet BERA",
+            description: "Use the official Berachain bArtio faucet to request testnet BERA.",
+            directUrl: "https://bartio.faucet.berachain.com",
+            isMandatory: true,
+            estimatedMinutes: 2
+          },
+          {
+            id: "bera-task-2",
+            title: "Mint HONEY on BEX",
+            description: "Swap testnet BERA into testnet USDC and mint HONEY stablecoin on BEX.",
+            directUrl: "https://bartio.bex.berachain.com",
+            isMandatory: true,
+            estimatedMinutes: 4
+          },
+          {
+            id: "bera-task-3",
+            title: "Supply Liquidity to BEND or BERPS",
+            description: "Deposit HONEY into BEND lending pool to earn testnet rewards.",
+            directUrl: "https://bartio.bend.berachain.com",
+            isMandatory: false,
+            estimatedMinutes: 6
+          },
+          {
+            id: "bera-task-4",
+            title: "Complete The Honey Jar Quests",
+            description: "Complete verified community ecosystem tasks on Galxe/Intract.",
+            isMandatory: false,
+            estimatedMinutes: 10
+          }
+        ],
+        costRequirement: "zero_free_testnet",
+        costEstimateLabel: "$0 (Free Testnet)",
+        riskLevel: "low",
+        riskReason: "Free testnet environment. Does not require spending real cryptocurrency.",
+        estimatedEffort: "medium",
+        deadline: "Approaching Mainnet TGE (Late 2026)",
+        isExpiringSoon: true,
+        backers: ["Brevan Howard Digital", "Polychain Capital", "Hack VC", "Framework Ventures"],
+        fundingAmountUsd: "$142,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Official Berachain Foundation release & docs",
+        securityWarnings: [
+          "Mainnet launch date is set by official team only. Do not buy fake BERA on Uniswap.",
+          "Check URL domain matches exactly: berachain.com."
+        ]
+      },
+      {
+        id: "story-protocol-odyssey",
+        name: "Story Protocol",
+        symbol: "IP",
+        network: "Story Protocol",
+        category: "testnet",
+        rewardStatus: "speculative",
+        summary: "The World\u2019s IP Blockchain. Programmable intellectual property layer funded with $140M led by a16z crypto.",
+        detailedAnalysis: "Story Protocol turns intellectual property (creative assets, stories, music, code, characters) into programmable on-chain assets. Following the Iliad testnet, the Odyssey testnet introduces complex licensing modules, royalty token splits, and ecosystem dApps.",
+        score: 89,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 140,
+          tier1VCCount: 2,
+          hasActiveTestnet: true,
+          tvlOrVolumeEstimateUsdMillions: 180,
+          costIsFree: true,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://story.foundation",
+        campaignUrl: "https://odyssey.story.foundation",
+        twitterHandle: "@StoryProtocol",
+        discordUrl: "https://discord.gg/storyprotocol",
+        docsUrl: "https://docs.story.foundation",
+        eligibilityRequirements: [
+          "EVM Wallet connected to Odyssey testnet",
+          "At least 1 registered IP asset on testnet",
+          "Minted IP License or executed royalty transaction"
+        ],
+        tasks: [
+          {
+            id: "story-task-1",
+            title: "Add Story Odyssey RPC",
+            description: "Add Story Odyssey testnet network (Chain ID: 1516) to Rabby/MetaMask.",
+            directUrl: "https://docs.story.foundation",
+            isMandatory: true,
+            estimatedMinutes: 2
+          },
+          {
+            id: "story-task-2",
+            title: "Request IP Testnet Faucet",
+            description: "Claim free testnet IP tokens from the official Odyssey faucet.",
+            directUrl: "https://odyssey.story.foundation/faucet",
+            isMandatory: true,
+            estimatedMinutes: 3
+          },
+          {
+            id: "story-task-3",
+            title: "Register an Intellectual Property (IP) Asset",
+            description: "Upload an image or text asset and register as programmable IP on testnet.",
+            isMandatory: true,
+            estimatedMinutes: 7
+          },
+          {
+            id: "story-task-4",
+            title: "Mint Commercial Licensing Term",
+            description: "Attach a PIL (Programmable IP License) term to your registered asset.",
+            isMandatory: false,
+            estimatedMinutes: 5
+          }
+        ],
+        costRequirement: "zero_free_testnet",
+        costEstimateLabel: "$0 (Testnet)",
+        riskLevel: "low",
+        riskReason: "Testnet experimentation only. No financial capital required.",
+        estimatedEffort: "medium",
+        deadline: "Q4 2026",
+        isExpiringSoon: false,
+        backers: ["a16z crypto", "Polychain Capital", "Mirana Ventures", "Balaji Srinivasan"],
+        fundingAmountUsd: "$140,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "a16z investment announcement & official Story Foundation",
+        securityWarnings: [
+          "Official domain is story.foundation. Do not connect to copycat domains."
+        ]
+      },
+      {
+        id: "movement-labs-parthenon",
+        name: "Movement Labs",
+        symbol: "MOVE",
+        network: "Movement",
+        category: "quest",
+        rewardStatus: "points_program",
+        summary: "First integrated Move-EVM execution network. Built with Move language security and EVM liquidity. $38M funding.",
+        detailedAnalysis: "Movement introduces the M1 and M2 execution environments running Move smart contracts while remaining compatible with Ethereum tooling. The Parthenon campaign on Galxe rewards community members and developers testing bridges, DEXs, and Move modules.",
+        score: 88,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 38,
+          tier1VCCount: 2,
+          hasActiveTestnet: true,
+          tvlOrVolumeEstimateUsdMillions: 120,
+          costIsFree: true,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://movementlabs.xyz",
+        campaignUrl: "https://app.galxe.com/quest/Movement",
+        twitterHandle: "@movementlabsxyz",
+        discordUrl: "https://discord.gg/movementlabsxyz",
+        docsUrl: "https://docs.movementlabs.xyz",
+        eligibilityRequirements: [
+          "Galxe Web3 ID with verified Twitter and Discord",
+          "EVM & Move wallet (e.g. Nightly or Razor wallet for Move)",
+          "Completed Battle of Olympus / Parthenon quest stages"
+        ],
+        tasks: [
+          {
+            id: "move-task-1",
+            title: "Complete Galxe Parthenon Guild Quests",
+            description: "Follow official channels, read Move docs, and collect verified Galxe points.",
+            directUrl: "https://app.galxe.com/quest/Movement",
+            isMandatory: true,
+            estimatedMinutes: 5
+          },
+          {
+            id: "move-task-2",
+            title: "Bridge Sepolia ETH to Movement Testnet",
+            description: "Use the official Movement Bridge to transfer Sepolia testnet assets.",
+            directUrl: "https://bridge.movementlabs.xyz",
+            isMandatory: true,
+            estimatedMinutes: 6
+          },
+          {
+            id: "move-task-3",
+            title: "Interact with Razor/Nightly Move Wallet",
+            description: "Execute a native Move contract invocation on Movement testnet.",
+            isMandatory: false,
+            estimatedMinutes: 8
+          }
+        ],
+        costRequirement: "zero_free_testnet",
+        costEstimateLabel: "$0 (Free Testnet & Quests)",
+        riskLevel: "low",
+        riskReason: "Free testnet quests and points program.",
+        estimatedEffort: "medium",
+        deadline: "Upcoming Mainnet Phase",
+        isExpiringSoon: true,
+        backers: ["Polychain Capital", "Binance Labs", "Hack VC", "Robot Ventures"],
+        fundingAmountUsd: "$38,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Movement Labs official Galxe space & Polychain Capital",
+        securityWarnings: [
+          "Only use the verified Galxe link provided by @movementlabsxyz on X."
+        ]
+      },
+      {
+        id: "linea-voyage-lxp",
+        name: "Linea Voyage (LXP)",
+        symbol: "LXP",
+        network: "Linea",
+        category: "points",
+        rewardStatus: "points_program",
+        summary: "zkEVM Layer 2 powered by Consensys (creators of MetaMask). Points tracked via non-transferable LXP tokens.",
+        detailedAnalysis: "Consensys has invested hundreds of millions into Linea, its flagship zkEVM rollup. Linea Voyage awards non-transferable Linea Voyage Points (LXP) to verified human users who bridge, swap, and provide liquidity across the ecosystem.",
+        score: 87,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 450,
+          tier1VCCount: 3,
+          hasActiveTestnet: false,
+          tvlOrVolumeEstimateUsdMillions: 800,
+          costIsFree: false,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://linea.build",
+        campaignUrl: "https://linea.build/activations",
+        twitterHandle: "@LineaBuild",
+        discordUrl: "https://discord.gg/linea",
+        docsUrl: "https://docs.linea.build",
+        eligibilityRequirements: [
+          "Proof of Humanity (PoH) Level 1 and Level 2 verification (Gitcoin Passport, Verax, etc.)",
+          "Hold LXP or LXP-L in your EVM wallet"
+        ],
+        tasks: [
+          {
+            id: "linea-task-1",
+            title: "Complete Proof of Humanity (PoH)",
+            description: "Verify your wallet on Linea PoH portal via Gitcoin Passport or biometric KYC.",
+            directUrl: "https://poh.linea.build",
+            isMandatory: true,
+            estimatedMinutes: 10
+          },
+          {
+            id: "linea-task-2",
+            title: "Bridge ETH to Linea Mainnet",
+            description: "Bridge small amount of ETH via official Linea Native Bridge or Hop/Stargate.",
+            directUrl: "https://bridge.linea.build",
+            isMandatory: true,
+            estimatedMinutes: 5
+          },
+          {
+            id: "linea-task-3",
+            title: "Earn LXP-L on Verified Liquidity Dapps",
+            description: "Participate in active Linea Voyage DeFi surge by holding assets on supported DEXs.",
+            isMandatory: false,
+            estimatedMinutes: 15
+          }
+        ],
+        costRequirement: "gas_only",
+        costEstimateLabel: "Gas Only (~$2-5 on L2)",
+        riskLevel: "low",
+        riskReason: "Mainnet gas required. Minimal smart contract risk on verified core dApps.",
+        estimatedEffort: "medium",
+        deadline: "Ongoing Voyage Seasons",
+        isExpiringSoon: false,
+        backers: ["Consensys", "JPMorgan", "Temasek", "SoftBank"],
+        fundingAmountUsd: "$450,000,000+ (Consensys Parent)",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Consensys official releases & Linea documentation",
+        securityWarnings: [
+          "LXP is strictly NON-TRANSFERABLE. Anyone offering to sell or buy LXP is attempting to scam you."
+        ]
+      },
+      {
+        id: "base-onchain-quests",
+        name: "Base Ecosystem Waves",
+        symbol: "BASE",
+        network: "Base",
+        category: "quest",
+        rewardStatus: "speculative",
+        summary: "Coinbase-incubated Ethereum Layer 2 built on the OP Stack. High ecosystem activity and creator quests.",
+        detailedAnalysis: "Coinbase has explicitly stated that Base currently has no network token. However, participating in official Onchain Summer quests, Coinbase Smart Wallet verifications, and dApp campaigns has historically yielded substantial token airdrops from individual ecosystem projects.",
+        score: 85,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 500,
+          tier1VCCount: 3,
+          hasActiveTestnet: false,
+          tvlOrVolumeEstimateUsdMillions: 2400,
+          costIsFree: false,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://base.org",
+        campaignUrl: "https://wallet.coinbase.com/quests",
+        twitterHandle: "@base",
+        discordUrl: "https://discord.gg/buildonbase",
+        docsUrl: "https://docs.base.org",
+        eligibilityRequirements: [
+          "Active Base L2 transactions",
+          "Coinbase Smart Wallet or EVM wallet with Base activity",
+          "Completed verified ecosystem quests"
+        ],
+        tasks: [
+          {
+            id: "base-task-1",
+            title: "Bridge ETH to Base Mainnet",
+            description: "Deposit funds to Base via Coinbase or native OP Stack bridge.",
+            directUrl: "https://bridge.base.org",
+            isMandatory: true,
+            estimatedMinutes: 3
+          },
+          {
+            id: "base-task-2",
+            title: "Complete Coinbase Wallet Onchain Quests",
+            description: "Complete verified in-wallet quests on Base for instant rewards.",
+            directUrl: "https://wallet.coinbase.com/quests",
+            isMandatory: false,
+            estimatedMinutes: 10
+          },
+          {
+            id: "base-task-3",
+            title: "Mint Official Base Creator Badges",
+            description: "Participate in verified on-chain mints or Farcaster ecosystem mini-apps.",
+            isMandatory: false,
+            estimatedMinutes: 5
+          }
+        ],
+        costRequirement: "gas_only",
+        costEstimateLabel: "Gas Only (~$0.10-$0.50 per tx)",
+        riskLevel: "low",
+        riskReason: "Base has ultra-low transaction fees (<$0.01 with blobs). Minimal capital needed.",
+        estimatedEffort: "low",
+        deadline: "Ongoing Ecosystem Waves",
+        isExpiringSoon: false,
+        backers: ["Coinbase Inc."],
+        fundingAmountUsd: "$500,000,000+ (Coinbase Backed)",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Base Foundation and Coinbase official documentation",
+        securityWarnings: [
+          "Coinbase reiterates Base has NO native gas token (gas is paid in ETH). Ignore any token claimed as $BASE."
+        ]
+      },
+      {
+        id: "hyperliquid-wave",
+        name: "Hyperliquid Points & Purr",
+        symbol: "HYPE",
+        network: "Hyperliquid L1",
+        category: "points",
+        rewardStatus: "points_program",
+        summary: "High-throughput custom L1 optimized for on-chain orderbook perpetuals and spot trading. 100% community distributed.",
+        detailedAnalysis: "Hyperliquid processes over $1B+ daily volume on its bespoke Tendermint-based L1. The platform operates a transparent weekly points program for traders, vault liquidity providers (HLP), and spot market participants.",
+        score: 92,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 0,
+          // Bootstrapped / No VC dump risk
+          tier1VCCount: 1,
+          hasActiveTestnet: false,
+          tvlOrVolumeEstimateUsdMillions: 950,
+          costIsFree: false,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "medium"
+        }),
+        websiteUrl: "https://hyperliquid.xyz",
+        campaignUrl: "https://app.hyperliquid.xyz",
+        twitterHandle: "@HyperliquidX",
+        discordUrl: "https://discord.gg/hyperliquid",
+        docsUrl: "https://hyperliquid.gitbook.io",
+        eligibilityRequirements: [
+          "Arbitrum USDC deposit into Hyperliquid L1 bridge",
+          "Active trading volume or liquidity provision in HLP vault"
+        ],
+        tasks: [
+          {
+            id: "hype-task-1",
+            title: "Deposit USDC via Arbitrum Bridge",
+            description: "Deposit native USDC from Arbitrum into your Hyperliquid account.",
+            directUrl: "https://app.hyperliquid.xyz",
+            isMandatory: true,
+            estimatedMinutes: 4
+          },
+          {
+            id: "hype-task-2",
+            title: "Generate Spot / Perp Volume",
+            description: "Execute delta-neutral trades or standard spot trades on native orderbook.",
+            isMandatory: true,
+            estimatedMinutes: 15
+          },
+          {
+            id: "hype-task-3",
+            title: "Deposit into HLP Vault (Optional)",
+            description: "Provide liquidity to the community market maker vault to earn weekly points share.",
+            isMandatory: false,
+            estimatedMinutes: 5
+          }
+        ],
+        costRequirement: "capital_deposit",
+        costEstimateLabel: "$50+ USDC Deposit",
+        riskLevel: "medium",
+        riskReason: "Requires real capital deposit. Perp trading carries liquidation risk if leverage is used. HLP vault shares market maker PnL.",
+        estimatedEffort: "medium",
+        deadline: "Token Generation Event Approaching (2026)",
+        isExpiringSoon: true,
+        backers: ["Community Driven", "Chameleon Trading"],
+        fundingAmountUsd: "Self-Funded ($950M+ TVL & Liquidity)",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Hyperliquid official app points dashboard & gitbook",
+        securityWarnings: [
+          "Never trade with high leverage while farming points. Always maintain capital preservation."
+        ]
+      },
+      {
+        id: "fuel-network-points",
+        name: "Fuel Network",
+        symbol: "FUEL",
+        network: "Fuel",
+        category: "points",
+        rewardStatus: "points_program",
+        summary: "The roll-up execution layer designed for modular blockchains, utilizing the FuelVM and Sway language.",
+        detailedAnalysis: "Fuel delivers parallel transaction execution and UTXO-style state design. The Fuel Points Program awards points for holding and depositing eligible assets (ETH, eETH, USDe, stETH) into pre-deposit vaults and engaging with testnet dApps.",
+        score: 84,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 80,
+          tier1VCCount: 2,
+          hasActiveTestnet: true,
+          tvlOrVolumeEstimateUsdMillions: 150,
+          costIsFree: false,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "medium"
+        }),
+        websiteUrl: "https://fuel.network",
+        campaignUrl: "https://app.fuel.network/earn-points",
+        twitterHandle: "@fuel_network",
+        discordUrl: "https://discord.gg/fuelnetwork",
+        docsUrl: "https://docs.fuel.network",
+        eligibilityRequirements: [
+          "Deposit supported assets in the Fuel Points Portal",
+          "Or interact with the Fuel Sepolia testnet using the Fuelet or Fuel Wallet"
+        ],
+        tasks: [
+          {
+            id: "fuel-task-1",
+            title: "Install Fuel Wallet Extension",
+            description: "Download the official browser extension for the Fuel network.",
+            directUrl: "https://wallet.fuel.network",
+            isMandatory: true,
+            estimatedMinutes: 3
+          },
+          {
+            id: "fuel-task-2",
+            title: "Interact with Fuel Sepolia Testnet",
+            description: "Claim testnet tokens and test swaps on Mira DEX or SwayLend.",
+            isMandatory: false,
+            estimatedMinutes: 8
+          },
+          {
+            id: "fuel-task-3",
+            title: "Join Fuel Points Portal (Mainnet Deposit)",
+            description: "Optionally deposit ETH/USDe on Ethereum L1 to accrue daily points.",
+            directUrl: "https://app.fuel.network/earn-points",
+            isMandatory: false,
+            estimatedMinutes: 6
+          }
+        ],
+        costRequirement: "gas_only",
+        costEstimateLabel: "Free Testnet or $20+ Deposit",
+        riskLevel: "medium",
+        riskReason: "Pre-deposit contracts lock assets until mainnet bridge launches. Testnet option is zero risk.",
+        estimatedEffort: "medium",
+        deadline: "Mainnet Rollout 2026",
+        isExpiringSoon: false,
+        backers: ["Blockchain Capital", "Stratos Technologies", "CoinFund", "Bain Capital Crypto"],
+        fundingAmountUsd: "$80,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Fuel Network official portal & Blockchain Capital disclosure",
+        securityWarnings: [
+          "Ensure you check the lockup withdrawal terms before pre-depositing any mainnet capital."
+        ]
+      },
+      {
+        id: "aleo-zero-knowledge",
+        name: "Aleo Network",
+        symbol: "ALEO",
+        network: "Aleo",
+        category: "confirmed",
+        rewardStatus: "confirmed",
+        summary: "Decentralized, private-by-default blockchain powered by Zero-Knowledge Proofs (snarkVM / Leo language). Over $298M raised.",
+        detailedAnalysis: "Aleo is a leading zero-knowledge Layer 1 platform with a massive developer ecosystem. The Aleo Foundation has confirmed incentives for testnet provers, developers, and active community participants in Testnet 3/4 before final token unlock.",
+        score: 93,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 298,
+          tier1VCCount: 3,
+          hasActiveTestnet: true,
+          tvlOrVolumeEstimateUsdMillions: 400,
+          costIsFree: true,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://aleo.org",
+        campaignUrl: "https://aleo.org/community",
+        twitterHandle: "@AleoHQ",
+        discordUrl: "https://discord.gg/aleohq",
+        docsUrl: "https://developer.aleo.org",
+        eligibilityRequirements: [
+          "Leo Wallet or puzzle wallet configured for Aleo",
+          "Completed zero-knowledge private transactions on testnet",
+          "Verified Aleo Ambassador or verified community badge"
+        ],
+        tasks: [
+          {
+            id: "aleo-task-1",
+            title: "Set up Leo Wallet",
+            description: "Install official Leo Wallet for Aleo privacy transactions.",
+            directUrl: "https://leo.app",
+            isMandatory: true,
+            estimatedMinutes: 3
+          },
+          {
+            id: "aleo-task-2",
+            title: "Request Aleo Testnet Credits",
+            description: "Claim testnet credits via official faucet Discord bot or SMS/web faucet.",
+            isMandatory: true,
+            estimatedMinutes: 4
+          },
+          {
+            id: "aleo-task-3",
+            title: "Execute Private Transfer",
+            description: "Send private credits using zero-knowledge client-side proof generation.",
+            isMandatory: true,
+            estimatedMinutes: 5
+          }
+        ],
+        costRequirement: "zero_free_testnet",
+        costEstimateLabel: "$0 (Free Testnet)",
+        riskLevel: "low",
+        riskReason: "Free testnet operations. No mainnet funds at risk.",
+        estimatedEffort: "low",
+        deadline: "Mainnet Incentives Phase (Expiring Soon)",
+        isExpiringSoon: true,
+        backers: ["SoftBank Vision Fund 2", "a16z crypto", "Tiger Global", "Samsung NEXT", "Slow Ventures"],
+        fundingAmountUsd: "$298,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Aleo Foundation official blog & SEC Form D filings",
+        securityWarnings: [
+          "Aleo generates ZK proofs locally on your machine which may take high CPU usage for a few seconds.",
+          "Only download Leo wallet from leo.app."
+        ]
+      },
+      {
+        id: "scroll-sessions",
+        name: "Scroll Sessions (Marks)",
+        symbol: "SCR",
+        network: "Scroll",
+        category: "points",
+        rewardStatus: "points_program",
+        summary: "Native zkEVM Layer 2 scaling Ethereum. Session marks awarded for holding, bridging, and ecosystem activity.",
+        detailedAnalysis: 'Scroll offers bytecode-level compatibility with Ethereum using zero-knowledge validity proofs. "Scroll Sessions" is the official loyalty program awarding Marks for on-chain assets (ETH, wstETH, STONE) and minting canvas badges.',
+        score: 83,
+        scoreBreakdown: calculateAirdropScore({
+          vcFundingUsdMillions: 80,
+          tier1VCCount: 2,
+          hasActiveTestnet: false,
+          tvlOrVolumeEstimateUsdMillions: 600,
+          costIsFree: false,
+          hasClearTasks: true,
+          hasSybilProtection: true,
+          smartContractRiskLevel: "low"
+        }),
+        websiteUrl: "https://scroll.io",
+        campaignUrl: "https://scroll.io/sessions",
+        twitterHandle: "@Scroll_ZKP",
+        discordUrl: "https://discord.gg/scroll",
+        docsUrl: "https://docs.scroll.io",
+        eligibilityRequirements: [
+          "Bridge assets to Scroll via native bridge or third-party bridges",
+          "Hold eligible assets or deploy smart contracts on Scroll"
+        ],
+        tasks: [
+          {
+            id: "scroll-task-1",
+            title: "Bridge ETH to Scroll L2",
+            description: "Bridge funds using the official Scroll bridge or Owlto/Stargate.",
+            directUrl: "https://scroll.io/bridge",
+            isMandatory: true,
+            estimatedMinutes: 4
+          },
+          {
+            id: "scroll-task-2",
+            title: "Mint Scroll Canvas Profile",
+            description: "Create your on-chain identity badge on Scroll Canvas.",
+            directUrl: "https://scroll.io/canvas",
+            isMandatory: false,
+            estimatedMinutes: 5
+          },
+          {
+            id: "scroll-task-3",
+            title: "Hold Assets to Accumulate Marks",
+            description: "Maintain ETH/stETH balance to passively earn daily Session marks.",
+            isMandatory: false,
+            estimatedMinutes: 1
+          }
+        ],
+        costRequirement: "gas_only",
+        costEstimateLabel: "Gas Only (~$0.50-$2)",
+        riskLevel: "low",
+        riskReason: "Low gas fee rollup on Ethereum. Standard bridge risk applies.",
+        estimatedEffort: "low",
+        deadline: "Scroll Session Wave 2 (Ending Soon)",
+        isExpiringSoon: true,
+        backers: ["Polychain Capital", "Sequoia China", "Bain Capital Crypto", "Moore Capital"],
+        fundingAmountUsd: "$80,000,000",
+        lastVerifiedAt: "2026-10-27",
+        verificationSource: "Scroll official Sessions portal",
+        securityWarnings: [
+          "Always verify smart contract allowances before approving token spends."
+        ]
+      }
+    ];
+    userAirdropTrackingStore = /* @__PURE__ */ new Map();
+  }
+});
+
+// apps/api/src/services/rewards-service.ts
+function getStreakRewardAmount(streakDay) {
+  const normalizedDay = Math.max(1, streakDay);
+  if (normalizedDay <= 7) {
+    return STREAK_REWARD_TABLE[normalizedDay];
+  }
+  const cycleDay = (normalizedDay - 1) % 7 + 1;
+  return STREAK_REWARD_TABLE[cycleDay] || { base: 10, bonus: 40, total: 50 };
+}
+function getServerUtcDate(date = /* @__PURE__ */ new Date()) {
+  return date.toISOString().split("T")[0];
+}
+function getYesterdayUtcDate(date = /* @__PURE__ */ new Date()) {
+  const d = new Date(date);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().split("T")[0];
+}
+function getOrCreateUserRewardRecord(userId) {
+  let record = userRewardsStore.get(userId);
+  if (!record) {
+    record = {
+      userId,
+      diamondBalance: 150,
+      // Welcome signup bonus
+      currentStreak: 0,
+      longestStreak: 0,
+      lastCheckInDate: null,
+      lastCheckInTimestamp: null,
+      completedTasksByDate: /* @__PURE__ */ new Map(),
+      claimedTasksByDate: /* @__PURE__ */ new Map(),
+      transactions: [
+        {
+          id: `tx_welcome_${userId}_${Date.now()}`,
+          userId,
+          amount: 150,
+          type: "promotional_bonus",
+          description: "Welcome to Arbitrage Finder Pro Rewards Wallet",
+          timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+          metadata: { welcomeBonus: true }
+        }
+      ]
+    };
+    userRewardsStore.set(userId, record);
+  }
+  return record;
+}
+function getUserRewardsSummary(userId, customDate) {
+  const record = getOrCreateUserRewardRecord(userId);
+  const now = customDate || /* @__PURE__ */ new Date();
+  const todayUtc = getServerUtcDate(now);
+  const yesterdayUtc = getYesterdayUtcDate(now);
+  const todayClaimed = record.lastCheckInDate === todayUtc;
+  let effectiveStreak = record.currentStreak;
+  if (!todayClaimed && record.lastCheckInDate !== yesterdayUtc && record.lastCheckInDate !== null) {
+    effectiveStreak = 0;
+  }
+  const nextStreakDay = todayClaimed ? effectiveStreak + 1 : effectiveStreak === 0 ? 1 : effectiveStreak + 1;
+  const todayRewardConfig = todayClaimed ? getStreakRewardAmount(effectiveStreak) : getStreakRewardAmount(effectiveStreak + 1);
+  const nextRewardConfig = getStreakRewardAmount(nextStreakDay);
+  const streakCalendar = [];
+  const activeStreakDay = todayClaimed ? effectiveStreak : effectiveStreak + 1;
+  const cycleDay = activeStreakDay <= 7 ? activeStreakDay : (activeStreakDay - 1) % 7 + 1;
+  for (let day = 1; day <= 7; day++) {
+    const dayConfig = STREAK_REWARD_TABLE[day];
+    let status;
+    if (day < cycleDay) {
+      status = "completed";
+    } else if (day === cycleDay) {
+      status = todayClaimed ? "completed" : "current";
+    } else {
+      status = "upcoming";
+    }
+    streakCalendar.push({
+      dayNumber: day,
+      label: `Day ${day}`,
+      rewardDiamonds: dayConfig.total,
+      isBonusMilestone: day === 3 || day === 7,
+      status
+    });
+  }
+  const completedToday = record.completedTasksByDate.get(todayUtc) || /* @__PURE__ */ new Set();
+  const claimedToday = record.claimedTasksByDate.get(todayUtc) || /* @__PURE__ */ new Set();
+  const tasks = STANDARD_DAILY_TASKS.map((t) => ({
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    rewardDiamonds: t.rewardDiamonds,
+    actionLabel: t.actionLabel,
+    targetTab: t.targetTab,
+    isCompleted: completedToday.has(t.id),
+    isClaimed: claimedToday.has(t.id),
+    requiresInteraction: t.requiresInteraction
+  }));
+  const todayTransactions = record.transactions.filter(
+    (tx) => tx.timestamp.startsWith(todayUtc)
+  );
+  const todayEarnedDiamonds = todayTransactions.reduce((acc, tx) => acc + (tx.amount > 0 ? tx.amount : 0), 0);
+  return {
+    userId,
+    diamondBalance: record.diamondBalance,
+    currentStreak: effectiveStreak,
+    longestStreak: record.longestStreak,
+    lastCheckInDate: record.lastCheckInDate,
+    todayServerDate: todayUtc,
+    todayClaimed,
+    todayEarnedDiamonds,
+    todayRewardAmount: todayRewardConfig.total,
+    nextRewardAmount: nextRewardConfig.total,
+    streakCalendar,
+    tasks,
+    recentTransactions: [...record.transactions].reverse().slice(0, 20),
+    disclaimer: "Virtual App Points: Diamonds are non-transferable reward tokens inside Arbitrage Finder Pro. They do not constitute cryptocurrency, money, or digital cash, and have no monetary value."
+  };
+}
+function claimDailyCheckIn(userId, customDate) {
+  const record = getOrCreateUserRewardRecord(userId);
+  const now = customDate || /* @__PURE__ */ new Date();
+  const todayUtc = getServerUtcDate(now);
+  const yesterdayUtc = getYesterdayUtcDate(now);
+  if (record.lastCheckInDate === todayUtc) {
+    throw new Error("Already claimed today. Come back tomorrow after 00:00 UTC!");
+  }
+  let newStreak = 1;
+  if (record.lastCheckInDate === yesterdayUtc) {
+    newStreak = record.currentStreak + 1;
+  } else if (record.lastCheckInDate === null) {
+    newStreak = 1;
+  } else {
+    newStreak = 1;
+  }
+  const rewardInfo = getStreakRewardAmount(newStreak);
+  const totalAward = rewardInfo.total;
+  const streakBonus = rewardInfo.bonus;
+  record.currentStreak = newStreak;
+  record.longestStreak = Math.max(record.longestStreak, newStreak);
+  record.lastCheckInDate = todayUtc;
+  record.lastCheckInTimestamp = now.toISOString();
+  record.diamondBalance += totalAward;
+  const txId = `tx_checkin_${userId}_${todayUtc}_${Date.now()}`;
+  const transaction = {
+    id: txId,
+    userId,
+    amount: totalAward,
+    type: streakBonus > 0 ? "streak_bonus" : "check_in",
+    description: streakBonus > 0 ? `Day ${newStreak} Check-In (+${rewardInfo.base} Base & +${streakBonus} Streak Bonus)` : `Day ${newStreak} Daily Check-In Reward`,
+    timestamp: now.toISOString(),
+    metadata: {
+      streak: newStreak,
+      calendarDay: todayUtc,
+      base: rewardInfo.base,
+      bonus: streakBonus
+    }
+  };
+  record.transactions.push(transaction);
+  return {
+    success: true,
+    message: `Successfully claimed ${totalAward} Diamonds! Streak is now ${newStreak} ${newStreak === 1 ? "day" : "days"}.`,
+    diamondsAwarded: totalAward,
+    streakBonus,
+    newStreak,
+    newBalance: record.diamondBalance,
+    summary: getUserRewardsSummary(userId, now)
+  };
+}
+function recordTaskCompletion(userId, taskId, customDate) {
+  const record = getOrCreateUserRewardRecord(userId);
+  const now = customDate || /* @__PURE__ */ new Date();
+  const todayUtc = getServerUtcDate(now);
+  const taskDef = STANDARD_DAILY_TASKS.find((t) => t.id === taskId);
+  if (!taskDef) {
+    throw new Error(`Unknown task id: ${taskId}`);
+  }
+  let completedToday = record.completedTasksByDate.get(todayUtc);
+  if (!completedToday) {
+    completedToday = /* @__PURE__ */ new Set();
+    record.completedTasksByDate.set(todayUtc, completedToday);
+  }
+  completedToday.add(taskId);
+  const claimedToday = record.claimedTasksByDate.get(todayUtc) || /* @__PURE__ */ new Set();
+  return {
+    success: true,
+    isReadyToClaim: !claimedToday.has(taskId),
+    task: {
+      id: taskDef.id,
+      title: taskDef.title,
+      description: taskDef.description,
+      rewardDiamonds: taskDef.rewardDiamonds,
+      actionLabel: taskDef.actionLabel,
+      targetTab: taskDef.targetTab,
+      isCompleted: true,
+      isClaimed: claimedToday.has(taskId),
+      requiresInteraction: taskDef.requiresInteraction
+    }
+  };
+}
+function claimDailyTaskReward(userId, taskId, customDate) {
+  const record = getOrCreateUserRewardRecord(userId);
+  const now = customDate || /* @__PURE__ */ new Date();
+  const todayUtc = getServerUtcDate(now);
+  const taskDef = STANDARD_DAILY_TASKS.find((t) => t.id === taskId);
+  if (!taskDef) {
+    throw new Error(`Unknown task id: ${taskId}`);
+  }
+  let completedToday = record.completedTasksByDate.get(todayUtc);
+  if (!completedToday || !completedToday.has(taskId)) {
+    throw new Error("Task must be completed before claiming its diamond reward.");
+  }
+  let claimedToday = record.claimedTasksByDate.get(todayUtc);
+  if (!claimedToday) {
+    claimedToday = /* @__PURE__ */ new Set();
+    record.claimedTasksByDate.set(todayUtc, claimedToday);
+  }
+  if (claimedToday.has(taskId)) {
+    throw new Error("Task reward has already been claimed today.");
+  }
+  claimedToday.add(taskId);
+  record.diamondBalance += taskDef.rewardDiamonds;
+  const transaction = {
+    id: `tx_task_${taskId}_${userId}_${Date.now()}`,
+    userId,
+    amount: taskDef.rewardDiamonds,
+    type: "task_completion",
+    description: `Completed: ${taskDef.title}`,
+    timestamp: now.toISOString(),
+    metadata: {
+      taskId,
+      calendarDay: todayUtc
+    }
+  };
+  record.transactions.push(transaction);
+  return {
+    success: true,
+    message: `Earned +${taskDef.rewardDiamonds} Diamonds for completing "${taskDef.title}"!`,
+    diamondsAwarded: taskDef.rewardDiamonds,
+    newBalance: record.diamondBalance,
+    summary: getUserRewardsSummary(userId, now)
+  };
+}
+function verifyAndCompleteQuiz(userId, selectedOptionId) {
+  if (selectedOptionId !== DAILY_QUIZ_QUESTION.correctOptionId) {
+    return {
+      success: false,
+      message: "Incorrect answer. Read the explanation and try again!",
+      explanation: DAILY_QUIZ_QUESTION.explanation
+    };
+  }
+  recordTaskCompletion(userId, "task_arbitrage_quiz");
+  return {
+    success: true,
+    message: "Correct! You mastered the net fee formula. Claim your +20 Diamonds reward now!",
+    explanation: DAILY_QUIZ_QUESTION.explanation
+  };
+}
+function resetTestUserRewards(userId) {
+  userRewardsStore.delete(userId);
+}
+function setTestUserRewardsState(userId, state) {
+  const record = getOrCreateUserRewardRecord(userId);
+  if (state.diamondBalance !== void 0) record.diamondBalance = state.diamondBalance;
+  if (state.currentStreak !== void 0) record.currentStreak = state.currentStreak;
+  if (state.longestStreak !== void 0) record.longestStreak = state.longestStreak;
+  if (state.lastCheckInDate !== void 0) record.lastCheckInDate = state.lastCheckInDate;
+  return record;
+}
+var userRewardsStore, STREAK_REWARD_TABLE, STANDARD_DAILY_TASKS, DAILY_QUIZ_QUESTION;
+var init_rewards_service = __esm({
+  "apps/api/src/services/rewards-service.ts"() {
+    userRewardsStore = /* @__PURE__ */ new Map();
+    STREAK_REWARD_TABLE = {
+      1: { base: 10, bonus: 0, total: 10 },
+      2: { base: 10, bonus: 5, total: 15 },
+      3: { base: 10, bonus: 15, total: 25 },
+      // 15 bonus diamonds for 3-day streak!
+      4: { base: 10, bonus: 20, total: 30 },
+      5: { base: 10, bonus: 25, total: 35 },
+      6: { base: 10, bonus: 30, total: 40 },
+      7: { base: 10, bonus: 50, total: 60 }
+      // 50 bonus diamonds for 7-day streak!
+    };
+    STANDARD_DAILY_TASKS = [
+      {
+        id: "task_market_summary",
+        title: "Review Daily Market & Exchange Summary",
+        description: "Inspect live spreads across Binance, Bybit & OKX orderbooks.",
+        rewardDiamonds: 15,
+        actionLabel: "View Market",
+        targetTab: "scanner",
+        requiresInteraction: false
+      },
+      {
+        id: "task_visit_airdrops",
+        title: "Explore Airdrops & Upcoming Waves",
+        description: "Discover curated zero-cost testnets and early opportunities.",
+        rewardDiamonds: 15,
+        actionLabel: "Go to Airdrops",
+        targetTab: "airdrops",
+        requiresInteraction: false
+      },
+      {
+        id: "task_calc_arbitrage",
+        title: "Simulate Arbitrage Spread Calculation",
+        description: "Run the stake and fee calculator with realistic slippage.",
+        rewardDiamonds: 25,
+        actionLabel: "Open Calculator",
+        targetTab: "calculator",
+        requiresInteraction: false
+      },
+      {
+        id: "task_arbitrage_quiz",
+        title: "Daily Arbitrage Knowledge Check",
+        description: "Answer today\u2019s quick micro-quiz on fee breakevens & transfer risks.",
+        rewardDiamonds: 20,
+        actionLabel: "Answer Quiz",
+        requiresInteraction: true
+      }
+    ];
+    DAILY_QUIZ_QUESTION = {
+      id: "crypto_arb_quiz_1",
+      question: "Which of the following determines whether a cross-exchange crypto arbitrage trade is profitable?",
+      options: [
+        { id: "opt_a", label: "Only comparing the buy price with the sell price regardless of fees" },
+        { id: "opt_b", label: "Gross spread minus (buy fee + network transfer fee + sell fee + slippage impact)" },
+        { id: "opt_c", label: "Trading exclusively on decentralized exchanges with zero gas fees" },
+        { id: "opt_d", label: "Assuming transfer confirmations between exchanges are always instantaneous" }
+      ],
+      correctOptionId: "opt_b",
+      explanation: "True arbitrage requires net profitability: Gross price difference must exceed all exchange taker fees, blockchain withdrawal fees, and estimated orderbook slippage."
+    };
+  }
+});
+
+// apps/api/src/services/rate-limit.ts
+function createFailureRateLimiter(opts) {
+  const { maxFailures, windowMs } = opts;
+  const now = opts.now ?? Date.now;
+  const failures = /* @__PURE__ */ new Map();
+  const sweep = () => {
+    const t = now();
+    for (const [k, v] of failures) if (v.resetAt <= t) failures.delete(k);
+  };
+  return function limiter(req, res, next) {
+    if (failures.size > 5e3) sweep();
+    const key = req.ip || req.socket?.remoteAddress || "unknown";
+    const t = now();
+    const entry = failures.get(key);
+    if (entry && entry.resetAt > t && entry.count >= maxFailures) {
+      res.setHeader("Retry-After", String(Math.ceil((entry.resetAt - t) / 1e3)));
+      return res.status(429).json({ error: "Too many failed attempts. Please wait a few minutes and try again." });
+    }
+    res.on("finish", () => {
+      if (res.statusCode < 400 || res.statusCode === 429) return;
+      const current = failures.get(key);
+      const ts = now();
+      if (!current || current.resetAt <= ts) failures.set(key, { count: 1, resetAt: ts + windowMs });
+      else current.count += 1;
+    });
+    next();
+  };
+}
+var init_rate_limit = __esm({
+  "apps/api/src/services/rate-limit.ts"() {
+  }
+});
+
+// server.ts
+var server_exports = {};
+__export(server_exports, {
+  default: () => server_default
+});
+import express from "express";
+import path from "path";
+import dotenv from "dotenv";
+import crypto5 from "crypto";
+function sendServerError(res, err) {
+  if (res.headersSent) return;
+  if (err instanceof DbConflictError) {
+    return res.status(409).json({ error: "That record already exists" });
+  }
+  if (err instanceof DbError) {
+    console.error("[database]", err.message);
+    return res.status(503).json({ error: "Account service is temporarily unavailable. Please try again shortly." });
+  }
+  console.error("[server]", err);
+  res.status(500).json({ error: "Unexpected server error" });
+}
+async function authMiddleware(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Unauthorized: Missing or invalid token" });
+  }
+  const token = authHeader.substring(7);
+  const payload = verifyToken(token);
+  if (!payload) {
+    return res.status(401).json({ error: "Unauthorized: Session expired or invalid" });
+  }
+  let user;
+  try {
+    user = await getUserById(payload.userId);
+  } catch (err) {
+    return sendServerError(res, err);
+  }
+  if (!user) {
+    return res.status(401).json({ error: "Unauthorized: User account not found" });
+  }
+  req.user = user;
+  next();
+}
+async function optionalAuthMiddleware(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const payload = verifyToken(authHeader.substring(7));
+    if (payload) {
+      try {
+        const user = await getUserById(payload.userId);
+        if (user) req.user = user;
+      } catch (err) {
+        return sendServerError(res, err);
+      }
+    }
+  }
+  next();
+}
+function requireConfigured(req, res, next) {
+  const problems = configProblems();
+  if (problems.length) {
+    console.error("[config] Sign-in disabled until configured:", problems.join("; "));
+    return res.status(503).json({ error: "Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health)." });
+  }
+  next();
+}
+function adminMiddleware(req, res, next) {
+  authMiddleware(req, res, () => {
+    if (req.user?.role !== "admin") {
+      return res.status(403).json({ error: "Forbidden: administrator access required" });
+    }
+    next();
+  });
+}
+async function handleSocialLogin(provider, req, res) {
+  const parsed = socialLoginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues?.[0]?.message || "Invalid sign-in request" });
+  }
+  try {
+    const profile = await verifySocialIdToken(provider, parsed.data.idToken);
+    const { user, isNew } = await findOrCreateSocialUser(profile, parsed.data.displayName);
+    res.status(isNew ? 201 : 200).json({ token: generateToken(user), user: toPublicUser(user), isNew });
+  } catch (err) {
+    if (err instanceof DbError) return sendServerError(res, err);
+    const notConfigured = /not configured/.test(err?.message || "");
+    res.status(notConfigured ? 503 : 401).json({ error: err?.message || "Social sign-in failed" });
+  }
+}
+async function startServer() {
+  if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa"
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(process.cwd(), "dist");
+    app.use(express.static(distPath));
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  }
+  const db = await getDbStatus(true);
+  if (!isDbEnabled()) {
+    console.warn(
+      `[storage] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set: using IN-MEMORY storage. Accounts and payments are lost on restart.${process.env.NODE_ENV === "production" ? " THIS IS NOT SAFE FOR PRODUCTION." : ""}`
+    );
+  } else if (!db.connected) {
+    console.error(`[storage] Supabase is configured but not usable: ${db.error}`);
+  } else {
+    console.log("[storage] Supabase Postgres connected (accounts and payments are persistent).");
+  }
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Arbitrage Finder Pro full-stack engine running on http://0.0.0.0:${PORT}`);
+  });
+}
+var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, server_default;
+var init_server = __esm({
+  "server.ts"() {
+    init_arbitrage();
+    init_crypto_arbitrage_service();
+    init_pricing();
+    init_validation();
+    init_auth_service();
+    init_social_auth();
+    init_odds_service();
+    init_mpesa_service();
+    init_wise_service();
+    init_airdrop_service();
+    init_rewards_service();
+    init_db();
+    init_rate_limit();
+    dotenv.config();
+    app = express();
+    app.set("trust proxy", process.env.TRUST_PROXY === "0" ? false : 1);
+    PORT = Number(process.env.PORT) || 3e3;
+    for (const method of ["get", "post", "put", "delete", "patch"]) {
+      const original = app[method].bind(app);
+      app[method] = (path2, ...handlers) => {
+        if (handlers.length === 0) return original(path2);
+        return original(
+          path2,
+          ...handlers.map(
+            (h) => typeof h === "function" && h.length < 4 ? (req, res, next) => {
+              try {
+                const out = h(req, res, next);
+                if (out && typeof out.catch === "function") out.catch(next);
+              } catch (err) {
+                next(err);
+              }
+            } : h
+          )
+        );
+      };
+    }
+    app.use(express.json({ verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    } }));
+    alertRulesStore = /* @__PURE__ */ new Map();
+    notificationsStore = /* @__PURE__ */ new Map();
+    wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => sendServerError(res, err));
+    authRateLimit = createFailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1e3 });
+    app.get("/api/health", wrap(async (req, res) => {
+      const db = await getDbStatus();
+      const problems = configProblems();
+      res.status(db.connected && problems.length === 0 ? 200 : 503).json({
+        status: db.connected && problems.length === 0 ? "healthy" : "degraded",
+        configProblems: problems,
+        name: "Arbitrage Finder Pro API",
+        version: "1.0.0",
+        timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+        environment: process.env.NODE_ENV || "development",
+        // Honest storage report: 'in-memory' means accounts and payments are lost on restart/redeploy.
+        database: db,
+        auth: {
+          jwtSecretFromEnv: Boolean(process.env.JWT_SECRET),
+          googleConfigured: getSocialConfig().google.enabled,
+          appleConfigured: getSocialConfig().apple.enabled
+        },
+        services: {
+          oddsProvider: providerConfig.status,
+          mpesaTill: darajaConfig.shortCodeOrTill,
+          wiseEnabled: wiseConfig.isLiveConfigured
+        }
+      });
+    }));
+    app.post("/api/auth/register", requireConfigured, authRateLimit, wrap(async (req, res) => {
+      const parseResult = registerSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.issues?.[0]?.message || "Invalid registration data" });
+      }
+      const { email, password, displayName } = parseResult.data;
+      if (await getUserByEmail(email)) {
+        return res.status(409).json({ error: "An account with this email already exists" });
+      }
+      const salt = crypto5.randomBytes(16).toString("hex");
+      const passwordHash = hashPassword(password, salt);
+      const newUser = {
+        id: `usr_${Date.now()}_${crypto5.randomBytes(3).toString("hex")}`,
+        email: email.toLowerCase(),
+        passwordSalt: salt,
+        passwordHash,
+        displayName,
+        role: "customer",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+        emailVerified: false,
+        // password sign-ups are unverified until an email flow exists
+        authProviders: [],
+        subscription: {
+          id: `sub_${Date.now()}`,
+          userId: "",
+          tier: "free",
+          billingPeriod: "monthly",
+          status: "active",
+          startsAt: (/* @__PURE__ */ new Date()).toISOString(),
+          expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1e3).toISOString(),
+          autoRenew: false
+        },
+        preferences: {
+          defaultCurrency: "USD",
+          defaultTradeCapital: 1e3,
+          minSpreadFilter: 0.1,
+          soundAlerts: true,
+          theme: "dark"
+        },
+        savedOpportunities: []
+      };
+      newUser.subscription.userId = newUser.id;
+      try {
+        await createUser(newUser);
+      } catch (err) {
+        if (err instanceof DbConflictError) {
+          return res.status(409).json({ error: "An account with this email already exists" });
+        }
+        throw err;
+      }
+      res.status(201).json({ token: generateToken(newUser), user: toPublicUser(newUser) });
+    }));
+    app.post("/api/auth/login", requireConfigured, authRateLimit, wrap(async (req, res) => {
+      const parseResult = loginSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Email and password required" });
+      }
+      const { email, password } = parseResult.data;
+      const user = await getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+      if (!user.passwordHash && user.authProviders?.length) {
+        const names = user.authProviders.map((p) => p === "google" ? "Google" : "Apple").join(" or ");
+        return res.status(401).json({ error: `This account uses ${names} sign-in. Please continue with ${names}.` });
+      }
+      if (!verifyPassword(user, password)) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+      res.json({ token: generateToken(user), user: toPublicUser(user) });
+    }));
+    app.get("/api/auth/providers", (req, res) => {
+      res.json(getSocialConfig());
+    });
+    app.post("/api/auth/google", requireConfigured, authRateLimit, (req, res) => handleSocialLogin("google", req, res));
+    app.post("/api/auth/apple", requireConfigured, authRateLimit, (req, res) => handleSocialLogin("apple", req, res));
+    app.get("/api/auth/me", authMiddleware, (req, res) => {
+      const user = req.user;
+      res.json({
+        user: {
+          ...toPublicUser(user),
+          savedCount: user.savedOpportunities.length
+        }
+      });
+    });
+    app.put("/api/profile/preferences", authMiddleware, wrap(async (req, res) => {
+      const user = req.user;
+      const { preferences } = req.body;
+      if (preferences && typeof preferences === "object") {
+        user.preferences = { ...user.preferences, ...preferences };
+        await saveUser(user);
+      }
+      res.json({ preferences: user.preferences });
+    }));
+    app.get("/api/opportunities", optionalAuthMiddleware, async (req, res) => {
+      const user = req.user;
+      const userTier = user?.subscription?.status === "active" ? user.subscription.tier : "free";
+      const pair = req.query.pair || req.query.sport;
+      const minSpread = req.query.minMargin ? parseFloat(req.query.minMargin) : void 0;
+      const result = await getArbitrageOpportunities({
+        pair,
+        minMargin: minSpread,
+        userTier: user ? userTier : "free"
+      });
+      res.json(result);
+    });
+    app.get("/api/opportunities/:id", (req, res) => {
+      const opp = getOpportunityById(req.params.id);
+      if (!opp) {
+        return res.status(404).json({ error: "Arbitrage opportunity not found" });
+      }
+      res.json({ opportunity: opp });
+    });
+    app.post("/api/opportunities/:id/verify", authMiddleware, async (req, res) => {
+      const opp = await verifyOpportunityOdds(req.params.id);
+      if (!opp) {
+        return res.status(404).json({ error: "Opportunity not found" });
+      }
+      res.json({ opportunity: opp, verifiedAt: opp.lastVerifiedAt });
+    });
+    app.get("/api/exchanges", (req, res) => {
+      res.json({
+        exchanges: Object.values(EXCHANGES_REGISTRY),
+        totalSupported: Object.keys(EXCHANGES_REGISTRY).length,
+        initialTestingExchanges: ["binance", "bybit", "okx"]
+      });
+    });
+    app.post("/api/exchanges/toggle", adminMiddleware, (req, res) => {
+      const { exchangeId, enabled } = req.body;
+      if (!exchangeId) return res.status(400).json({ error: "exchangeId is required" });
+      const updated = toggleExchangeEnabled(exchangeId, Boolean(enabled));
+      if (!updated) return res.status(404).json({ error: "Exchange not found in registry" });
+      res.json({ exchange: updated });
+    });
+    app.get("/api/bookmakers", (req, res) => {
+      res.json({ bookmakers: Object.values(EXCHANGES_REGISTRY) });
+    });
+    app.post("/api/calculations", (req, res) => {
+      const {
+        pair = "BTC/USDT",
+        capitalUsd = 1e3,
+        buyExchange = "Binance",
+        buyAskPrice = 8e4,
+        buyTakerFeePercent = 0.1,
+        sellExchange = "Bybit",
+        sellBidPrice = 80250,
+        sellTakerFeePercent = 0.1,
+        networkFeeUsd = 1,
+        slippagePercent = 0.05
+      } = req.body;
+      const result = calculateCryptoArbitrage({
+        pair,
+        capitalUsd: parseFloat(capitalUsd) || 1e3,
+        buyExchange,
+        buyAskPrice: parseFloat(buyAskPrice) || 8e4,
+        buyTakerFeePercent: parseFloat(buyTakerFeePercent) || 0.1,
+        sellExchange,
+        sellBidPrice: parseFloat(sellBidPrice) || 80250,
+        sellTakerFeePercent: parseFloat(sellTakerFeePercent) || 0.1,
+        networkFeeUsd: parseFloat(networkFeeUsd) || 1,
+        slippagePercent: parseFloat(slippagePercent) || 0.05
+      });
+      res.json(result);
+    });
+    app.get("/api/watchlist", authMiddleware, (req, res) => {
+      const user = req.user;
+      const savedIds = user.savedOpportunities || [];
+      const items = savedIds.map((id) => getOpportunityById(id)).filter(Boolean);
+      res.json({ watchlist: items, count: items.length });
+    });
+    app.post("/api/watchlist/:id", authMiddleware, wrap(async (req, res) => {
+      const user = req.user;
+      const oppId = req.params.id;
+      const opp = getOpportunityById(oppId);
+      if (!opp) return res.status(404).json({ error: "Opportunity not found" });
+      const maxLimit = user.subscription.tier === "pro" ? 100 : user.subscription.tier === "normal" ? 15 : 2;
+      if (!user.savedOpportunities.includes(oppId)) {
+        if (user.savedOpportunities.length >= maxLimit) {
+          return res.status(403).json({
+            error: `Limit reached for ${user.subscription.tier.toUpperCase()} tier (max ${maxLimit} saved opportunities). Upgrade for more.`
+          });
+        }
+        user.savedOpportunities.push(oppId);
+        await saveUser(user);
+      }
+      res.json({ saved: true, count: user.savedOpportunities.length });
+    }));
+    app.delete("/api/watchlist/:id", authMiddleware, wrap(async (req, res) => {
+      const user = req.user;
+      const oppId = req.params.id;
+      user.savedOpportunities = user.savedOpportunities.filter((id) => id !== oppId);
+      await saveUser(user);
+      res.json({ saved: false, count: user.savedOpportunities.length });
+    }));
+    app.get("/api/subscriptions", (req, res) => {
+      res.json({
+        plans: Object.values(SUBSCRIPTION_PLANS),
+        exchangeRateUsdToKes: DEFAULT_USD_TO_KES_RATE,
+        currencyPolicy: "Authoritative prices defined in USD. M-Pesa converted transparently to KSh at official rate."
+      });
+    });
+    app.post("/api/payments/mpesa/initiate", authMiddleware, async (req, res) => {
+      const user = req.user;
+      const parseResult = mpesaInitiateSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.issues?.[0]?.message || "Invalid M-Pesa parameters" });
+      }
+      try {
+        const result = await initiateMpesaPayment({
+          userId: user.id,
+          tier: parseResult.data.tier,
+          billingPeriod: parseResult.data.billingPeriod,
+          phoneNumber: parseResult.data.phoneNumber
+        });
+        res.json(result);
+      } catch (err) {
+        if (err instanceof DbError) return sendServerError(res, err);
+        res.status(500).json({ error: err.message || "Failed to initiate M-Pesa payment" });
+      }
+    });
+    app.get("/api/payments/config", (req, res) => {
+      res.json({
+        mpesaLive: isMpesaLive(),
+        simulationAvailable: isPaymentSimulationAllowed(),
+        wiseConfigured: Boolean(wiseConfig.merchantIban),
+        till: darajaConfig.shortCodeOrTill
+      });
+    });
+    app.get("/api/payments/:ref/status", authMiddleware, wrap(async (req, res) => {
+      const user = req.user;
+      const status = await getPaymentStatusForUser(user.id, req.params.ref);
+      if (!status) return res.status(404).json({ error: "Payment not found" });
+      res.json({ payment: status, subscription: user.subscription });
+    }));
+    app.post("/api/payments/mpesa/callback", wrap(async (req, res) => {
+      const expected = process.env.DARAJA_CALLBACK_SECRET || "";
+      const given = typeof req.query.secret === "string" ? req.query.secret : "";
+      const a = Buffer.from(given);
+      const b = Buffer.from(expected);
+      const secretOk = expected ? a.length === b.length && crypto5.timingSafeEqual(a, b) : process.env.NODE_ENV !== "production";
+      if (!secretOk) {
+        return res.status(403).json({ ResultCode: 1, ResultDesc: "Forbidden" });
+      }
+      await handleDarajaCallback(req.body);
+      res.status(200).json({ ResultCode: 0, ResultDesc: "Callback received successfully" });
+    }));
+    app.post("/api/payments/mpesa/simulate-pin", authMiddleware, wrap(async (req, res) => {
+      if (!isPaymentSimulationAllowed()) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const user = req.user;
+      const { checkoutRequestId, approve = true } = req.body;
+      if (!checkoutRequestId) {
+        return res.status(400).json({ error: "checkoutRequestId is required" });
+      }
+      try {
+        const result = await simulateMpesaPinAuthorization(checkoutRequestId, approve, user.id);
+        res.json(result);
+      } catch (err) {
+        if (err instanceof DbError) return sendServerError(res, err);
+        res.status(400).json({ error: err.message });
+      }
+    }));
+    app.post("/api/payments/wise/initiate", authMiddleware, async (req, res) => {
+      const user = req.user;
+      const parseResult = wiseInitiateSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.issues?.[0]?.message || "Invalid Wise parameters" });
+      }
+      try {
+        const result = await initiateWisePayment({
+          userId: user.id,
+          tier: parseResult.data.tier,
+          billingPeriod: parseResult.data.billingPeriod,
+          currency: parseResult.data.currency
+        });
+        res.json(result);
+      } catch (err) {
+        if (err instanceof DbError) return sendServerError(res, err);
+        res.status(500).json({ error: err.message || "Failed to initiate Wise payment" });
+      }
+    });
+    app.post("/api/payments/wise/webhook", wrap(async (req, res) => {
+      if (!verifyWiseSignature(req.rawBody, req.header("x-signature-sha256"))) {
+        return res.status(401).json({ success: false, message: "Invalid webhook signature" });
+      }
+      const result = await handleWiseWebhook(req.body);
+      res.json(result);
+    }));
+    app.get("/api/alerts", authMiddleware, (req, res) => {
+      const user = req.user;
+      const rules = alertRulesStore.get(user.id) || [];
+      res.json({ rules });
+    });
+    app.post("/api/alerts", authMiddleware, (req, res) => {
+      const user = req.user;
+      const parseResult = alertRuleSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.issues?.[0]?.message || "Invalid alert rule" });
+      }
+      const existing = alertRulesStore.get(user.id) || [];
+      const maxRules = user.subscription.tier === "pro" ? 50 : 3;
+      if (existing.length >= maxRules) {
+        return res.status(403).json({
+          error: `Limit reached for ${user.subscription.tier.toUpperCase()} tier (max ${maxRules} alert rules).`
+        });
+      }
+      const newRule = {
+        id: `alt_${Date.now()}`,
+        userId: user.id,
+        name: parseResult.data.name,
+        pair: parseResult.data.sport || "all",
+        minSpreadPercent: parseResult.data.minMarginPercent || 1,
+        exchangeId: parseResult.data.bookmakerId,
+        isActive: true,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      existing.push(newRule);
+      alertRulesStore.set(user.id, existing);
+      res.status(201).json({ rule: newRule });
+    });
+    app.delete("/api/alerts/:id", authMiddleware, (req, res) => {
+      const user = req.user;
+      let rules = alertRulesStore.get(user.id) || [];
+      rules = rules.filter((r) => r.id !== req.params.id);
+      alertRulesStore.set(user.id, rules);
+      res.json({ success: true });
+    });
+    app.get("/api/notifications", authMiddleware, (req, res) => {
+      const user = req.user;
+      const notifications = notificationsStore.get(user.id) || [
+        {
+          id: "notif_welcome",
+          userId: user.id,
+          title: "Crypto Arbitrage Radar Ready",
+          message: "Binance, Bybit, and OKX initial testing connections active. Tracking live BTC/USDT & ETH/USDT spreads.",
+          isRead: false,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          type: "system"
+        }
+      ];
+      res.json({ notifications });
+    });
+    app.get("/api/airdrops", optionalAuthMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user?.id || "__anonymous__";
+      const category = req.query.category;
+      const network = req.query.network;
+      const riskLevel = req.query.riskLevel;
+      const search = req.query.search;
+      const statusFilter = req.query.statusFilter;
+      const isExpiringSoon = req.query.isExpiringSoon === "true";
+      const airdrops = getAirdrops(userId, {
+        category,
+        network,
+        riskLevel,
+        search,
+        statusFilter,
+        isExpiringSoon
+      });
+      res.json({
+        airdrops,
+        total: airdrops.length,
+        activeSources: [
+          "Official Monad Foundation & Devnet Documentation",
+          "Berachain Foundation bArtio Portal",
+          "Story Foundation Odyssey Testnet Releases",
+          "Movement Labs The Parthenon Galxe Campaign",
+          "Linea Voyage LXP / Consensys",
+          "Coinbase Wallet Onchain Quests (Base)",
+          "Hyperliquid Points & Purr L1 Portal",
+          "Aleo Network Incentivized Testnet 3/4",
+          "Scroll Sessions (Marks Wave 2)"
+        ]
+      });
+    });
+    app.get("/api/airdrops/security/guide", (req, res) => {
+      res.json({
+        guide: getSecurityChecklist(),
+        verifiedSafetyRules: [
+          "Never paste or reveal seed phrase (12/24 words)",
+          "Use isolated burner wallet for unverified testnets",
+          "Always check domain against official @handles",
+          "Revoke approvals via Revoke.cash when finished",
+          "Be cautious of fake Telegram bots and Google Search ads"
+        ]
+      });
+    });
+    app.get("/api/airdrops/user/portfolio", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const portfolio = getUserAirdropPortfolio(userId);
+      res.json({ portfolio });
+    });
+    app.get("/api/airdrops/:id", optionalAuthMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user?.id || "__anonymous__";
+      const airdrop = getAirdropById(req.params.id, userId);
+      if (!airdrop) {
+        return res.status(404).json({ error: "Airdrop or wave opportunity not found" });
+      }
+      res.json({ airdrop });
+    });
+    app.post("/api/airdrops/:id/track", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const { status, notes } = req.body;
+      if (!status) {
+        return res.status(400).json({ error: "Status is required (bookmarked, active, completed, claimed)" });
+      }
+      const tracking = toggleTrackAirdrop(userId, req.params.id, status, notes);
+      res.json({ tracking });
+    });
+    app.delete("/api/airdrops/:id/track", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const success = removeTrackedAirdrop(userId, req.params.id);
+      res.json({ success });
+    });
+    app.post("/api/airdrops/:id/tasks/toggle", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const { taskId } = req.body;
+      if (!taskId) {
+        return res.status(400).json({ error: "taskId is required" });
+      }
+      try {
+        const result = toggleAirdropTask(userId, req.params.id, taskId);
+        res.json(result);
+      } catch (err) {
+        res.status(400).json({ error: err.message });
+      }
+    });
+    app.post("/api/airdrops/:id/reward", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const { tokenAmount, tokenSymbol, estimatedValueUsd, claimedAt, txHash, notes } = req.body;
+      if (typeof tokenAmount !== "number" || !tokenSymbol) {
+        return res.status(400).json({ error: "Valid tokenAmount and tokenSymbol required" });
+      }
+      const updatedTracking = recordClaimedReward(userId, req.params.id, {
+        tokenAmount,
+        tokenSymbol: tokenSymbol.toUpperCase(),
+        estimatedValueUsd: Number(estimatedValueUsd) || 0,
+        claimedAt: claimedAt || (/* @__PURE__ */ new Date()).toISOString(),
+        txHash,
+        notes
+      });
+      res.json({ success: true, tracking: updatedTracking });
+    });
+    app.get("/api/rewards/status", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const summary = getUserRewardsSummary(userId);
+      res.json({ success: true, summary });
+    });
+    app.post("/api/rewards/check-in", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      try {
+        const result = claimDailyCheckIn(userId);
+        res.json(result);
+      } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+      }
+    });
+    app.post("/api/rewards/tasks/:taskId/complete", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const taskId = req.params.taskId;
+      try {
+        const result = recordTaskCompletion(userId, taskId);
+        res.json(result);
+      } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+      }
+    });
+    app.post("/api/rewards/tasks/:taskId/claim", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const taskId = req.params.taskId;
+      try {
+        const result = claimDailyTaskReward(userId, taskId);
+        res.json(result);
+      } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+      }
+    });
+    app.get("/api/rewards/quiz", (req, res) => {
+      res.json({
+        id: DAILY_QUIZ_QUESTION.id,
+        question: DAILY_QUIZ_QUESTION.question,
+        options: DAILY_QUIZ_QUESTION.options
+      });
+    });
+    app.post("/api/rewards/quiz/submit", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const { selectedOptionId } = req.body;
+      if (!selectedOptionId) {
+        return res.status(400).json({ error: "selectedOptionId is required" });
+      }
+      const result = verifyAndCompleteQuiz(userId, selectedOptionId);
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+      res.json(result);
+    });
+    app.get("/api/rewards/transactions", authMiddleware, (req, res) => {
+      const user = req.user;
+      const userId = user.id;
+      const summary = getUserRewardsSummary(userId);
+      res.json({
+        success: true,
+        balance: summary.diamondBalance,
+        transactions: summary.recentTransactions
+      });
+    });
+    app.get("/api/tests/run", async (req, res) => {
+      const testResults = [];
+      const testSpread = calculateCryptoArbitrage({
+        pair: "BTC/USDT",
+        capitalUsd: 1e3,
+        buyExchange: "Binance",
+        buyAskPrice: 8e4,
+        buyTakerFeePercent: 0.1,
+        sellExchange: "Bybit",
+        sellBidPrice: 80400,
+        sellTakerFeePercent: 0.1,
+        networkFeeUsd: 1,
+        slippagePercent: 0.05
+      });
+      const spreadPassed = testSpread.isArbitrage && testSpread.netProfitUsd > 0 && testSpread.grossSpreadPercent === 0.5;
+      testResults.push({
+        category: "Crypto Arbitrage Engine",
+        testName: "Gross Spread & Net Profit Calculation After All Fees",
+        passed: spreadPassed,
+        details: `Gross Spread: +${testSpread.grossSpreadPercent}%, Net Profit: $${testSpread.netProfitUsd} (Net ROI: ${testSpread.netRoiPercent}%)`
+      });
+      const unprofitableSpread = calculateCryptoArbitrage({
+        pair: "BTC/USDT",
+        capitalUsd: 1e3,
+        buyExchange: "Binance",
+        buyAskPrice: 8e4,
+        buyTakerFeePercent: 0.1,
+        sellExchange: "Bybit",
+        sellBidPrice: 80050,
+        // only $50 spread (~0.06%)
+        sellTakerFeePercent: 0.1,
+        networkFeeUsd: 1,
+        slippagePercent: 0.05
+      });
+      const unprofPassed = !unprofitableSpread.isArbitrage && unprofitableSpread.warnings.length > 0;
+      testResults.push({
+        category: "Crypto Arbitrage Engine",
+        testName: "Breakeven Spread Enforcement (Fee & Slippage Protection)",
+        passed: unprofPassed,
+        details: `Properly flagged insufficient spread (+${unprofitableSpread.grossSpreadPercent}% < Breakeven ${unprofitableSpread.breakevenSpreadPercent}%)`
+      });
+      const invalidPrice = calculateCryptoArbitrage({
+        pair: "BTC/USDT",
+        capitalUsd: 1e3,
+        buyExchange: "Binance",
+        buyAskPrice: 0,
+        buyTakerFeePercent: 0.1,
+        sellExchange: "Bybit",
+        sellBidPrice: 8e4,
+        sellTakerFeePercent: 0.1,
+        networkFeeUsd: 1,
+        slippagePercent: 0.05
+      });
+      testResults.push({
+        category: "Validation",
+        testName: "Reject Non-Positive Asset Prices (<= 0)",
+        passed: !invalidPrice.isArbitrage && invalidPrice.warnings.length > 0,
+        details: "Zero and negative coin prices safely rejected."
+      });
+      try {
+        const normalYearly = getAuthoritativePlanPrice("normal", "yearly");
+        const proYearly = getAuthoritativePlanPrice("pro", "yearly");
+        const discountCorrect = normalYearly.priceUsd === 162 && normalYearly.discountUsd === 18 && proYearly.priceUsd === 378 && proYearly.discountUsd === 42;
+        testResults.push({
+          category: "Subscription Engine",
+          testName: "Authoritative Pricing & 10% Annual Discount ($162 & $378)",
+          passed: discountCorrect,
+          details: "Normal: $162 (Save $18), Pro: $378 (Save $42)"
+        });
+      } catch (err) {
+        testResults.push({
+          category: "Subscription Engine",
+          testName: "Pricing Verification",
+          passed: false,
+          details: err.message
+        });
+      }
+      const initialExchanges = ["binance", "bybit", "okx"];
+      const pings = await Promise.all(initialExchanges.map(async (id) => ({ id, ...await pingExchange(id) })));
+      const reachable = pings.filter((p) => p.ok).length;
+      testResults.push({
+        category: "Exchange Integrations",
+        testName: "Binance, Bybit & OKX Live Ticker Connectivity",
+        passed: reachable === pings.length,
+        details: pings.map((p) => `${EXCHANGES_REGISTRY[p.id]?.name || p.id}: ${p.ok ? `OK (${p.latencyMs}ms)` : `FAILED${p.error ? ` - ${p.error}` : ""}`}`).join(" \xB7 ")
+      });
+      const scoreTest = calculateAirdropScore({
+        vcFundingUsdMillions: 225,
+        tier1VCCount: 3,
+        hasActiveTestnet: true,
+        tvlOrVolumeEstimateUsdMillions: 450,
+        costIsFree: true,
+        hasClearTasks: true,
+        hasSybilProtection: true,
+        smartContractRiskLevel: "low"
+      });
+      const scoreValid = scoreTest.totalScore >= 90 && scoreTest.credibility > 0 && scoreTest.ecosystem > 0 && scoreTest.accessibility === 20;
+      testResults.push({
+        category: "Airdrop & Waves Engine",
+        testName: "Transparent Opportunity Scoring & Weight Breakdown",
+        passed: scoreValid,
+        details: `Score: ${scoreTest.totalScore}/100 (Credibility: ${scoreTest.credibility}, Ecosystem: ${scoreTest.ecosystem}, Free Testnet Accessibility: ${scoreTest.accessibility})`
+      });
+      try {
+        const testUserId = "test_runner_user_99";
+        removeTrackedAirdrop(testUserId, "monad-l1-testnet");
+        const toggleResult = toggleAirdropTask(testUserId, "monad-l1-testnet", "mon-task-1");
+        const taskTrackingPassed = toggleResult.userTracking.completedTaskIds.includes("mon-task-1") && toggleResult.progressPercent > 0;
+        testResults.push({
+          category: "Airdrop & Waves Engine",
+          testName: "Task Checklist Progress & User Participation Persistence",
+          passed: taskTrackingPassed,
+          details: `Progress computed: ${toggleResult.progressPercent}% with status "${toggleResult.userTracking.status}"`
+        });
+      } catch (err) {
+        testResults.push({
+          category: "Airdrop & Waves Engine",
+          testName: "Task Checklist Progress & User Participation Persistence",
+          passed: false,
+          details: err.message
+        });
+      }
+      try {
+        const testRewardsUserId = "test_runner_streak_user_101";
+        resetTestUserRewards(testRewardsUserId);
+        setTestUserRewardsState(testRewardsUserId, {
+          diamondBalance: 100,
+          currentStreak: 0,
+          longestStreak: 0,
+          lastCheckInDate: null
+        });
+        const now = /* @__PURE__ */ new Date();
+        const claim1 = claimDailyCheckIn(testRewardsUserId, now);
+        const day1Passed = claim1.newStreak === 1 && claim1.diamondsAwarded === 10;
+        let duplicateRejected = false;
+        try {
+          claimDailyCheckIn(testRewardsUserId, now);
+        } catch {
+          duplicateRejected = true;
+        }
+        const yesterday = new Date(now.getTime() - 864e5);
+        setTestUserRewardsState(testRewardsUserId, {
+          diamondBalance: claim1.newBalance,
+          currentStreak: 1,
+          longestStreak: 1,
+          lastCheckInDate: getYesterdayUtcDate(now)
+        });
+        const claim2 = claimDailyCheckIn(testRewardsUserId, now);
+        const day2Passed = claim2.newStreak === 2 && claim2.diamondsAwarded === 15 && claim2.streakBonus === 5;
+        const threeDaysAgoStr = new Date(now.getTime() - 3 * 864e5).toISOString().split("T")[0];
+        setTestUserRewardsState(testRewardsUserId, {
+          diamondBalance: claim2.newBalance,
+          currentStreak: 5,
+          longestStreak: 5,
+          lastCheckInDate: threeDaysAgoStr
+        });
+        const claimReset = claimDailyCheckIn(testRewardsUserId, now);
+        const resetPassed = claimReset.newStreak === 1 && claimReset.diamondsAwarded === 10;
+        const streakSuitePassed = day1Passed && duplicateRejected && day2Passed && resetPassed;
+        testResults.push({
+          category: "Daily Rewards & Diamonds",
+          testName: "Daily Check-in Streak Progression & Server UTC Calendar Boundary",
+          passed: streakSuitePassed,
+          details: `Day 1 (+10), Duplicate Blocked (Strict 1/day), Day 2 Consecutive (+15 with streak bonus), Missed Day Gap Reset (= 1).`
+        });
+      } catch (err) {
+        testResults.push({
+          category: "Daily Rewards & Diamonds",
+          testName: "Daily Check-in Streak Progression & Server UTC Calendar Boundary",
+          passed: false,
+          details: err.message
+        });
+      }
+      try {
+        const testWalletUserId = "test_runner_wallet_user_202";
+        resetTestUserRewards(testWalletUserId);
+        setTestUserRewardsState(testWalletUserId, {
+          diamondBalance: 150,
+          currentStreak: 0,
+          longestStreak: 0,
+          lastCheckInDate: null
+        });
+        let uncompletedRejected = false;
+        try {
+          claimDailyTaskReward(testWalletUserId, "task_market_summary");
+        } catch {
+          uncompletedRejected = true;
+        }
+        recordTaskCompletion(testWalletUserId, "task_market_summary");
+        const taskClaim = claimDailyTaskReward(testWalletUserId, "task_market_summary");
+        const taskClaimPassed = taskClaim.diamondsAwarded === 15 && taskClaim.newBalance === 165;
+        let duplicateTaskRejected = false;
+        try {
+          claimDailyTaskReward(testWalletUserId, "task_market_summary");
+        } catch {
+          duplicateTaskRejected = true;
+        }
+        const quizResult = verifyAndCompleteQuiz(testWalletUserId, "opt_b");
+        const quizPassed = quizResult.success;
+        const walletSuitePassed = uncompletedRejected && taskClaimPassed && duplicateTaskRejected && quizPassed;
+        testResults.push({
+          category: "Daily Rewards & Diamonds",
+          testName: "Diamond Wallet Balance Integrity, Task Verification & Anti-Spam Limits",
+          passed: walletSuitePassed,
+          details: `Prerequisite Action Required (Passed), Task Award (+15 Diamonds), Duplicate Task Claim Blocked, Micro-Quiz Verified.`
+        });
+      } catch (err) {
+        testResults.push({
+          category: "Daily Rewards & Diamonds",
+          testName: "Diamond Wallet Balance Integrity, Task Verification & Anti-Spam Limits",
+          passed: false,
+          details: err.message
+        });
+      }
+      const totalPassed = testResults.filter((t) => t.passed).length;
+      res.json({
+        testsPassed: totalPassed,
+        totalTests: testResults.length,
+        allPassed: totalPassed === testResults.length,
+        results: testResults
+      });
+    });
+    app.post("/api/provider/config", adminMiddleware, (req, res) => {
+      const { apiKey } = req.body;
+      setProviderApiKey(apiKey || "");
+      res.json({ status: providerConfig.status, providerName: providerConfig.providerName });
+    });
+    app.use("/api", (req, res) => {
+      res.status(404).json({ error: `No such API endpoint: ${req.method} ${req.originalUrl.split("?")[0]}` });
+    });
+    app.use((err, req, res, _next) => {
+      if (err?.type === "entity.parse.failed") {
+        if (!res.headersSent) res.status(400).json({ error: "Request body is not valid JSON" });
+        return;
+      }
+      if (err?.type === "entity.too.large") {
+        if (!res.headersSent) res.status(413).json({ error: "Request body is too large" });
+        return;
+      }
+      sendServerError(res, err);
+    });
+    if (!process.env.VERCEL) {
+      startServer();
+    }
+    server_default = app;
+  }
+});
+
+// apps/api/src/vercel-entry.ts
+var appPromise;
+async function handler(req, res) {
+  try {
+    appPromise ??= Promise.resolve().then(() => (init_server(), server_exports)).then((m) => m.default);
+    const app2 = await appPromise;
+    return app2(req, res);
+  } catch (err) {
+    appPromise = void 0;
+    console.error("[boot] server failed to start:", err);
+    res.statusCode = 500;
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        error: "The API failed to start on this deployment.",
+        detail: String(err?.message || err).slice(0, 600)
+      })
+    );
+  }
+}
+export {
+  handler as default
+};
