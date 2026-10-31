@@ -260,12 +260,12 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
   return (
     <div className="space-y-4">
       {/* Overview & Security Banner with Dark Gold Glassmorphism */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-[#171E2B] border border-[#2A3445] shadow-xl shadow-black/20 relative overflow-hidden">
+      <div className="p-4 sm:p-5 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] shadow-xl shadow-black/20 relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[#F5C542] uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#F5C542]" />
+              <span className="text-[11px] font-bold text-[#FFC107] uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
                 Crypto Alpha & Waves Radar
               </span>
               <span className="text-[11px] text-[#A4ADBC]">
@@ -283,25 +283,25 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setIsSecurityModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] text-[#F5C542] border border-[#2A3445] hover:border-[#F5C542]/40 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
+              className="px-3.5 py-2 rounded-xl bg-[#363639] hover:bg-[#3F3F42] text-[#FFC107] border border-[#3F3F42] hover:border-[#FFC107]/40 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
             >
-              <ShieldAlert className="w-4 h-4 text-[#F5C542]" />
+              <ShieldAlert className="w-4 h-4 text-[#FFC107]" />
               Security Shield
             </button>
             <button
               onClick={fetchAirdropsData}
               disabled={loading}
-              className="p-2 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#2A3445] transition"
+              className="p-2 rounded-xl bg-[#363639] hover:bg-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#3F3F42] transition"
               title="Refresh Airdrops"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#F5C542]' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#FFC107]' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Portfolio Stats Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 mt-3 border-t border-[#2A3445]">
-          <div className="p-2.5 rounded-xl bg-[#111722]/80 border border-[#2A3445]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 mt-3 border-t border-[#3F3F42]">
+          <div className="p-2.5 rounded-xl bg-[#232325]/80 border border-[#3F3F42]">
             <div className="text-[10px] font-medium text-[#A4ADBC] uppercase tracking-wider">
               Active Waves
             </div>
@@ -309,7 +309,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               {portfolio.activeCount} <span className="text-xs font-normal text-[#707B8D]">farming</span>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-[#111722]/80 border border-[#2A3445]">
+          <div className="p-2.5 rounded-xl bg-[#232325]/80 border border-[#3F3F42]">
             <div className="text-[10px] font-medium text-[#A4ADBC] uppercase tracking-wider">
               Tasks Completed
             </div>
@@ -317,15 +317,15 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               {portfolio.totalTasksCompleted} <span className="text-xs font-normal text-[#707B8D]">done</span>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-[#111722]/80 border border-[#2A3445]">
+          <div className="p-2.5 rounded-xl bg-[#232325]/80 border border-[#3F3F42]">
             <div className="text-[10px] font-medium text-[#A4ADBC] uppercase tracking-wider">
               Claimed Airdrops
             </div>
-            <div className="text-base sm:text-lg font-bold text-[#F5C542] mt-0.5 tabular-nums">
+            <div className="text-base sm:text-lg font-bold text-[#FFC107] mt-0.5 tabular-nums">
               {portfolio.claimedCount} <span className="text-xs font-normal text-[#707B8D]">received</span>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-[#111722]/80 border border-[#2A3445]">
+          <div className="p-2.5 rounded-xl bg-[#232325]/80 border border-[#3F3F42]">
             <div className="text-[10px] font-medium text-[#A4ADBC] uppercase tracking-wider">
               Recorded Rewards
             </div>
@@ -337,7 +337,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="space-y-3 bg-[#171E2B] border border-[#2A3445] p-3 sm:p-4 rounded-2xl shadow-lg">
+      <div className="space-y-3 bg-[#2C2C2E] border border-[#3F3F42] p-3 sm:p-4 rounded-2xl shadow-lg">
         {/* Top Filter Row: Search & Dropdowns */}
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
@@ -347,7 +347,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               placeholder="Search by project, network, or VC backer..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#F5C542] transition"
+              className="w-full pl-9 pr-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107] transition"
             />
           </div>
 
@@ -355,10 +355,10 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
             <select
               value={selectedNetwork}
               onChange={(e) => setSelectedNetwork(e.target.value)}
-              className="px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-xs text-[#F5F7FA] focus:outline-none focus:border-[#F5C542]"
+              className="px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
             >
               {NETWORKS.map((net) => (
-                <option key={net} value={net} className="bg-[#1D2635] text-[#F5F7FA]">
+                <option key={net} value={net} className="bg-[#363639] text-[#F5F7FA]">
                   {net}
                 </option>
               ))}
@@ -367,11 +367,11 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
             <select
               value={selectedRisk}
               onChange={(e) => setSelectedRisk(e.target.value)}
-              className="px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-xs text-[#F5F7FA] focus:outline-none focus:border-[#F5C542]"
+              className="px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
             >
-              <option value="all" className="bg-[#1D2635] text-[#F5F7FA]">All Risk Levels</option>
-              <option value="low" className="bg-[#1D2635] text-[#F5F7FA]">Low Risk Only</option>
-              <option value="medium" className="bg-[#1D2635] text-[#F5F7FA]">Medium Risk</option>
+              <option value="all" className="bg-[#363639] text-[#F5F7FA]">All Risk Levels</option>
+              <option value="low" className="bg-[#363639] text-[#F5F7FA]">Low Risk Only</option>
+              <option value="medium" className="bg-[#363639] text-[#F5F7FA]">Medium Risk</option>
             </select>
           </div>
         </div>
@@ -386,8 +386,8 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3 py-1.5 rounded-xl whitespace-nowrap font-medium transition ${
                   isSelected
-                    ? 'bg-[#F5C542] text-[#0B0E14] font-bold shadow-md shadow-[#F5C542]/20'
-                    : 'bg-[#1D2635] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#2A3445]'
+                    ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
+                    : 'bg-[#363639] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#3F3F42]'
                 }`}
               >
                 {cat.label}
@@ -397,13 +397,13 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
         </div>
 
         {/* Status Sub-tabs */}
-        <div className="pt-2 border-t border-[#2A3445] flex items-center justify-between text-xs">
+        <div className="pt-2 border-t border-[#3F3F42] flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setActiveStatusTab('all')}
               className={`px-2.5 py-1 rounded-lg font-medium transition ${
                 activeStatusTab === 'all'
-                  ? 'bg-[#1D2635] text-[#F5C542] border border-[#F5C542]/30 font-semibold'
+                  ? 'bg-[#363639] text-[#FFC107] border border-[#FFC107]/30 font-semibold'
                   : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
               }`}
             >
@@ -413,7 +413,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               onClick={() => setActiveStatusTab('active')}
               className={`px-2.5 py-1 rounded-lg font-medium transition ${
                 activeStatusTab === 'active'
-                  ? 'bg-[#1D2635] text-[#31C48D] border border-[#31C48D]/30 font-semibold'
+                  ? 'bg-[#363639] text-[#31C48D] border border-[#31C48D]/30 font-semibold'
                   : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
               }`}
             >
@@ -423,7 +423,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               onClick={() => setActiveStatusTab('tracked')}
               className={`px-2.5 py-1 rounded-lg font-medium transition ${
                 activeStatusTab === 'tracked'
-                  ? 'bg-[#1D2635] text-[#F5C542] border border-[#F5C542]/30 font-semibold'
+                  ? 'bg-[#363639] text-[#FFC107] border border-[#FFC107]/30 font-semibold'
                   : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
               }`}
             >
@@ -433,7 +433,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               onClick={() => setActiveStatusTab('claimed')}
               className={`px-2.5 py-1 rounded-lg font-medium transition ${
                 activeStatusTab === 'claimed'
-                  ? 'bg-[#1D2635] text-[#63A7F5] border border-[#63A7F5]/30 font-semibold'
+                  ? 'bg-[#363639] text-[#63A7F5] border border-[#63A7F5]/30 font-semibold'
                   : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
               }`}
             >
@@ -450,11 +450,11 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       {/* Airdrops List */}
       {loading ? (
         <div className="p-12 text-center space-y-3">
-          <RefreshCw className="w-8 h-8 text-[#F5C542] animate-spin mx-auto" />
+          <RefreshCw className="w-8 h-8 text-[#FFC107] animate-spin mx-auto" />
           <p className="text-xs text-[#A4ADBC]">Verifying live airdrop sources & testnet waves...</p>
         </div>
       ) : filteredAirdrops.length === 0 ? (
-        <div className="p-10 rounded-2xl bg-[#171E2B] border border-[#2A3445] text-center space-y-3 shadow-md">
+        <div className="p-10 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] text-center space-y-3 shadow-md">
           <AlertTriangle className="w-8 h-8 text-[#F0A83E] mx-auto" />
           <h3 className="font-bold text-[#F5F7FA] text-sm">No Matching Airdrop Opportunities</h3>
           <p className="text-xs text-[#A4ADBC] max-w-sm mx-auto">
@@ -468,7 +468,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               setActiveStatusTab('all');
               setSearchQuery('');
             }}
-            className="px-4 py-2 rounded-xl bg-[#1D2635] text-[#F5F7FA] border border-[#2A3445] text-xs font-semibold hover:border-[#F5C542]/40 transition"
+            className="px-4 py-2 rounded-xl bg-[#363639] text-[#F5F7FA] border border-[#3F3F42] text-xs font-semibold hover:border-[#FFC107]/40 transition"
           >
             Reset All Filters
           </button>
@@ -489,13 +489,13 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
             return (
               <div
                 key={airdrop.id}
-                className="p-4 rounded-2xl bg-[#171E2B] border border-[#2A3445] hover:border-[#F5C542]/40 transition-all flex flex-col justify-between space-y-3 group shadow-md"
+                className="p-4 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 transition-all flex flex-col justify-between space-y-3 group shadow-md"
               >
                 {/* Card Top: Network, Badge, Score */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1D2635] text-[#F5F7FA] border border-[#2A3445]">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#363639] text-[#F5F7FA] border border-[#3F3F42]">
                         {airdrop.network}
                       </span>
 
@@ -524,20 +524,20 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                     </div>
 
                     {/* Opp Score Pill */}
-                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1D2635] border border-[#2A3445]">
+                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#363639] border border-[#3F3F42]">
                       <span className="text-[10px] text-[#A4ADBC]">Score</span>
-                      <span className="text-xs font-bold text-[#F5C542] font-mono tabular-nums">{airdrop.score}</span>
+                      <span className="text-xs font-bold text-[#FFC107] font-mono tabular-nums">{airdrop.score}</span>
                     </div>
                   </div>
 
                   {/* Title & Symbol */}
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-[#F5F7FA] group-hover:text-[#F5C542] transition">
+                      <h3 className="text-base font-bold text-[#F5F7FA] group-hover:text-[#FFC107] transition">
                         {airdrop.name}
                       </h3>
                       {airdrop.symbol && (
-                        <span className="text-xs font-mono px-1.5 py-0.2 rounded bg-[#F5C542]/10 text-[#F5C542] border border-[#F5C542]/20 font-bold">
+                        <span className="text-xs font-mono px-1.5 py-0.2 rounded bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/20 font-bold">
                           ${airdrop.symbol}
                         </span>
                       )}
@@ -549,7 +549,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                 </div>
 
                 {/* Key Metrics Grid */}
-                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#111722]/80 border border-[#2A3445] text-[11px]">
+                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#232325]/80 border border-[#3F3F42] text-[11px]">
                   <div>
                     <div className="text-[#707B8D]">Capital</div>
                     <div className="font-semibold text-[#F5F7FA] truncate">{airdrop.costEstimateLabel}</div>
@@ -582,7 +582,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                     </span>
 
                     {isClaimed ? (
-                      <span className="text-[10px] font-bold text-[#F5C542] uppercase tracking-wider tabular-nums">
+                      <span className="text-[10px] font-bold text-[#FFC107] uppercase tracking-wider tabular-nums">
                         Claimed (${userTracking?.claimedReward?.estimatedValueUsd || 0})
                       </span>
                     ) : isFarming ? (
@@ -591,11 +591,11 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                         Active Farming
                       </span>
                     ) : isBookmarked ? (
-                      <span className="text-[10px] font-medium text-[#F5C542]">Bookmarked</span>
+                      <span className="text-[10px] font-medium text-[#FFC107]">Bookmarked</span>
                     ) : null}
                   </div>
 
-                  <div className="w-full bg-[#111722] h-1.5 rounded-full overflow-hidden border border-[#2A3445]">
+                  <div className="w-full bg-[#232325] h-1.5 rounded-full overflow-hidden border border-[#3F3F42]">
                     <div
                       className="bg-[#31C48D] h-full transition-all duration-300"
                       style={{ width: `${progress}%` }}
@@ -604,7 +604,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                 </div>
 
                 {/* Card Actions */}
-                <div className="pt-2 border-t border-[#2A3445] flex items-center justify-between gap-2">
+                <div className="pt-2 border-t border-[#3F3F42] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() =>
@@ -617,8 +617,8 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                         isFarming
                           ? 'bg-[#31C48D]/15 text-[#31C48D] border border-[#31C48D]/40'
                           : isBookmarked
-                          ? 'bg-[#F5C542]/15 text-[#F5C542] border border-[#F5C542]/40'
-                          : 'bg-[#1D2635] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#2A3445]'
+                          ? 'bg-[#FFC107]/15 text-[#FFC107] border border-[#FFC107]/40'
+                          : 'bg-[#363639] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#3F3F42]'
                       }`}
                       title={isFarming ? 'Active farming' : 'Bookmark opportunity'}
                     >
@@ -630,7 +630,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                         href={airdrop.campaignUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2.5 py-1.5 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-medium border border-[#2A3445] flex items-center gap-1 transition"
+                        className="px-2.5 py-1.5 rounded-xl bg-[#363639] hover:bg-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-medium border border-[#3F3F42] flex items-center gap-1 transition"
                       >
                         Official Portal
                         <ExternalLink className="w-3 h-3 text-[#707B8D]" />
@@ -640,7 +640,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
 
                   <button
                     onClick={() => setSelectedAirdrop(airdrop)}
-                    className="px-3.5 py-1.5 rounded-xl bg-[#F5C542] hover:bg-[#DDAE2E] active:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs flex items-center gap-1 transition shadow-md shadow-[#F5C542]/20"
+                    className="px-3.5 py-1.5 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs flex items-center gap-1 transition shadow-md shadow-[#FFC107]/20"
                   >
                     Details & Checklist
                     <ChevronRight className="w-3.5 h-3.5" />

@@ -249,7 +249,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
     [password]
   );
   const strength = rules.filter((r) => r.ok).length;
-  const strengthColor = ['#2A3445', '#F16C75', '#F0A83E', '#31C48D'][strength];
+  const strengthColor = ['#3F3F42', '#F16C75', '#F0A83E', '#31C48D'][strength];
 
   // ---------- Email form ----------
   const submit = async (e: React.FormEvent) => {
@@ -292,18 +292,18 @@ export default function AuthPage({ onAuthenticated }: Props) {
   };
 
   const inputCls =
-    'w-full bg-[#0B0E14] border border-[#2A3445] focus:border-[#F5C542] focus:ring-1 focus:ring-[#F5C542]/40 outline-none rounded-xl pl-10 pr-3 py-2.5 text-sm text-[#F5F7FA] placeholder:text-[#707B8D] transition-colors';
+    'w-full bg-[#1A1A1A] border border-[#3F3F42] focus:border-[#FFC107] focus:ring-1 focus:ring-[#FFC107]/40 outline-none rounded-xl pl-10 pr-3 py-2.5 text-sm text-[#F5F7FA] placeholder:text-[#707B8D] transition-colors';
 
   const googleUnavailable = providers !== null && !providers.google.enabled;
   const appleUnavailable = providers !== null && !providers.apple.enabled;
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-[#F5F7FA] font-sans flex selection:bg-[#F5C542]/20 selection:text-[#F5C542]">
+    <div className="min-h-screen bg-[#1A1A1A] text-[#F5F7FA] font-sans flex selection:bg-[#FFC107]/20 selection:text-[#FFC107]">
       {/* ---------- Brand panel (desktop) ---------- */}
-      <aside className="hidden lg:flex flex-col justify-between w-[46%] relative overflow-hidden p-12 bg-gradient-to-br from-[#171E2B] via-[#111722] to-[#0B0E14] border-r border-[#2A3445]">
-        <div className="absolute -top-32 -left-32 w-[28rem] h-[28rem] rounded-full bg-[#F5C542]/10 blur-3xl" aria-hidden />
+      <aside className="hidden lg:flex flex-col justify-between w-[46%] relative overflow-hidden p-12 bg-gradient-to-br from-[#2C2C2E] via-[#232325] to-[#1A1A1A] border-r border-[#3F3F42]">
+        <div className="absolute -top-32 -left-32 w-[28rem] h-[28rem] rounded-full bg-[#FFC107]/10 blur-3xl" aria-hidden />
         <div className="relative flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/35 flex items-center justify-center text-[#F5C542]">
+          <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/35 flex items-center justify-center text-[#FFC107]">
             <TrendingUp className="w-5 h-5" />
           </div>
           <span className="font-extrabold tracking-tight text-lg">Arbitrage Finder Pro</span>
@@ -312,7 +312,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
         <div className="relative space-y-8 max-w-md">
           <div className="space-y-3">
             <h1 className="text-4xl font-extrabold tracking-tight leading-tight">
-              See the spread <span className="text-[#F5C542]">before</span> it closes.
+              See the spread <span className="text-[#FFC107]">before</span> it closes.
             </h1>
             <p className="text-[#A4ADBC] leading-relaxed">
               Real-time cross-exchange crypto arbitrage with every fee, withdrawal cost and slippage already deducted, so the
@@ -328,7 +328,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
               { icon: Gift, title: 'Airdrops & daily rewards', body: 'Verified airdrop tracker plus a daily check-in streak.' },
             ].map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-3">
-                <div className="mt-0.5 w-8 h-8 shrink-0 rounded-lg bg-[#F5C542]/10 border border-[#F5C542]/25 flex items-center justify-center text-[#F5C542]">
+                <div className="mt-0.5 w-8 h-8 shrink-0 rounded-lg bg-[#FFC107]/10 border border-[#FFC107]/25 flex items-center justify-center text-[#FFC107]">
                   <Icon className="w-4 h-4" />
                 </div>
                 <div>
@@ -350,15 +350,15 @@ export default function AuthPage({ onAuthenticated }: Props) {
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[420px] space-y-6">
           <div className="lg:hidden flex items-center justify-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/35 flex items-center justify-center text-[#F5C542]">
+            <div className="w-9 h-9 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/35 flex items-center justify-center text-[#FFC107]">
               <TrendingUp className="w-[18px] h-[18px]" />
             </div>
             <span className="font-extrabold tracking-tight">Arbitrage Finder Pro</span>
           </div>
 
-          <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-6 sm:p-7 shadow-2xl shadow-black/30 space-y-5">
+          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-6 sm:p-7 shadow-2xl shadow-black/30 space-y-5">
             {/* Tabs */}
-            <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 p-1 bg-[#0B0E14] border border-[#2A3445] rounded-xl">
+            <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 p-1 bg-[#1A1A1A] border border-[#3F3F42] rounded-xl">
               {(['signin', 'signup'] as Mode[]).map((m) => (
                 <button
                   key={m}
@@ -367,7 +367,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                   type="button"
                   onClick={() => switchMode(m)}
                   className={`py-2 text-sm font-semibold rounded-lg transition-all ${
-                    mode === m ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                    mode === m ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
                   }`}
                 >
                   {m === 'signin' ? 'Sign in' : 'Create account'}
@@ -390,8 +390,8 @@ export default function AuthPage({ onAuthenticated }: Props) {
                 <div className="relative">
                   <div ref={googleBtnRef} className="flex justify-center min-h-[44px]" />
                   {busy === 'google' && (
-                    <div className="absolute inset-0 bg-[#171E2B]/80 rounded-full flex items-center justify-center">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#F5C542]" />
+                    <div className="absolute inset-0 bg-[#2C2C2E]/80 rounded-full flex items-center justify-center">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#FFC107]" />
                     </div>
                   )}
                 </div>
@@ -400,7 +400,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                   type="button"
                   disabled
                   title={googleUnavailable ? 'Google sign-in is not configured on this server (GOOGLE_CLIENT_ID)' : undefined}
-                  className="w-full h-11 rounded-full border border-[#2A3445] bg-[#1D2635] text-[#707B8D] text-sm font-medium flex items-center justify-center gap-2.5 cursor-not-allowed"
+                  className="w-full h-11 rounded-full border border-[#3F3F42] bg-[#363639] text-[#707B8D] text-sm font-medium flex items-center justify-center gap-2.5 cursor-not-allowed"
                 >
                   <GoogleLogo /> {mode === 'signup' ? 'Sign up' : 'Sign in'} with Google
                 </button>
@@ -414,7 +414,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                 className={`w-full h-11 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                   providers?.apple.enabled
                     ? 'bg-white text-black hover:bg-[#E8EAED] disabled:opacity-60'
-                    : 'border border-[#2A3445] bg-[#1D2635] text-[#707B8D] cursor-not-allowed'
+                    : 'border border-[#3F3F42] bg-[#363639] text-[#707B8D] cursor-not-allowed'
                 }`}
               >
                 {busy === 'apple' ? <Loader2 className="w-4 h-4 animate-spin" /> : <AppleLogo />}
@@ -433,9 +433,9 @@ export default function AuthPage({ onAuthenticated }: Props) {
             </div>
 
             <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[#707B8D]">
-              <span className="flex-1 h-px bg-[#2A3445]" />
+              <span className="flex-1 h-px bg-[#3F3F42]" />
               or with email
-              <span className="flex-1 h-px bg-[#2A3445]" />
+              <span className="flex-1 h-px bg-[#3F3F42]" />
             </div>
 
             {/* Email form */}
@@ -508,7 +508,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                   <div className="mt-2.5 space-y-2">
                     <div className="flex gap-1" aria-hidden>
                       {[0, 1, 2].map((i) => (
-                        <span key={i} className="h-1 flex-1 rounded-full transition-colors" style={{ background: i < strength ? strengthColor : '#2A3445' }} />
+                        <span key={i} className="h-1 flex-1 rounded-full transition-colors" style={{ background: i < strength ? strengthColor : '#3F3F42' }} />
                       ))}
                     </div>
                     <ul className="grid grid-cols-1 gap-1">
@@ -547,7 +547,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                       type="checkbox"
                       checked={acceptTerms}
                       onChange={(e) => setAcceptTerms(e.target.checked)}
-                      className="mt-0.5 accent-[#F5C542]"
+                      className="mt-0.5 accent-[#FFC107]"
                     />
                     <span>
                       I understand arbitrage carries risk and displayed profits are estimates, and I agree to the Terms of Service and
@@ -569,7 +569,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
               <button
                 type="submit"
                 disabled={busy !== null}
-                className="w-full h-11 bg-[#F5C542] hover:bg-[#DDAE2E] active:bg-[#DDAE2E] text-[#0B0E14] font-bold text-sm rounded-xl transition-all shadow-md shadow-[#F5C542]/20 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full h-11 bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-bold text-sm rounded-xl transition-all shadow-md shadow-[#FFC107]/20 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {busy === 'form' && <Loader2 className="w-4 h-4 animate-spin" />}
                 {mode === 'signin' ? 'Sign in' : 'Create account'}
@@ -578,7 +578,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
 
             <p className="text-center text-[13px] text-[#A4ADBC]">
               {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-              <button type="button" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="text-[#F5C542] font-semibold hover:underline">
+              <button type="button" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="text-[#FFC107] font-semibold hover:underline">
                 {mode === 'signin' ? 'Create one' : 'Sign in'}
               </button>
             </p>

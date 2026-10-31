@@ -52,11 +52,11 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
         role="dialog"
         aria-label="Exchange signup links"
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-md max-h-[85vh] flex flex-col bg-[#111722] border border-[#2A3445] rounded-t-3xl sm:rounded-3xl shadow-2xl"
+        className="w-full max-w-md max-h-[85vh] flex flex-col bg-[#232325] border border-[#3F3F42] rounded-t-3xl sm:rounded-3xl shadow-2xl"
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#2A3445]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#3F3F42]">
           <div className="flex items-center gap-2 text-sm font-bold text-[#F5F7FA]">
-            <Link2 className="w-4 h-4 text-[#F5C542]" /> Exchange signup links
+            <Link2 className="w-4 h-4 text-[#FFC107]" /> Exchange signup links
           </div>
           <button onClick={onClose} aria-label="Close" className="p-1.5 text-[#A4ADBC] hover:text-[#F5F7FA]">
             <X className="w-4 h-4" />
@@ -74,7 +74,7 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search exchanges…"
-              className="w-full bg-[#1D2635] border border-[#2A3445] rounded-2xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#F5C542]"
+              className="w-full bg-[#363639] border border-[#3F3F42] rounded-2xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
             />
           </div>
         </div>
@@ -84,7 +84,7 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
           {error && <div className="text-xs text-[#F0A83E] text-center py-6">{error}</div>}
           {!loading && !error && shown.length === 0 && <div className="text-xs text-[#A4ADBC] text-center py-6">No exchanges match.</div>}
           {shown.map(l => (
-            <div key={l.id} className="flex items-center justify-between gap-3 bg-[#171E2B] border border-[#2A3445] rounded-2xl px-3 py-2.5">
+            <div key={l.id} className="flex items-center justify-between gap-3 bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl px-3 py-2.5">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[#F5F7FA] truncate">{l.name}</div>
                 {l.active && <div className="text-[10px] text-[#31C48D]">Scanned live</div>}
@@ -93,7 +93,7 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
                 href={l.url}
                 target="_blank"
                 rel={`noopener noreferrer${l.isReferral ? ' sponsored' : ''}`}
-                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] text-xs font-bold transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] text-xs font-bold transition-colors"
               >
                 Sign up <ExternalLink className="w-3.5 h-3.5" />
               </a>
@@ -102,7 +102,7 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
         </div>
 
         {hasReferrals && (
-          <div className="px-4 py-2.5 border-t border-[#2A3445] text-[10px] text-[#707B8D]">
+          <div className="px-4 py-2.5 border-t border-[#3F3F42] text-[10px] text-[#707B8D]">
             Some of these are referral links. If you register through them we may earn a commission, at no extra cost to you.
           </div>
         )}

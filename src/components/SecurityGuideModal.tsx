@@ -10,10 +10,10 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl shadow-black/80 max-h-[90vh] flex flex-col text-[#F5F7FA]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-150">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl shadow-black/80 max-h-[90vh] flex flex-col text-[#F5F7FA]">
         {/* Modal Header */}
-        <div className="p-4 bg-[#171E2B]/95 backdrop-blur-md border-b border-[#2A3445] flex items-center justify-between">
+        <div className="p-4 bg-[#2C2C2E]/95 backdrop-blur-md border-b border-[#3F3F42] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-[#F0A83E]/15 border border-[#F0A83E]/30 text-[#F0A83E]">
               <ShieldAlert className="w-5 h-5" />
@@ -25,7 +25,7 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition"
+            className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -43,7 +43,7 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
 
           {/* Key Guidelines */}
           <div className="space-y-3">
-            <div className="p-3.5 rounded-2xl bg-[#111722] border border-[#2A3445] flex gap-3">
+            <div className="p-3.5 rounded-2xl bg-[#232325] border border-[#3F3F42] flex gap-3">
               <div className="p-2 rounded-xl bg-[#31C48D]/15 text-[#31C48D] shrink-0">
                 <Lock className="w-4 h-4" />
               </div>
@@ -55,7 +55,7 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#111722] border border-[#2A3445] flex gap-3">
+            <div className="p-3.5 rounded-2xl bg-[#232325] border border-[#3F3F42] flex gap-3">
               <div className="p-2 rounded-xl bg-[#F0A83E]/15 text-[#F0A83E] shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
@@ -67,7 +67,7 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#111722] border border-[#2A3445] flex gap-3">
+            <div className="p-3.5 rounded-2xl bg-[#232325] border border-[#3F3F42] flex gap-3">
               <div className="p-2 rounded-xl bg-[#63A7F5]/15 text-[#63A7F5] shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
@@ -79,8 +79,8 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#111722] border border-[#2A3445] flex gap-3">
-              <div className="p-2 rounded-xl bg-[#F5C542]/15 text-[#F5C542] shrink-0">
+            <div className="p-3.5 rounded-2xl bg-[#232325] border border-[#3F3F42] flex gap-3">
+              <div className="p-2 rounded-xl bg-[#FFC107]/15 text-[#FFC107] shrink-0">
                 <ExternalLink className="w-4 h-4" />
               </div>
               <div>
@@ -92,16 +92,16 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[#1D2635] border border-[#2A3445] text-xs text-[#A4ADBC]">
+          <div className="p-3 rounded-2xl bg-[#363639] border border-[#3F3F42] text-xs text-[#A4ADBC]">
             <span className="font-semibold text-[#F5F7FA]">Disclaimer:</span> Arbitrage Finder Pro provides curated research and verified project links. Airdrops are speculative and never guaranteed. Never risk funds you cannot afford to lose.
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-[#111722] border-t border-[#2A3445] flex justify-end">
+        <div className="p-4 bg-[#232325] border-t border-[#3F3F42] flex justify-end">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs transition shadow-lg shadow-[#F5C542]/20"
+            className="px-5 py-2.5 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs transition shadow-lg shadow-[#FFC107]/20"
           >
             I Understand &amp; Stay Safe
           </button>

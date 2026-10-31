@@ -67,12 +67,12 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl w-full max-w-md overflow-hidden shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-150">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl w-full max-w-md overflow-hidden shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
         {/* Header */}
-        <div className="p-4 bg-[#171E2B]/95 backdrop-blur-md border-b border-[#2A3445] flex items-center justify-between">
+        <div className="p-4 bg-[#2C2C2E]/95 backdrop-blur-md border-b border-[#3F3F42] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30 text-[#F5C542]">
+            <div className="p-2 rounded-xl bg-[#FFC107]/15 border border-[#FFC107]/30 text-[#FFC107]">
               <Gift className="w-5 h-5" />
             </div>
             <div>
@@ -82,7 +82,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition"
+            className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -107,7 +107,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
                 onChange={(e) => setTokenSymbol(e.target.value)}
                 placeholder="e.g. MON, BERA"
                 required
-                className="w-full px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-[#F5F7FA] text-xs focus:outline-none focus:border-[#F5C542]"
+                className="w-full px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-[#F5F7FA] text-xs focus:outline-none focus:border-[#FFC107]"
               />
             </div>
             <div>
@@ -122,7 +122,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
                 onChange={(e) => setTokenAmount(e.target.value)}
                 placeholder="e.g. 500"
                 required
-                className="w-full px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-[#F5F7FA] text-xs font-mono tabular-nums focus:outline-none focus:border-[#F5C542]"
+                className="w-full px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-[#F5F7FA] text-xs font-mono tabular-nums focus:outline-none focus:border-[#FFC107]"
               />
             </div>
           </div>
@@ -141,7 +141,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
                   value={estimatedValueUsd}
                   onChange={(e) => setEstimatedValueUsd(e.target.value)}
                   placeholder="250.00"
-                  className="w-full pl-7 pr-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-[#F5F7FA] text-xs font-mono tabular-nums focus:outline-none focus:border-[#F5C542]"
+                  className="w-full pl-7 pr-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-[#F5F7FA] text-xs font-mono tabular-nums focus:outline-none focus:border-[#FFC107]"
                 />
               </div>
             </div>
@@ -154,7 +154,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
                 value={claimedAt}
                 onChange={(e) => setClaimedAt(e.target.value)}
                 required
-                className="w-full px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-[#F5F7FA] text-xs focus:outline-none focus:border-[#F5C542]"
+                className="w-full px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-[#F5F7FA] text-xs focus:outline-none focus:border-[#FFC107]"
               />
             </div>
           </div>
@@ -168,7 +168,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
               value={txHash}
               onChange={(e) => setTxHash(e.target.value)}
               placeholder="0x..."
-              className="w-full px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-[#F5F7FA] text-xs font-mono focus:outline-none focus:border-[#F5C542]"
+              className="w-full px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-[#F5F7FA] text-xs font-mono focus:outline-none focus:border-[#FFC107]"
             />
           </div>
 
@@ -181,7 +181,7 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Sold 50% on DEX, holding remaining for staking rewards."
-              className="w-full px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-[#F5F7FA] text-xs focus:outline-none focus:border-[#F5C542] resize-none"
+              className="w-full px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-[#F5F7FA] text-xs focus:outline-none focus:border-[#FFC107] resize-none"
             />
           </div>
 
@@ -189,14 +189,14 @@ export const AirdropRewardModal: React.FC<AirdropRewardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-[#111722] border border-[#2A3445] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-medium transition"
+              className="px-4 py-2 rounded-xl bg-[#232325] border border-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-medium transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-xl bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50 shadow-md shadow-[#F5C542]/20"
+              className="px-5 py-2 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50 shadow-md shadow-[#FFC107]/20"
             >
               <Check className="w-3.5 h-3.5" />
               {isSubmitting ? 'Saving...' : 'Save Reward'}

@@ -104,7 +104,7 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
   const VenueBox = ({ label, v, tone }: { label: string; v: Venue; tone: string }) => {
     const link = v.type === 'dex' ? safeDexUrl(v.url) : undefined;
     return (
-      <div className="bg-[#111722] border border-[#2A3445] rounded-xl p-2 text-[11px] min-w-0">
+      <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2 text-[11px] min-w-0">
         <div className={`text-[9px] font-bold tracking-wider ${tone}`}>
           {label} · {v.type.toUpperCase()}
         </div>
@@ -112,7 +112,7 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
         <div className="font-mono text-[#A4ADBC] tabular-nums">${fmtPrice(v.priceUsd)}</div>
         {v.liquidityUsd ? <div className="text-[10px] text-[#707B8D]">Pool ${Math.round(v.liquidityUsd).toLocaleString()}</div> : null}
         {link && (
-          <a href={link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[#F5C542] font-semibold">
+          <a href={link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[#FFC107] font-semibold">
             Chart <ExternalLink className="w-3 h-3" />
           </a>
         )}
@@ -122,17 +122,17 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
 
   return (
     <div className="space-y-3.5">
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
         Compares the same token across DEX pools and against centralised exchanges. Pools must be 3+ days old, hold $50k+ liquidity and trade at
         a price close to the exchange price, which filters out most fake clones. Costs include swap fees, price impact and network gas.
       </div>
 
       <div className="flex items-center justify-between text-[11px] text-[#A4ADBC] px-1">
         <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[#F5C542]" />
+          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[#FFC107]" />
           Profitable only
         </label>
-        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[#F5C542] font-bold disabled:opacity-60">
+        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[#FFC107] font-bold disabled:opacity-60">
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           {secs === null ? 'Loading…' : `Updated ${secs}s ago`}
         </button>
@@ -146,12 +146,12 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
 
       <div className="space-y-3">
         {shown.map(o => (
-          <div key={o.id} className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-3">
+          <div key={o.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[#F5F7FA] flex items-center gap-2 flex-wrap">
                   {o.symbol}/USDT
-                  <span className="text-[10px] bg-[#111722] text-[#A4ADBC] border border-[#2A3445] px-1.5 py-0.5 rounded-lg font-mono">
+                  <span className="text-[10px] bg-[#232325] text-[#A4ADBC] border border-[#3F3F42] px-1.5 py-0.5 rounded-lg font-mono">
                     {o.kind === 'dex-dex' ? 'DEX → DEX' : 'DEX ↔ CEX'}
                   </span>
                   <span className="text-[10px] text-[#A4ADBC] capitalize">{o.chain}</span>
@@ -194,21 +194,21 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
               key={`locked-${i}`}
               type="button"
               onClick={onUpgrade}
-              className="w-full flex items-center gap-3 bg-[#171E2B] border border-[#2A3445] hover:border-[#F5C542]/40 rounded-3xl p-4 text-left transition-all"
+              className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-3xl p-4 text-left transition-all"
             >
-              <span className="w-11 h-11 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542] shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
                 <Lock className="w-5 h-5" />
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-bold text-[#F5F7FA]">Token hidden</span>
                 <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see {hidden} more DEX gap{hidden === 1 ? '' : 's'}</span>
               </span>
-              <span className="text-xs font-bold text-[#F5C542] shrink-0">Upgrade →</span>
+              <span className="text-xs font-bold text-[#FFC107] shrink-0">Upgrade →</span>
             </button>
           ))}
 
         {shown.length === 0 && !loading && !error && (
-          <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
+          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
             <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
             <div className="text-xs font-bold text-[#F5F7FA]">No profitable DEX gaps right now</div>
             <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">

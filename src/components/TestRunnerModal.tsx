@@ -38,12 +38,12 @@ export const TestRunnerModal: React.FC<TestRunnerModalProps> = ({ isOpen, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-[#2A3445] sticky top-0 bg-[#171E2B]/95 backdrop-blur-md z-10">
+        <div className="flex items-center justify-between p-5 border-b border-[#3F3F42] sticky top-0 bg-[#2C2C2E]/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/20 flex items-center justify-center text-[#F5C542]">
+            <div className="w-8 h-8 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107]">
               <Cpu className="w-4 h-4" />
             </div>
             <div>
@@ -53,14 +53,14 @@ export const TestRunnerModal: React.FC<TestRunnerModalProps> = ({ isOpen, onClos
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition-colors"
+            className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="flex items-center justify-between bg-[#111722] p-4 rounded-2xl border border-[#2A3445]">
+          <div className="flex items-center justify-between bg-[#232325] p-4 rounded-2xl border border-[#3F3F42]">
             <div>
               <div className="text-xs font-semibold text-[#F5F7FA]">QA & Math Engine Tests</div>
               <div className="text-[11px] text-[#A4ADBC] mt-0.5">
@@ -70,7 +70,7 @@ export const TestRunnerModal: React.FC<TestRunnerModalProps> = ({ isOpen, onClos
             <button
               onClick={handleRunTests}
               disabled={running}
-              className="px-4 py-2 bg-[#F5C542] hover:bg-[#DDAE2E] active:scale-95 text-[#0B0E14] font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-md shadow-[#F5C542]/20"
+              className="px-4 py-2 bg-[#FFC107] hover:bg-[#E5AC00] active:scale-95 text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
             >
               {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
               <span>{running ? 'Executing...' : 'Run All Tests'}</span>
@@ -98,7 +98,7 @@ export const TestRunnerModal: React.FC<TestRunnerModalProps> = ({ isOpen, onClos
                 {testData.results.map((t: any, idx: number) => (
                   <div
                     key={idx}
-                    className="p-3 bg-[#111722] rounded-2xl border border-[#2A3445] flex items-start gap-3"
+                    className="p-3 bg-[#232325] rounded-2xl border border-[#3F3F42] flex items-start gap-3"
                   >
                     {t.passed ? (
                       <CheckCircle2 className="w-4 h-4 text-[#31C48D] shrink-0 mt-0.5" />

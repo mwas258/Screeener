@@ -81,7 +81,7 @@ export default function InstallApp() {
     <div
       role="dialog"
       aria-label="Install Arbitrage Finder Pro"
-      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-md rounded-2xl border border-[#F5C542]/35 bg-[#111722]/90 backdrop-blur-xl shadow-2xl shadow-black/50 p-3.5 flex items-center gap-3"
+      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-md rounded-2xl border border-[#FFC107]/35 bg-[#232325]/90 backdrop-blur-xl shadow-2xl shadow-black/50 p-3.5 flex items-center gap-3"
       style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
     >
       <img src="/icons/icon-192.png" alt="" className="w-11 h-11 rounded-xl shrink-0" />
@@ -91,14 +91,14 @@ export default function InstallApp() {
           <p className="text-xs text-[#A4ADBC] mt-0.5">Install it on your phone for one-tap access, full screen.</p>
         ) : (
           <p className="text-xs text-[#A4ADBC] mt-0.5">
-            Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 text-[#F5C542]" /> Share, then <b className="text-[#F5F7FA]">Add to Home Screen</b>.
+            Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 text-[#FFC107]" /> Share, then <b className="text-[#F5F7FA]">Add to Home Screen</b>.
           </p>
         )}
       </div>
       {deferred && (
         <button
           onClick={install}
-          className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] text-sm font-bold"
+          className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] text-sm font-bold"
         >
           <Download className="w-4 h-4" /> Install
         </button>

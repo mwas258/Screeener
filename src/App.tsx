@@ -75,6 +75,9 @@ export default function App() {
   const [opportunities, setOpportunities] = useState<CryptoArbitrageOpportunity[]>([]);
   const [loadingOpps, setLoadingOpps] = useState(false);
   const [oppsError, setOppsError] = useState<string | null>(null);
+  const [freeLimit, setFreeLimit] = useState<number>(1);
+  const [homeVisible, setHomeVisible] = useState<number>(40);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [totalFound, setTotalFound] = useState(0);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -269,6 +272,8 @@ export default function App() {
         });
       }
       setTotalFound(data.totalFound ?? (data.opportunities || []).length);
+      setFreeLimit(typeof data.freeLimit === 'number' ? data.freeLimit : 1);
+      setTrialEndsAt(data.trialActive ? data.trialEndsAt ?? null : null);
       setLastSyncAt(Date.now());
       setOppsError(null);
       if (data.exchanges) {
@@ -352,7 +357,7 @@ export default function App() {
 
   // Live auto-refresh for the scanner: countdown ticks every second, pauses when the tab is hidden,
   // when you leave the scanner screen, or when you switch it off.
-  const scannerActive = Boolean(token) && activeTab === 'scanner' && autoRefresh;
+  const scannerActive = Boolean(token) && (activeTab === 'scanner' || activeTab === 'home') && autoRefresh;
   const fetchOppsRef = useRef(fetchOpportunities);
   fetchOppsRef.current = fetchOpportunities;
   const loadingOppsRef = useRef(loadingOpps);
@@ -491,117 +496,43 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-[#F5F7FA] flex flex-col font-sans selection:bg-[#F5C542]/20 selection:text-[#F5C542]">
-      {/* Top Application Bar with Dark Gold Glassmorphism */}
-      <header className="sticky top-0 z-40 bg-[#111722]/85 backdrop-blur-xl border-b border-[#2A3445] px-4 md:px-8 py-3 flex items-center justify-between gap-4">
-        {/* Brand */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="w-9 h-9 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/20 flex items-center justify-center text-[#F5C542] shadow-sm shadow-[#F5C542]/10">
+    <div className="min-h-screen bg-[#1A1A1A] text-[#F5F7FA] flex flex-col font-sans selection:bg-[#FFC107]/20 selection:text-[#FFC107]">
+      {/* Top bar: brand + diamonds only */}
+      <header className="sticky top-0 z-40 bg-[#FFC107] text-[#1A1A1A] rounded-b-[28px] px-4 md:px-8 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#1A1A1A] flex items-center justify-center text-[#FFC107] shrink-0">
             <Coins className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[#F5F7FA] text-base tracking-tight">Arbitrage Finder Pro</span>
-              <span className="text-[10px] font-bold text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/30 px-1.5 py-0.5 rounded-lg">
-                CRYPTO SPOT
-              </span>
-            </div>
-            <div className="text-[11px] text-[#A4ADBC] hidden sm:block">
-              Cross-Exchange Arbitrage (Binance, Bybit &amp; OKX Testing · 50+ Exchanges)
-            </div>
-          </div>
+          <span className="font-extrabold text-lg tracking-tight truncate">Arbitrage Finder Pro</span>
         </div>
 
-        {/* Global Controls */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Exchanges Registry Button */}
-          <button
-            onClick={() => setIsExchangesModalOpen(true)}
-            className="px-3 py-1.5 bg-[#171E2B] hover:bg-[#1D2635] active:scale-95 text-[#F5F7FA] text-xs font-semibold rounded-xl border border-[#2A3445] flex items-center gap-1.5 transition-all"
-            title="Manage 50+ Cryptocurrency Exchanges"
-          >
-            <Building2 className="w-3.5 h-3.5 text-[#F5C542]" />
-            <span className="hidden sm:inline">50+ Exchanges</span>
-          </button>
-
-          {/* Test Runner Button */}
-          <button
-            onClick={() => setIsTestRunnerOpen(true)}
-            className="px-3 py-1.5 bg-[#171E2B] hover:bg-[#1D2635] active:scale-95 text-[#F5F7FA] text-xs font-semibold rounded-xl border border-[#2A3445] flex items-center gap-1.5 transition-all"
-            title="Run Automated Tests"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-[#63A7F5]" />
-            <span className="hidden sm:inline">Run Tests</span>
-          </button>
-
-          {/* View Mode Toggle */}
-          <div className="flex items-center bg-[#0B0E14] p-1 rounded-xl border border-[#2A3445]">
-            <button
-              onClick={() => setViewMode('mobile')}
-              className={`p-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-all ${
-                viewMode === 'mobile'
-                  ? 'bg-[#1D2635] text-[#F5C542] shadow'
-                  : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
-              }`}
-              title="Android Mobile Frame (Expo View)"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span className="text-[11px] hidden md:inline">Mobile</span>
-            </button>
-            <button
-              onClick={() => setViewMode('desktop')}
-              className={`p-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-all ${
-                viewMode === 'desktop'
-                  ? 'bg-[#1D2635] text-[#F5C542] shadow'
-                  : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
-              }`}
-              title="Full Desktop View"
-            >
-              <Laptop className="w-3.5 h-3.5" />
-              <span className="text-[11px] hidden md:inline">Desktop</span>
-            </button>
-          </div>
-
-          {/* Diamonds Wallet Quick Pill */}
-          <button
-            onClick={() => setIsRewardsModalOpen(true)}
-            className="px-2.5 py-1.5 bg-[#111722] hover:bg-[#1D2635] border border-[#F5C542]/40 active:scale-95 text-[#F5C542] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm"
-            title="Daily Rewards &amp; Diamonds Wallet"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#F5C542]" />
-            <span className="font-mono tabular-nums">{rewardsQuickStatus?.diamondBalance ?? 150}</span>
-            <span className="text-[10px]">💎</span>
-            {rewardsQuickStatus && !rewardsQuickStatus.todayClaimed && (
-              <span className="w-2 h-2 rounded-full bg-[#31C48D] animate-ping" />
-            )}
-          </button>
-
-          {/* Upgrade / Account Action */}
-          <button
-            onClick={() => setIsSubscriptionModalOpen(true)}
-            className="px-3.5 py-1.5 bg-[#F5C542] hover:bg-[#DDAE2E] active:scale-95 text-[#0B0E14] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-md shadow-[#F5C542]/20"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">M-Pesa &amp; Wise</span>
-            <span className="sm:hidden">Plans</span>
-          </button>
-        </div>
+        <button
+          onClick={() => setIsRewardsModalOpen(true)}
+          className="px-3 py-1.5 bg-[#1A1A1A] active:scale-95 text-[#FFC107] text-xs font-bold rounded-full flex items-center gap-1.5 transition-all shrink-0"
+          title="Daily Rewards &amp; Diamonds Wallet"
+        >
+          <span className="font-mono tabular-nums">{rewardsQuickStatus?.diamondBalance ?? 150}</span>
+          <span className="text-[11px]">💎</span>
+          {rewardsQuickStatus && !rewardsQuickStatus.todayClaimed && (
+            <span className="w-2 h-2 rounded-full bg-[#31C48D] animate-ping" />
+          )}
+        </button>
       </header>
 
       {/* Alert Banner */}
       {alertBanner && (
-        <div className="bg-[#F5C542] text-[#0B0E14] px-4 py-1.5 text-xs font-bold text-center animate-in slide-in-from-top-2">
+        <div className="bg-[#FFC107] text-[#1A1A1A] px-4 py-1.5 text-xs font-bold text-center animate-in slide-in-from-top-2">
           {alertBanner}
         </div>
       )}
 
       {/* Main Container */}
-      <main className="flex-1 flex justify-center p-0 md:p-6 overflow-x-hidden bg-[#0B0E14]">
+      <main className="flex-1 flex justify-center p-0 md:p-6 overflow-x-hidden bg-[#1A1A1A]">
         {/* Mobile Device Frame or Desktop Container */}
         <div
           className={`w-full transition-all duration-300 relative ${
             viewMode === 'mobile'
-              ? 'max-w-[420px] bg-[#0B0E14] md:rounded-[40px] md:border-[8px] md:border-[#1D2635] md:shadow-2xl shadow-black/80 flex flex-col min-h-[844px] my-auto'
+              ? 'max-w-[420px] bg-[#1A1A1A] md:rounded-[40px] md:border-[8px] md:border-[#363639] md:shadow-2xl shadow-black/80 flex flex-col min-h-[844px] my-auto'
               : 'max-w-6xl w-full flex flex-col'
           }`}
         >
@@ -609,7 +540,7 @@ export default function App() {
           {viewMode === 'mobile' && (
             <div className="hidden md:flex items-center justify-between px-6 pt-3 pb-2 text-[11px] text-[#A4ADBC] select-none">
               <span className="font-semibold text-[#F5F7FA]">9:41</span>
-              <div className="w-20 h-3.5 bg-[#1D2635] rounded-full mx-auto" />
+              <div className="w-20 h-3.5 bg-[#363639] rounded-full mx-auto" />
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-[10px] text-[#A4ADBC]">CCXT</span>
                 <span className="text-[#31C48D] font-bold text-[10px]">LIVE</span>
@@ -623,25 +554,15 @@ export default function App() {
             {activeTab === 'home' && (
               <div className="space-y-4">
                 {/* Hero Stat Box */}
-                <div className="bg-gradient-to-br from-[#171E2B] to-[#111722] border border-[#2A3445] rounded-3xl p-4.5 shadow-xl relative overflow-hidden">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#F5C542] flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5" />
-                      Live Crypto Arbitrage Radar
-                    </span>
-                    <span className="text-[11px] text-[#A4ADBC] font-mono">
-                      {opportunities.length} Cross-Exchange Spreads
-                    </span>
-                  </div>
-
+                <div className="bg-gradient-to-br from-[#2C2C2E] to-[#232325] border border-[#3F3F42] rounded-3xl p-4.5 shadow-xl relative overflow-hidden">
                   {topArb ? (
                     <div
                       onClick={() => setActiveDetailOpp(topArb)}
-                      className="cursor-pointer bg-[#0B0E14] hover:bg-[#0B0E14]/80 border border-[#F5C542]/30 hover:border-[#F5C542]/70 rounded-2xl p-4 transition-all mt-2.5 shadow-md"
+                      className="cursor-pointer bg-[#1A1A1A] hover:bg-[#1A1A1A]/80 border border-[#FFC107]/30 hover:border-[#FFC107]/70 rounded-2xl p-4 transition-all mt-2.5 shadow-md"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                          <Coins className="w-3.5 h-3.5 text-[#F5C542]" />
+                          <Coins className="w-3.5 h-3.5 text-[#FFC107]" />
                           {topArb.pair}
                         </span>
                         <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-lg">
@@ -649,8 +570,8 @@ export default function App() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-[#2A3445] text-xs">
-                        <div className="bg-[#171E2B] p-2.5 rounded-xl border border-[#2A3445]">
+                      <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-[#3F3F42] text-xs">
+                        <div className="bg-[#2C2C2E] p-2.5 rounded-xl border border-[#3F3F42]">
                           <div className="text-[10px] text-[#A4ADBC]">Buy Low on</div>
                           <div className="font-bold text-[#F5F7FA]">{topArb.buyExchange.name}</div>
                           <div className="font-mono text-[#31C48D] text-xs mt-0.5 tabular-nums font-bold">
@@ -658,7 +579,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="bg-[#171E2B] p-2.5 rounded-xl border border-[#2A3445]">
+                        <div className="bg-[#2C2C2E] p-2.5 rounded-xl border border-[#3F3F42]">
                           <div className="text-[10px] text-[#A4ADBC]">Sell High on</div>
                           <div className="font-bold text-[#F5F7FA]">{topArb.sellExchange.name}</div>
                           <div className="font-mono text-[#31C48D] text-xs mt-0.5 tabular-nums font-bold">
@@ -667,52 +588,43 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#2A3445] text-xs">
+                      <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#3F3F42] text-xs">
                         <span className="text-[#A4ADBC] text-[11px]">
                           Est. Net ROI: <strong className="text-[#31C48D] font-mono tabular-nums">+{topArb.netSpreadPercent}%</strong>
                         </span>
-                        <span className="text-[#F5C542] font-bold flex items-center gap-1 text-[11px]">
+                        <span className="text-[#FFC107] font-bold flex items-center gap-1 text-[11px]">
                           Calculate Net Profit <ChevronRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
                     </div>
                   ) : (
                     <div className="py-6 text-center text-[#707B8D] text-xs">
-                      Fetching live orderbooks from Binance, Bybit &amp; OKX...
+                      Fetching live orderbooks from every connected exchange...
                     </div>
                   )}
                 </div>
 
                 {/* Initial Testing Exchanges Status Strip */}
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-[#63A7F5]" />
-                      Active Exchange Feeds
-                    </span>
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-end text-xs">
                     <button
                       onClick={() => setIsExchangesModalOpen(true)}
-                      className="text-[#F5C542] text-[11px] font-semibold hover:underline"
+                      className="text-[#FFC107] text-[11px] font-semibold hover:underline"
                     >
-                      50+ Exchanges Registry →
+                      All exchanges →
                     </button>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 pt-1">
-                    {[
-                      { id: 'binance', name: 'Binance', ping: '110ms' },
-                      { id: 'bybit', name: 'Bybit', ping: '125ms' },
-                      { id: 'okx', name: 'OKX', ping: '135ms' },
-                    ].map(ex => (
-                      <div
-                        key={ex.id}
-                        className="bg-[#111722] p-2 rounded-2xl border border-[#2A3445] text-center"
-                      >
+                    {exchangesList.filter((ex: any) => ex.enabled).map((ex: any) => (
+                      <div key={ex.id} className="bg-[#232325] p-2 rounded-2xl border border-[#3F3F42] text-center">
                         <div className="flex items-center justify-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#31C48D]" />
-                          <span className="text-xs font-bold text-[#F5F7FA]">{ex.name}</span>
+                          <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[#F0616D]' : 'bg-[#31C48D]'}`} />
+                          <span className="text-xs font-bold text-[#F5F7FA] truncate">{ex.name}</span>
                         </div>
-                        <div className="text-[10px] text-[#A4ADBC] font-mono mt-0.5">{ex.ping}</div>
+                        <div className="text-[10px] text-[#A4ADBC] font-mono mt-0.5">
+                          {ex.status === 'error' ? 'offline' : ex.lastPingMs ? `${ex.lastPingMs}ms` : 'live'}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -722,7 +634,7 @@ export default function App() {
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     onClick={() => setActiveTab('scanner')}
-                    className="p-3 bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] rounded-2xl text-left transition-all group"
+                    className="p-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl text-left transition-all group"
                   >
                     <div className="w-7 h-7 rounded-xl bg-[#63A7F5]/10 border border-[#63A7F5]/20 flex items-center justify-center text-[#63A7F5] mb-1.5 group-hover:scale-105 transition-transform">
                       <TrendingUp className="w-3.5 h-3.5" />
@@ -736,21 +648,21 @@ export default function App() {
                       setActiveTab('profile');
                       setProfileSubScreen('airdrops');
                     }}
-                    className="p-3 bg-[#171E2B] hover:bg-[#1D2635] border border-[#F5C542]/30 rounded-2xl text-left transition-all group"
+                    className="p-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#FFC107]/30 rounded-2xl text-left transition-all group"
                   >
-                    <div className="w-7 h-7 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/20 flex items-center justify-center text-[#F5C542] mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-7 h-7 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107] mb-1.5 group-hover:scale-105 transition-transform">
                       <Gift className="w-3.5 h-3.5" />
                     </div>
                     <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1">
                       <span>Airdrops</span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#F5C542] animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
                     </div>
-                    <div className="text-[10px] text-[#F5C542]/80 mt-0.5">Waves Radar</div>
+                    <div className="text-[10px] text-[#FFC107]/80 mt-0.5">Waves Radar</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab('calculator')}
-                    className="p-3 bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] rounded-2xl text-left transition-all group"
+                    className="p-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl text-left transition-all group"
                   >
                     <div className="w-7 h-7 rounded-xl bg-[#31C48D]/10 border border-[#31C48D]/20 flex items-center justify-center text-[#31C48D] mb-1.5 group-hover:scale-105 transition-transform">
                       <Calculator className="w-3.5 h-3.5" />
@@ -760,58 +672,84 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Top Opportunities List */}
-                <div className="space-y-2.5">
+                {/* Live feed: every spread, scrolling */}
+                <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">
-                      Live Arbitrage Spreads
+                    <span className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">Live Opportunities</span>
+                    <span className="text-[11px] text-[#A4ADBC] font-mono tabular-nums">
+                      {Math.min(opportunities.length, homeVisible)} shown{totalFound > opportunities.length ? ` of ${totalFound}` : ''}
                     </span>
-                    <button
-                      onClick={() => setActiveTab('scanner')}
-                      className="text-xs font-semibold text-[#F5C542] hover:text-[#DDAE2E]"
-                    >
-                      View All ({opportunities.length})
-                    </button>
                   </div>
 
-                  {opportunities.slice(0, 4).map(opp => (
-                    <div
+                  {opportunities.slice(0, homeVisible).map(opp => (
+                    <button
+                      type="button"
                       key={opp.id}
                       onClick={() => setActiveDetailOpp(opp)}
-                      className="cursor-pointer bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] hover:border-[#2A3445]/80 rounded-2xl p-3.5 transition-all"
+                      className="w-full flex items-center gap-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl px-3 py-2.5 text-left transition-colors"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#F5F7FA]">{opp.pair}</span>
-                        <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums">
-                          +{opp.grossSpreadPercent}% Spread
+                      <span className="w-9 h-9 rounded-full bg-[#232325] border border-[#3F3F42] flex items-center justify-center text-[10px] font-bold text-[#FFC107] shrink-0">
+                        {opp.baseAsset.slice(0, 4)}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold text-[#F5F7FA] truncate">{opp.pair}</span>
+                        <span className="block text-[11px] text-[#A4ADBC] truncate">
+                          {opp.buyExchange.name} → {opp.sellExchange.name}
                         </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs text-[#A4ADBC] mt-2 pt-2 border-t border-[#2A3445]">
-                        <div>
-                          Buy: <span className="text-[#F5F7FA] font-medium">{opp.buyExchange.name}</span> @ ${opp.buyExchange.askPrice.toLocaleString()}
-                        </div>
-                        <div>
-                          Sell: <span className="text-[#F5F7FA] font-medium">{opp.sellExchange.name}</span> @ ${opp.sellExchange.bidPrice.toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
+                      </span>
+                      <span className="text-right shrink-0">
+                        <span className="block text-sm font-bold text-[#31C48D] font-mono tabular-nums">+{opp.grossSpreadPercent}%</span>
+                        <span className="block text-[11px] text-[#A4ADBC] font-mono tabular-nums">
+                          net {opp.netSpreadPercent >= 0 ? '+' : ''}{opp.netSpreadPercent}%
+                        </span>
+                      </span>
+                    </button>
                   ))}
+
+                  {opportunities.length > homeVisible && (
+                    <button
+                      type="button"
+                      onClick={() => setHomeVisible(v => v + 40)}
+                      className="w-full py-2.5 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] text-xs font-semibold text-[#FFC107]"
+                    >
+                      Show more
+                    </button>
+                  )}
+
+                  {userProfile?.subscription?.tier === 'free' &&
+                    Array.from({ length: Math.min(3, Math.max(0, totalFound - opportunities.length)) }).map((_, i) => (
+                      <button
+                        key={`home-locked-${i}`}
+                        type="button"
+                        onClick={() => setIsSubscriptionModalOpen(true)}
+                        className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl px-3 py-2.5 text-left"
+                      >
+                        <span className="w-9 h-9 rounded-full bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
+                          <Lock className="w-4 h-4" />
+                        </span>
+                        <span className="flex-1 text-sm font-bold text-[#F5F7FA]">Pair hidden</span>
+                        <span className="text-xs font-bold text-[#FFC107]">Unlock →</span>
+                      </button>
+                    ))}
+
+                  {opportunities.length === 0 && (
+                    <div className="py-6 text-center text-[#707B8D] text-xs">Fetching live orderbooks…</div>
+                  )}
                 </div>
 
                 {/* M-Pesa & Subscriptions Strip */}
                 <div
                   onClick={() => setIsSubscriptionModalOpen(true)}
-                  className="cursor-pointer bg-[#171E2B] border border-[#F5C542]/30 rounded-3xl p-4 flex items-center justify-between gap-3 shadow-md hover:border-[#F5C542]/60 transition-all"
+                  className="cursor-pointer bg-[#2C2C2E] border border-[#FFC107]/30 rounded-3xl p-4 flex items-center justify-between gap-3 shadow-md hover:border-[#FFC107]/60 transition-all"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542] shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
                       <Smartphone className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
                         <span>Safaricom M-Pesa Buy Goods</span>
-                        <span className="text-[9px] bg-[#31C48D] text-[#0B0E14] font-bold px-1.5 py-0.5 rounded-full">
+                        <span className="text-[9px] bg-[#31C48D] text-[#1A1A1A] font-bold px-1.5 py-0.5 rounded-full">
                           SAVE 10%
                         </span>
                       </div>
@@ -820,7 +758,7 @@ export default function App() {
                       </div>
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#F5C542] shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-[#FFC107] shrink-0" />
                 </div>
               </div>
             )}
@@ -834,7 +772,7 @@ export default function App() {
                 onUnauthorized={handleSignOut}
                 onOpenExchangeLinks={() => setShowExchangeLinks(true)}
                 modeSwitch={
-                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
                   {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
                     <button
                       key={key}
@@ -842,7 +780,7 @@ export default function App() {
                       aria-selected={scanMode === key}
                       onClick={() => setScanMode(key)}
                       className={`py-2 rounded-xl font-bold transition-all ${
-                        scanMode === key ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        scanMode === key ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
                       }`}
                     >
                       {label}
@@ -854,7 +792,7 @@ export default function App() {
             )}
             {activeTab === 'scanner' && scanMode === 'cross' && (
               <div className="space-y-3.5">
-                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
                   {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
                     <button
                       key={key}
@@ -862,7 +800,7 @@ export default function App() {
                       aria-selected={scanMode === key}
                       onClick={() => setScanMode(key)}
                       className={`py-2 rounded-xl font-bold transition-all ${
-                        scanMode === key ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        scanMode === key ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
                       }`}
                     >
                       {label}
@@ -872,12 +810,12 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowExchangeLinks(true)}
-                  className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] text-xs font-bold text-[#F5C542] transition-colors"
+                  className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] text-xs font-bold text-[#FFC107] transition-colors"
                 >
                   <Link2 className="w-4 h-4" /> Exchange signup links
                 </button>
                 {/* Venue tabs */}
-                <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
                   {([
                     ['all', 'All', opportunities.length],
                     ['cex', 'CEX', opportunities.length],
@@ -890,7 +828,7 @@ export default function App() {
                       onClick={() => setVenueTab(key)}
                       className={`py-2 rounded-xl font-bold transition-all ${
                         venueTab === key
-                          ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20'
+                          ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20'
                           : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
                       }`}
                     >
@@ -908,7 +846,7 @@ export default function App() {
                       placeholder="Search pair (e.g. BTC/USDT) or exchange..."
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
-                      className="w-full bg-[#1D2635] border border-[#2A3445] rounded-2xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#F5C542]"
+                      className="w-full bg-[#363639] border border-[#3F3F42] rounded-2xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
                     />
                   </div>
 
@@ -920,8 +858,8 @@ export default function App() {
                         onClick={() => setSelectedPair(p)}
                         className={`px-3 py-1.5 rounded-xl font-semibold shrink-0 transition-all ${
                           selectedPair === p
-                            ? 'bg-[#F5C542] text-[#0B0E14] font-bold shadow-md shadow-[#F5C542]/20'
-                            : 'bg-[#171E2B] text-[#A4ADBC] border border-[#2A3445] hover:text-[#F5F7FA]'
+                            ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
+                            : 'bg-[#2C2C2E] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
                         }`}
                       >
                         {p}
@@ -930,7 +868,7 @@ export default function App() {
                   </div>
 
                   {/* Min Spread Filter Slider */}
-                  <div className="flex items-center justify-between bg-[#171E2B] border border-[#2A3445] px-3 py-2 rounded-2xl text-xs">
+                  <div className="flex items-center justify-between bg-[#2C2C2E] border border-[#3F3F42] px-3 py-2 rounded-2xl text-xs">
                     <span className="text-[#A4ADBC]">Min Spread Threshold:</span>
                     <div className="flex items-center gap-2">
                       <input
@@ -940,16 +878,16 @@ export default function App() {
                         step="0.05"
                         value={minSpreadFilter}
                         onChange={e => setMinSpreadFilter(parseFloat(e.target.value))}
-                        className="w-24 accent-[#F5C542]"
+                        className="w-24 accent-[#FFC107]"
                       />
-                      <span className="font-mono font-bold text-[#F5C542] w-14 text-right tabular-nums">
+                      <span className="font-mono font-bold text-[#FFC107] w-14 text-right tabular-nums">
                         +{minSpreadFilter.toFixed(2)}%
                       </span>
                     </div>
                   </div>
 
                   {/* More filters */}
-                  <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl text-xs">
+                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl text-xs">
                     <button
                       type="button"
                       onClick={() => setShowFilters(v => !v)}
@@ -957,9 +895,9 @@ export default function App() {
                       className="w-full flex items-center justify-between px-3 py-2"
                     >
                       <span className="flex items-center gap-2 text-[#F5F7FA] font-semibold">
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#F5C542]" /> Filters
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#FFC107]" /> Filters
                         {activeFilterCount > 0 && (
-                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F5C542] text-[#0B0E14] text-[10px] font-bold flex items-center justify-center">
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FFC107] text-[#1A1A1A] text-[10px] font-bold flex items-center justify-center">
                             {activeFilterCount}
                           </span>
                         )}
@@ -968,7 +906,7 @@ export default function App() {
                     </button>
 
                     {showFilters && (
-                      <div className="px-3 pb-3 space-y-3 border-t border-[#2A3445] pt-3">
+                      <div className="px-3 pb-3 space-y-3 border-t border-[#3F3F42] pt-3">
                         <div>
                           <div className="text-[#A4ADBC] mb-1.5">Minimum liquidity</div>
                           <div className="flex gap-1.5 flex-wrap">
@@ -978,8 +916,8 @@ export default function App() {
                                 onClick={() => setFilters(f => ({ ...f, minLiquidityUsd: v }))}
                                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
                                   filters.minLiquidityUsd === v
-                                    ? 'bg-[#F5C542] text-[#0B0E14]'
-                                    : 'bg-[#111722] text-[#A4ADBC] border border-[#2A3445] hover:text-[#F5F7FA]'
+                                    ? 'bg-[#FFC107] text-[#1A1A1A]'
+                                    : 'bg-[#232325] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
                                 }`}
                               >
                                 {v === 0 ? 'Any' : `$${v >= 1000 ? v / 1000 + 'k' : v}+`}
@@ -991,7 +929,7 @@ export default function App() {
                         <div>
                           <div className="flex items-center justify-between text-[#A4ADBC] mb-1.5">
                             <span>Minimum net profit</span>
-                            <span className="font-mono font-bold text-[#F5C542] tabular-nums">
+                            <span className="font-mono font-bold text-[#FFC107] tabular-nums">
                               {filters.minNetPercent > 0 ? '+' : ''}
                               {filters.minNetPercent.toFixed(1)}%
                             </span>
@@ -1003,14 +941,14 @@ export default function App() {
                             step="0.1"
                             value={filters.minNetPercent}
                             onChange={e => setFilters(f => ({ ...f, minNetPercent: parseFloat(e.target.value) }))}
-                            className="w-full accent-[#F5C542]"
+                            className="w-full accent-[#FFC107]"
                           />
                           <label className="flex items-center gap-1.5 mt-1.5 text-[#A4ADBC] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={filters.profitableOnly}
                               onChange={e => setFilters(f => ({ ...f, profitableOnly: e.target.checked }))}
-                              className="accent-[#F5C542]"
+                              className="accent-[#FFC107]"
                             />
                             Only show spreads that are profitable after fees
                           </label>
@@ -1035,7 +973,7 @@ export default function App() {
                                       }
                                       className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
                                         hiddenEx
-                                          ? 'bg-[#111722] text-[#707B8D] border border-[#2A3445] line-through'
+                                          ? 'bg-[#232325] text-[#707B8D] border border-[#3F3F42] line-through'
                                           : 'bg-[#31C48D]/15 text-[#31C48D] border border-[#31C48D]/30'
                                       }`}
                                     >
@@ -1048,7 +986,7 @@ export default function App() {
                         )}
 
                         {activeFilterCount > 0 && (
-                          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[#F5C542] font-bold">
+                          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[#FFC107] font-bold">
                             Reset filters
                           </button>
                         )}
@@ -1072,7 +1010,7 @@ export default function App() {
                         className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border font-semibold transition-colors ${
                           autoRefresh
                             ? 'bg-[#31C48D]/10 border-[#31C48D]/30 text-[#31C48D]'
-                            : 'bg-[#1D2635] border-[#2A3445] text-[#A4ADBC]'
+                            : 'bg-[#363639] border-[#3F3F42] text-[#A4ADBC]'
                         }`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-[#31C48D] animate-pulse' : 'bg-[#707B8D]'}`} />
@@ -1081,7 +1019,7 @@ export default function App() {
                       <button
                         onClick={fetchOpportunities}
                         disabled={loadingOpps}
-                        className="flex items-center gap-1 text-[#F5C542] hover:text-[#DDAE2E] font-bold disabled:opacity-60"
+                        className="flex items-center gap-1 text-[#FFC107] hover:text-[#E5AC00] font-bold disabled:opacity-60"
                       >
                         <RefreshCw className={`w-3 h-3 ${loadingOpps ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
@@ -1118,14 +1056,20 @@ export default function App() {
                     );
                   })()}
 
+                  {userProfile?.subscription?.tier === 'free' && trialEndsAt && (
+                    <div className="text-[11px] text-[#FFC107] px-1">
+                      Free trial: {Math.max(1, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / 86400000))} day(s) left · {freeLimit} opportunities at a time
+                    </div>
+                  )}
+
                   {userProfile?.subscription?.tier === 'free' && totalFound > filteredOpportunities.length && (
                     <button
                       type="button"
                       onClick={() => setIsSubscriptionModalOpen(true)}
-                      className="w-full flex items-center justify-between gap-2 bg-[#F5C542]/10 hover:bg-[#F5C542]/15 border border-[#F5C542]/30 text-[#F5C542] text-xs font-semibold rounded-xl px-3 py-2 transition-colors"
+                      className="w-full flex items-center justify-between gap-2 bg-[#FFC107]/10 hover:bg-[#FFC107]/15 border border-[#FFC107]/30 text-[#FFC107] text-xs font-semibold rounded-xl px-3 py-2 transition-colors"
                     >
                       <span>
-                        {totalFound - filteredOpportunities.length} more spread{totalFound - filteredOpportunities.length === 1 ? '' : 's'} detected. The free plan shows 1.
+                        {totalFound - filteredOpportunities.length} more spread{totalFound - filteredOpportunities.length === 1 ? '' : 's'} detected. {trialEndsAt ? `Your free trial shows ${freeLimit} at a time.` : `The free plan shows ${freeLimit}.`}
                       </span>
                       <span className="underline underline-offset-2">Unlock</span>
                     </button>
@@ -1137,12 +1081,12 @@ export default function App() {
                   {filteredOpportunities.map(opp => (
                     <div
                       key={opp.id}
-                      className="bg-[#171E2B] border border-[#2A3445] hover:border-[#2A3445]/80 rounded-3xl p-4 transition-all space-y-3"
+                      className="bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#3F3F42]/80 rounded-3xl p-4 transition-all space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-[#F5F7FA]">{opp.pair}</span>
-                          <span className="text-[10px] bg-[#111722] text-[#A4ADBC] border border-[#2A3445] px-1.5 py-0.5 rounded-lg font-mono">
+                          <span className="text-[10px] bg-[#232325] text-[#A4ADBC] border border-[#3F3F42] px-1.5 py-0.5 rounded-lg font-mono">
                             SPOT
                           </span>
                           {opp.isStale && (
@@ -1184,9 +1128,9 @@ export default function App() {
                       </div>
 
                       {/* Buy vs Sell Exchange Matrix */}
-                      <div className="grid grid-cols-2 gap-2 bg-[#111722] p-2.5 rounded-2xl border border-[#2A3445] text-xs">
+                      <div className="grid grid-cols-2 gap-2 bg-[#232325] p-2.5 rounded-2xl border border-[#3F3F42] text-xs">
                         {/* Buy Side */}
-                        <div className="p-2.5 bg-[#171E2B] rounded-xl border border-[#2A3445]">
+                        <div className="p-2.5 bg-[#2C2C2E] rounded-xl border border-[#3F3F42]">
                           <div className="text-[10px] text-[#A4ADBC]">Buy (Lowest Ask)</div>
                           <div className="font-bold text-[#F5F7FA] mt-0.5">{opp.buyExchange.name}</div>
                           <div className="font-mono font-bold text-[#31C48D] text-sm mt-1 tabular-nums">
@@ -1198,7 +1142,7 @@ export default function App() {
                         </div>
 
                         {/* Sell Side */}
-                        <div className="p-2.5 bg-[#171E2B] rounded-xl border border-[#2A3445]">
+                        <div className="p-2.5 bg-[#2C2C2E] rounded-xl border border-[#3F3F42]">
                           <div className="text-[10px] text-[#A4ADBC]">Sell (Highest Bid)</div>
                           <div className="font-bold text-[#F5F7FA] mt-0.5">{opp.sellExchange.name}</div>
                           <div className="font-mono font-bold text-[#31C48D] text-sm mt-1 tabular-nums">
@@ -1211,7 +1155,7 @@ export default function App() {
                       </div>
 
                       {/* Trade Parameters: Fees, Slippage, Liquidity */}
-                      <div className="grid grid-cols-3 gap-1.5 text-[11px] text-[#A4ADBC] bg-[#111722] p-2.5 rounded-2xl border border-[#2A3445]">
+                      <div className="grid grid-cols-3 gap-1.5 text-[11px] text-[#A4ADBC] bg-[#232325] p-2.5 rounded-2xl border border-[#3F3F42]">
                         <div>
                           <span className="text-[#707B8D] block text-[9px]">Transfer Fee:</span>
                           <span className="font-mono font-semibold text-[#F5F7FA] tabular-nums">${opp.networkFeeUsd.toFixed(2)}</span>
@@ -1234,7 +1178,7 @@ export default function App() {
 
                         <button
                           onClick={() => loadOpportunityToCalculator(opp)}
-                          className="px-3 py-1.5 bg-[#F5C542]/15 hover:bg-[#F5C542]/25 border border-[#F5C542]/40 text-[#F5C542] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
+                          className="px-3 py-1.5 bg-[#FFC107]/15 hover:bg-[#FFC107]/25 border border-[#FFC107]/40 text-[#FFC107] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
                         >
                           <Calculator className="w-3.5 h-3.5" />
                           <span>Calculate Trade</span>
@@ -1250,16 +1194,16 @@ export default function App() {
                         key={`locked-${i}`}
                         type="button"
                         onClick={() => setIsSubscriptionModalOpen(true)}
-                        className="w-full flex items-center gap-3 bg-[#171E2B] border border-[#2A3445] hover:border-[#F5C542]/40 rounded-3xl p-4 text-left transition-all"
+                        className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-3xl p-4 text-left transition-all"
                       >
-                        <span className="w-11 h-11 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542] shrink-0">
+                        <span className="w-11 h-11 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
                           <Lock className="w-5 h-5" />
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm font-bold text-[#F5F7FA]">Pair hidden</span>
                           <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see this opportunity</span>
                         </span>
-                        <span className="text-xs font-bold text-[#F5C542] shrink-0">Upgrade →</span>
+                        <span className="text-xs font-bold text-[#FFC107] shrink-0">Upgrade →</span>
                       </button>
                     ))}
 
@@ -1274,14 +1218,14 @@ export default function App() {
                   )}
 
                   {filteredOpportunities.length === 0 && !loadingOpps && venueTab !== 'dex' && (
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
+                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
                       <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
                       <div className="text-xs font-bold text-[#F5F7FA]">No Arbitrage Opportunities Found</div>
                       <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
                         Try lowering your minimum spread threshold or selecting &quot;All Pairs&quot;.
                       </div>
                       {activeFilterCount > 0 && (
-                        <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs font-bold text-[#F5C542]">
+                        <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs font-bold text-[#FFC107]">
                           {activeFilterCount} filter{activeFilterCount === 1 ? ' is' : 's are'} on. Reset filters
                         </button>
                       )}
@@ -1300,7 +1244,7 @@ export default function App() {
             {activeTab === 'calculator' && (
               <div className="space-y-4">
                 {/* Capital & Pair Controls */}
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-3">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-xs font-semibold text-[#F5F7FA]">Trading Capital ($ USD / USDT)</span>
@@ -1310,20 +1254,20 @@ export default function App() {
                       type="number"
                       value={calcCapital}
                       onChange={e => setCalcCapital(Math.max(10, parseFloat(e.target.value) || 0))}
-                      className="w-32 bg-[#1D2635] border border-[#2A3445] rounded-xl px-3 py-1.5 text-sm font-mono font-bold text-[#F5C542] text-right tabular-nums focus:outline-none focus:border-[#F5C542]"
+                      className="w-32 bg-[#363639] border border-[#3F3F42] rounded-xl px-3 py-1.5 text-sm font-mono font-bold text-[#FFC107] text-right tabular-nums focus:outline-none focus:border-[#FFC107]"
                     />
                   </div>
 
                   {/* Preset Capital Chips */}
-                  <div className="flex gap-2 pt-1 border-t border-[#2A3445]">
+                  <div className="flex gap-2 pt-1 border-t border-[#3F3F42]">
                     {[500, 1000, 5000, 10000].map(amt => (
                       <button
                         key={amt}
                         onClick={() => setCalcCapital(amt)}
                         className={`flex-1 py-1.5 rounded-xl text-[11px] font-mono tabular-nums transition-all ${
                           calcCapital === amt
-                            ? 'bg-[#F5C542] text-[#0B0E14] font-bold shadow-md shadow-[#F5C542]/20'
-                            : 'bg-[#1D2635] text-[#A4ADBC] border border-[#2A3445] hover:text-[#F5F7FA]'
+                            ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
+                            : 'bg-[#363639] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
                         }`}
                       >
                         ${amt.toLocaleString()}
@@ -1335,7 +1279,7 @@ export default function App() {
                 {/* Exchange Price & Fee Parameters */}
                 <div className="grid grid-cols-2 gap-3">
                   {/* Buy Exchange Card */}
-                  <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-3.5 space-y-2.5">
+                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2.5">
                     <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#63A7F5]" />
                       Buy Exchange (Ask)
@@ -1347,7 +1291,7 @@ export default function App() {
                         type="text"
                         value={calcBuyExchange}
                         onChange={e => setCalcBuyExchange(e.target.value)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
 
@@ -1358,7 +1302,7 @@ export default function App() {
                         step="0.01"
                         value={calcBuyAskPrice}
                         onChange={e => setCalcBuyAskPrice(parseFloat(e.target.value) || 1)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[#31C48D] tabular-nums focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[#31C48D] tabular-nums focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
 
@@ -1369,13 +1313,13 @@ export default function App() {
                         step="0.01"
                         value={calcBuyFee}
                         onChange={e => setCalcBuyFee(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
                   </div>
 
                   {/* Sell Exchange Card */}
-                  <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-3.5 space-y-2.5">
+                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2.5">
                     <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#31C48D]" />
                       Sell Exchange (Bid)
@@ -1387,7 +1331,7 @@ export default function App() {
                         type="text"
                         value={calcSellExchange}
                         onChange={e => setCalcSellExchange(e.target.value)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
 
@@ -1398,7 +1342,7 @@ export default function App() {
                         step="0.01"
                         value={calcSellBidPrice}
                         onChange={e => setCalcSellBidPrice(parseFloat(e.target.value) || 1)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[#31C48D] tabular-nums focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[#31C48D] tabular-nums focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
 
@@ -1409,14 +1353,14 @@ export default function App() {
                         step="0.01"
                         value={calcSellFee}
                         onChange={e => setCalcSellFee(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Transfer & Execution Costs */}
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-3.5 space-y-2">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#A4ADBC]">
                     Network &amp; Execution Costs
                   </span>
@@ -1431,7 +1375,7 @@ export default function App() {
                         step="0.1"
                         value={calcNetworkFee}
                         onChange={e => setCalcNetworkFee(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
 
@@ -1444,15 +1388,15 @@ export default function App() {
                         step="0.01"
                         value={calcSlippage}
                         onChange={e => setCalcSlippage(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#F5C542]"
+                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Detailed Calculation Results */}
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-3.5 shadow-xl">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#2A3445]">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3.5 shadow-xl">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#3F3F42]">
                     <div>
                       <div className="text-xs text-[#A4ADBC]">Trade Viability</div>
                       <div
@@ -1475,34 +1419,34 @@ export default function App() {
 
                   {/* Accounting Breakdown */}
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Coins Purchased ({calcPair.split('/')[0]}):</span>
                       <span className="font-mono text-[#F5F7FA] font-bold tabular-nums">{calculationResult.coinAmountBought}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Buy Taker Fee:</span>
                       <span className="font-mono text-[#F16C75] tabular-nums">-${calculationResult.buyFeeUsd.toFixed(2)}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Blockchain Network Fee:</span>
                       <span className="font-mono text-[#F16C75] tabular-nums">-${calculationResult.networkFeeUsd.toFixed(2)}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Sell Taker Fee:</span>
                       <span className="font-mono text-[#F16C75] tabular-nums">-${calculationResult.sellFeeUsd.toFixed(2)}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Required Breakeven Spread:</span>
                       <span className="font-mono text-[#F5F7FA] font-semibold tabular-nums">+{calculationResult.breakevenSpreadPercent}%</span>
                     </div>
                   </div>
 
                   {/* Final Net Profit Card */}
-                  <div className="bg-[#111722] rounded-2xl p-3.5 border border-[#2A3445] flex items-center justify-between">
+                  <div className="bg-[#232325] rounded-2xl p-3.5 border border-[#3F3F42] flex items-center justify-between">
                     <div>
                       <div className="text-[10px] text-[#A4ADBC] uppercase tracking-wider">
                         Estimated Net Profit
@@ -1553,7 +1497,7 @@ export default function App() {
                 {savedOpportunitiesList.map(opp => (
                   <div
                     key={opp.id}
-                    className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-2.5"
+                    className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-[#F5F7FA]">{opp.pair}</span>
@@ -1571,12 +1515,12 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="bg-[#111722] border border-[#2A3445] rounded-xl p-2">
+                      <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
                         <div className="text-[9px] font-bold text-[#31C48D] tracking-wider">BUY</div>
                         <div className="font-bold text-[#F5F7FA] truncate">{opp.buyExchange.name}</div>
                         <div className="font-mono text-[#A4ADBC] tabular-nums">${opp.buyExchange.askPrice.toLocaleString()}</div>
                       </div>
-                      <div className="bg-[#111722] border border-[#2A3445] rounded-xl p-2">
+                      <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
                         <div className="text-[9px] font-bold text-[#F87171] tracking-wider">SELL</div>
                         <div className="font-bold text-[#F5F7FA] truncate">{opp.sellExchange.name}</div>
                         <div className="font-mono text-[#A4ADBC] tabular-nums">${opp.sellExchange.bidPrice.toLocaleString()}</div>
@@ -1591,11 +1535,11 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#2A3445] text-xs">
+                    <div className="flex items-center justify-between pt-2 border-t border-[#3F3F42] text-xs">
                       <span className="text-[#A4ADBC]">Est. ROI: <strong className="text-[#31C48D] font-mono tabular-nums">+{opp.netSpreadPercent}%</strong></span>
                       <button
                         onClick={() => loadOpportunityToCalculator(opp)}
-                        className="text-[#F5C542] font-bold flex items-center gap-1"
+                        className="text-[#FFC107] font-bold flex items-center gap-1"
                       >
                         Calculate Stakes →
                       </button>
@@ -1604,7 +1548,7 @@ export default function App() {
                 ))}
 
                 {savedOpportunitiesList.length === 0 && (
-                  <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
+                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
                     <Bookmark className="w-8 h-8 text-[#707B8D] mx-auto" />
                     <div className="text-xs font-bold text-[#F5F7FA]">No Saved Opportunities</div>
                     <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
@@ -1621,16 +1565,16 @@ export default function App() {
                 {/* SUB-SCREEN 1: AIRDROPS & WAVES */}
                 {profileSubScreen === 'airdrops' && (
                   <div className="space-y-4 animate-in fade-in duration-200">
-                    <div className="sticky top-0 z-20 bg-[#0B0E14]/95 backdrop-blur-md pb-3 pt-1 border-b border-[#2A3445] flex items-center justify-between">
+                    <div className="sticky top-0 z-20 bg-[#1A1A1A]/95 backdrop-blur-md pb-3 pt-1 border-b border-[#3F3F42] flex items-center justify-between">
                       <button
                         onClick={() => setProfileSubScreen('menu')}
-                        className="flex items-center gap-1.5 text-xs font-bold text-[#F5C542] hover:text-[#DDAE2E] transition-colors py-1 px-1 rounded-lg"
+                        className="flex items-center gap-1.5 text-xs font-bold text-[#FFC107] hover:text-[#E5AC00] transition-colors py-1 px-1 rounded-lg"
                       >
-                        <ChevronLeft className="w-4 h-4 text-[#F5C542]" />
+                        <ChevronLeft className="w-4 h-4 text-[#FFC107]" />
                         <span>Profile</span>
                       </button>
                       <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                        <Gift className="w-3.5 h-3.5 text-[#F5C542]" />
+                        <Gift className="w-3.5 h-3.5 text-[#FFC107]" />
                         <span>Airdrops &amp; Waves Radar</span>
                       </div>
                       <span className="text-[10px] font-mono font-bold text-[#31C48D] bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-full">
@@ -1666,20 +1610,20 @@ export default function App() {
                 {profileSubScreen === 'menu' && (
                   <div className="space-y-4 animate-in fade-in duration-150">
                     {/* Account Card with Gold VIP Badge */}
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 flex items-center gap-3 shadow-xl">
-                      <div className="w-12 h-12 rounded-2xl bg-[#111722] border-2 border-[#F5C542]/40 flex items-center justify-center text-[#F5C542] shadow-md shadow-[#F5C542]/10">
+                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 flex items-center gap-3 shadow-xl">
+                      <div className="w-12 h-12 rounded-2xl bg-[#232325] border-2 border-[#FFC107]/40 flex items-center justify-center text-[#FFC107] shadow-md shadow-[#FFC107]/10">
                         <User className="w-6 h-6" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-bold text-[#F5F7FA] truncate flex items-center gap-1.5">
                           <span>{userProfile?.displayName || 'Crypto Arbitrage Trader'}</span>
-                          <Crown className="w-3.5 h-3.5 text-[#F5C542]" />
+                          <Crown className="w-3.5 h-3.5 text-[#FFC107]" />
                         </div>
                         <div className="text-xs text-[#A4ADBC] truncate">
                           {userProfile?.email || 'trader@arbitragefinder.pro'}
                         </div>
                       </div>
-                      <span className="text-[10px] font-extrabold font-mono text-[#F5C542] bg-[#F5C542]/15 border border-[#F5C542]/30 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                      <span className="text-[10px] font-extrabold font-mono text-[#FFC107] bg-[#FFC107]/15 border border-[#FFC107]/30 px-2.5 py-1 rounded-full uppercase tracking-wider">
                         PRO YEARLY
                       </span>
                     </div>
@@ -1687,31 +1631,31 @@ export default function App() {
                     {/* Daily Rewards & Diamonds Wallet Quick Card */}
                     <div
                       onClick={() => setProfileSubScreen('rewards')}
-                      className="cursor-pointer bg-[#171E2B] border border-[#F5C542]/40 rounded-3xl p-4 space-y-3 shadow-xl hover:border-[#F5C542]/70 transition-all relative overflow-hidden group"
+                      className="cursor-pointer bg-[#2C2C2E] border border-[#FFC107]/40 rounded-3xl p-4 space-y-3 shadow-xl hover:border-[#FFC107]/70 transition-all relative overflow-hidden group"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#F5C542] flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-[#F5C542]" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
                           Virtual Diamonds Wallet
                         </span>
-                        <span className="text-[10px] font-bold font-mono uppercase bg-[#F5C542]/10 text-[#F5C542] border border-[#F5C542]/30 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-bold font-mono uppercase bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
                           Rewards Hub
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between bg-[#111722] p-3 rounded-2xl border border-[#2A3445]">
+                      <div className="flex items-center justify-between bg-[#232325] p-3 rounded-2xl border border-[#3F3F42]">
                         <div>
                           <div className="text-[10px] text-[#A4ADBC] font-semibold uppercase">Wallet Balance</div>
-                          <div className="text-xl font-extrabold font-mono text-[#F5C542] flex items-center gap-1 mt-0.5 tabular-nums">
+                          <div className="text-xl font-extrabold font-mono text-[#FFC107] flex items-center gap-1 mt-0.5 tabular-nums">
                             <span>{rewardsQuickStatus?.diamondBalance ?? 150}</span>
-                            <span className="text-xs text-[#F5C542]">💎</span>
+                            <span className="text-xs text-[#FFC107]">💎</span>
                           </div>
                         </div>
 
                         <div className="text-right">
                           <div className="text-[10px] text-[#A4ADBC] font-semibold uppercase">Daily Streak</div>
-                          <div className="inline-flex items-center gap-1 text-xs font-bold font-mono text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/20 px-2 py-0.5 rounded-lg mt-0.5 tabular-nums">
-                            <Flame className="w-3 h-3 text-[#F5C542] fill-[#F5C542]/20" />
+                          <div className="inline-flex items-center gap-1 text-xs font-bold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-2 py-0.5 rounded-lg mt-0.5 tabular-nums">
+                            <Flame className="w-3 h-3 text-[#FFC107] fill-[#FFC107]/20" />
                             <span>{rewardsQuickStatus?.currentStreak ?? 0} Days</span>
                           </div>
                         </div>
@@ -1724,7 +1668,7 @@ export default function App() {
                               <CheckCircle2 className="w-3.5 h-3.5" /> Checked in today (streak active)
                             </span>
                           ) : (
-                            <span className="text-[#F5C542]">
+                            <span className="text-[#FFC107]">
                               Today&apos;s Reward: +{rewardsQuickStatus?.todayRewardAmount ?? 10} Diamonds ready
                             </span>
                           )}
@@ -1736,7 +1680,7 @@ export default function App() {
                           e.stopPropagation();
                           setProfileSubScreen('rewards');
                         }}
-                        className="w-full py-2.5 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#F5C542]/20"
+                        className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>
@@ -1748,10 +1692,10 @@ export default function App() {
                     </div>
 
                     {/* Subscription Details & Renewal */}
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-3 shadow-xl">
+                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3 shadow-xl">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-[#F5F7FA] flex items-center gap-1.5">
-                          <Crown className="w-3.5 h-3.5 text-[#F5C542]" />
+                          <Crown className="w-3.5 h-3.5 text-[#FFC107]" />
                           Subscription Membership
                         </span>
                         <span className="text-xs font-bold text-[#31C48D]">Active</span>
@@ -1761,7 +1705,7 @@ export default function App() {
                         Your Pro subscription is fully verified. Enjoy real-time orderbook feeds from Binance, Bybit &amp; OKX, M-Pesa automated receipts, and unlimited alert rules.
                       </p>
 
-                      <div className="bg-[#111722] p-3 rounded-2xl border border-[#2A3445] space-y-1.5 text-xs text-[#A4ADBC]">
+                      <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-1.5 text-xs text-[#A4ADBC]">
                         <div className="flex justify-between">
                           <span>Tier:</span>
                           <span className="text-[#F5F7FA] font-semibold">Pro Yearly ($378/yr - 10% Discount)</span>
@@ -1778,7 +1722,7 @@ export default function App() {
 
                       <button
                         onClick={() => setIsSubscriptionModalOpen(true)}
-                        className="w-full py-2.5 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#F5C542]/20"
+                        className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
                       >
                         <Smartphone className="w-3.5 h-3.5" />
                         <span>Manage / Renew with M-Pesa or Wise</span>
@@ -1786,18 +1730,18 @@ export default function App() {
                     </div>
 
                     {/* Standard Profile Settings Menu */}
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl overflow-hidden divide-y divide-[#2A3445] text-xs shadow-xl">
+                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
                       {/* Refer & Earn */}
                       <button
                         onClick={() => setActiveProfileDialog('referral')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Share2 className="w-4 h-4 text-[#F5C542]" />
+                          <Share2 className="w-4 h-4 text-[#FFC107]" />
                           <span>Refer &amp; Earn</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/30 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
                             +20% COMMISSION
                           </span>
                           <ChevronRight className="w-4 h-4 text-[#707B8D]" />
@@ -1807,7 +1751,7 @@ export default function App() {
                       {/* Telegram Alerts */}
                       <button
                         onClick={() => setActiveProfileDialog('telegram')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <Send className="w-4 h-4 text-[#63A7F5]" />
@@ -1822,7 +1766,7 @@ export default function App() {
                       {/* Notifications */}
                       <button
                         onClick={() => setActiveProfileDialog('notifications')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <Bell className="w-4 h-4 text-[#31C48D]" />
@@ -1834,7 +1778,7 @@ export default function App() {
                       {/* Restore Purchases */}
                       <button
                         onClick={() => setActiveProfileDialog('restore')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <RotateCcw className="w-4 h-4 text-[#63A7F5]" />
@@ -1846,10 +1790,10 @@ export default function App() {
                       {/* Contact Support */}
                       <button
                         onClick={() => setActiveProfileDialog('support')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Headphones className="w-4 h-4 text-[#F5C542]" />
+                          <Headphones className="w-4 h-4 text-[#FFC107]" />
                           <span>Contact Support</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1861,7 +1805,7 @@ export default function App() {
                       {/* Language */}
                       <button
                         onClick={() => setActiveProfileDialog('language')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <Globe className="w-4 h-4 text-[#63A7F5]" />
@@ -1876,7 +1820,7 @@ export default function App() {
                       {/* Hidden Pairs */}
                       <button
                         onClick={() => setActiveProfileDialog('hidden')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <EyeOff className="w-4 h-4 text-[#707B8D]" />
@@ -1891,10 +1835,10 @@ export default function App() {
                       {/* Token Transfer Lookup */}
                       <button
                         onClick={() => setActiveProfileDialog('transfer')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <ArrowRightLeft className="w-4 h-4 text-[#F5C542]" />
+                          <ArrowRightLeft className="w-4 h-4 text-[#FFC107]" />
                           <span>Token Transfer Lookup</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1906,7 +1850,7 @@ export default function App() {
                       {/* Configure 50+ Cryptocurrency Exchanges */}
                       <button
                         onClick={() => setIsExchangesModalOpen(true)}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <Building2 className="w-4 h-4 text-[#31C48D]" />
@@ -1923,7 +1867,7 @@ export default function App() {
                       {/* Invariant & QA Tests */}
                       <button
                         onClick={() => setIsTestRunnerOpen(true)}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <ShieldCheck className="w-4 h-4 text-[#63A7F5]" />
@@ -1940,10 +1884,10 @@ export default function App() {
                       {/* Open Web Dashboard */}
                       <button
                         onClick={() => setActiveProfileDialog('dashboard')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Laptop className="w-4 h-4 text-[#F5C542]" />
+                          <Laptop className="w-4 h-4 text-[#FFC107]" />
                           <span>Open Web Dashboard</span>
                         </div>
                         <ChevronRight className="w-4 h-4 text-[#707B8D]" />
@@ -1952,26 +1896,26 @@ export default function App() {
 
                     {/* NEW SECTION: REWARDS & OPPORTUNITIES */}
                     <div className="pt-2 pb-0.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#F5C542] flex items-center gap-1.5 px-1">
-                        <Sparkles className="w-3.5 h-3.5 text-[#F5C542]" />
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5 px-1">
+                        <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
                         <span>Rewards &amp; Opportunities</span>
                       </div>
                     </div>
 
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl overflow-hidden divide-y divide-[#2A3445] text-xs shadow-xl">
+                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
                       {/* Menu Item 1: Airdrops & Waves */}
                       <button
                         onClick={() => setProfileSubScreen('airdrops')}
-                        className="w-full p-4 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left group"
+                        className="w-full p-4 flex items-center justify-between hover:bg-[#363639] transition-colors text-left group"
                       >
                         <div className="flex items-center gap-3 text-[#F5F7FA]">
-                          <div className="w-9 h-9 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/25 flex items-center justify-center text-[#F5C542] group-hover:scale-105 transition-transform shadow-sm shadow-[#F5C542]/10">
+                          <div className="w-9 h-9 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/25 flex items-center justify-center text-[#FFC107] group-hover:scale-105 transition-transform shadow-sm shadow-[#FFC107]/10">
                             <Gift className="w-4 h-4" />
                           </div>
                           <div>
                             <div className="font-bold text-[#F5F7FA] text-xs flex items-center gap-1.5">
                               <span>Airdrops &amp; Waves</span>
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#F5C542] animate-pulse" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
                             </div>
                             <div className="text-[11px] text-[#A4ADBC] mt-0.5">
                               Confirmed &amp; Speculative Alpha, Testnets ($0) &amp; Points
@@ -1979,26 +1923,26 @@ export default function App() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/30 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
                             RADAR
                           </span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D] group-hover:text-[#F5C542] transition-colors" />
+                          <ChevronRight className="w-4 h-4 text-[#707B8D] group-hover:text-[#FFC107] transition-colors" />
                         </div>
                       </button>
 
                       {/* Menu Item 2: Daily Check-in & Diamonds */}
                       <button
                         onClick={() => setProfileSubScreen('rewards')}
-                        className="w-full p-4 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left group"
+                        className="w-full p-4 flex items-center justify-between hover:bg-[#363639] transition-colors text-left group"
                       >
                         <div className="flex items-center gap-3 text-[#F5F7FA]">
-                          <div className="w-9 h-9 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/25 flex items-center justify-center text-[#F5C542] group-hover:scale-105 transition-transform shadow-sm shadow-[#F5C542]/10">
+                          <div className="w-9 h-9 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/25 flex items-center justify-center text-[#FFC107] group-hover:scale-105 transition-transform shadow-sm shadow-[#FFC107]/10">
                             <CalendarCheck className="w-4 h-4" />
                           </div>
                           <div>
                             <div className="font-bold text-[#F5F7FA] text-xs flex items-center gap-1.5">
                               <span>Daily Check-in &amp; Diamonds</span>
-                              <span className="text-[10px] font-mono text-[#F5C542] font-bold tabular-nums">
+                              <span className="text-[10px] font-mono text-[#FFC107] font-bold tabular-nums">
                                 ({rewardsQuickStatus?.diamondBalance ?? 150} 💎)
                               </span>
                             </div>
@@ -2011,7 +1955,7 @@ export default function App() {
                         </div>
                         <div className="flex items-center gap-2">
                           {!rewardsQuickStatus?.todayClaimed ? (
-                            <span className="text-[10px] font-extrabold text-[#0B0E14] bg-[#F5C542] px-2.5 py-0.5 rounded-full animate-pulse shadow-sm shadow-[#F5C542]/30">
+                            <span className="text-[10px] font-extrabold text-[#1A1A1A] bg-[#FFC107] px-2.5 py-0.5 rounded-full animate-pulse shadow-sm shadow-[#FFC107]/30">
                               CLAIM +10 💎
                             </span>
                           ) : (
@@ -2019,7 +1963,7 @@ export default function App() {
                               <CheckCircle2 className="w-3 h-3" /> SECURED
                             </span>
                           )}
-                          <ChevronRight className="w-4 h-4 text-[#707B8D] group-hover:text-[#F5C542] transition-colors" />
+                          <ChevronRight className="w-4 h-4 text-[#707B8D] group-hover:text-[#FFC107] transition-colors" />
                         </div>
                       </button>
                     </div>
@@ -2031,10 +1975,10 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl overflow-hidden divide-y divide-[#2A3445] text-xs shadow-xl">
+                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
                       <button
                         onClick={() => setActiveProfileDialog('terms')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <FileText className="w-4 h-4 text-[#A4ADBC]" />
@@ -2045,7 +1989,7 @@ export default function App() {
 
                       <button
                         onClick={() => setActiveProfileDialog('privacy')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
                       >
                         <div className="flex items-center gap-2.5 text-[#F5F7FA]">
                           <Shield className="w-4 h-4 text-[#A4ADBC]" />
@@ -2056,7 +2000,7 @@ export default function App() {
 
                       <button
                         onClick={() => setActiveProfileDialog('signout')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left text-[#F16C75]"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left text-[#F16C75]"
                       >
                         <div className="flex items-center gap-2.5">
                           <LogOut className="w-4 h-4 text-[#F16C75]" />
@@ -2071,7 +2015,7 @@ export default function App() {
                           setDeleteError(null);
                           setActiveProfileDialog('delete');
                         }}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left text-[#F16C75]"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left text-[#F16C75]"
                       >
                         <div className="flex items-center gap-2.5">
                           <Trash2 className="w-4 h-4 text-[#F16C75]" />
@@ -2088,8 +2032,8 @@ export default function App() {
             {/* ----------------- TAB: GO PRO (Dedicated VIP Screen) ----------------- */}
             {activeTab === 'pro' && (
               <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="bg-gradient-to-br from-[#F5C542]/20 via-[#171E2B] to-[#111722] p-5 rounded-3xl border border-[#F5C542]/30 text-center space-y-3 relative overflow-hidden shadow-xl">
-                  <div className="w-12 h-12 mx-auto rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542]">
+                <div className="bg-gradient-to-br from-[#FFC107]/20 via-[#2C2C2E] to-[#232325] p-5 rounded-3xl border border-[#FFC107]/30 text-center space-y-3 relative overflow-hidden shadow-xl">
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107]">
                     <Crown className="w-6 h-6" />
                   </div>
                   <div>
@@ -2099,12 +2043,12 @@ export default function App() {
                     </p>
                   </div>
 
-                  <div className="inline-flex items-center gap-1.5 bg-[#F5C542]/15 border border-[#F5C542]/40 px-3 py-1 rounded-full text-xs font-bold text-[#F5C542]">
+                  <div className="inline-flex items-center gap-1.5 bg-[#FFC107]/15 border border-[#FFC107]/40 px-3 py-1 rounded-full text-xs font-bold text-[#FFC107]">
                     <span>Active Status: PRO YEARLY ($378/yr - 10% Discount)</span>
                   </div>
                 </div>
 
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-3 shadow-xl">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3 shadow-xl">
                   <div className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">
                     VIP Pro Entitlements Included
                   </div>
@@ -2119,7 +2063,7 @@ export default function App() {
                       'Automated task checklists & Airdrop Wave scoring radar',
                       '24/7 dedicated priority trading support desk',
                     ].map((feature, i) => (
-                      <div key={i} className="flex items-center gap-2 text-[#A4ADBC] bg-[#111722] p-2.5 rounded-2xl border border-[#2A3445]">
+                      <div key={i} className="flex items-center gap-2 text-[#A4ADBC] bg-[#232325] p-2.5 rounded-2xl border border-[#3F3F42]">
                         <CheckCircle2 className="w-4 h-4 text-[#31C48D] shrink-0" />
                         <span>{feature}</span>
                       </div>
@@ -2128,7 +2072,7 @@ export default function App() {
 
                   <button
                     onClick={() => setIsSubscriptionModalOpen(true)}
-                    className="w-full py-3 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#F5C542]/20"
+                    className="w-full py-3 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
                   >
                     <Smartphone className="w-4 h-4" />
                     <span>Manage / Renew M-Pesa &amp; Wise Subscription</span>
@@ -2140,9 +2084,9 @@ export default function App() {
             {/* ----------------- TAB: CHAT ROOM (Dedicated Live Alpha Feed) ----------------- */}
             {activeTab === 'chat' && (
               <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 flex items-center justify-between shadow-xl">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 flex items-center justify-between shadow-xl">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/20 flex items-center justify-center text-[#F5C542]">
+                    <div className="w-10 h-10 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107]">
                       <MessageSquare className="w-5 h-5" />
                     </div>
                     <div>
@@ -2153,7 +2097,7 @@ export default function App() {
                       <p className="text-[11px] text-[#A4ADBC]">248 Pro Traders Online · Real-time Feed</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono font-bold text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/30 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-mono font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
                     LIVE ROOM
                   </span>
                 </div>
@@ -2166,8 +2110,8 @@ export default function App() {
                       onClick={() => setChatFilter(filter)}
                       className={`px-3 py-1.5 rounded-xl font-semibold capitalize transition-all ${
                         chatFilter === filter
-                          ? 'bg-[#F5C542] text-[#0B0E14] font-bold shadow-md shadow-[#F5C542]/20'
-                          : 'bg-[#171E2B] border border-[#2A3445] text-[#A4ADBC] hover:text-[#F5F7FA]'
+                          ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
+                          : 'bg-[#2C2C2E] border border-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA]'
                       }`}
                     >
                       {filter === 'all' ? 'All Messages' : filter === 'spreads' ? 'Arbitrage Spreads' : 'Airdrop Alpha'}
@@ -2180,11 +2124,11 @@ export default function App() {
                   {chatMessages
                     .filter(m => chatFilter === 'all' || m.category === chatFilter)
                     .map(msg => (
-                      <div key={msg.id} className="bg-[#171E2B] border border-[#2A3445] rounded-2xl p-3.5 space-y-1.5 shadow-md">
+                      <div key={msg.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3.5 space-y-1.5 shadow-md">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-[#F5F7FA]">{msg.sender}</span>
-                            <span className="text-[9px] font-extrabold font-mono text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/20 px-1.5 py-0.5 rounded-full">
+                            <span className="text-[9px] font-extrabold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-1.5 py-0.5 rounded-full">
                               {msg.badge}
                             </span>
                           </div>
@@ -2198,7 +2142,7 @@ export default function App() {
                                 prev.map(m => m.id === msg.id ? { ...m, likes: m.likes + 1 } : m)
                               );
                             }}
-                            className="text-[11px] text-[#A4ADBC] hover:text-[#F5C542] flex items-center gap-1 transition-colors"
+                            className="text-[11px] text-[#A4ADBC] hover:text-[#FFC107] flex items-center gap-1 transition-colors"
                           >
                             <span>👍</span>
                             <span>{msg.likes}</span>
@@ -2209,7 +2153,7 @@ export default function App() {
                 </div>
 
                 {/* Send Message Input */}
-                <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl p-2 flex items-center gap-2 sticky bottom-2 shadow-2xl">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-2 flex items-center gap-2 sticky bottom-2 shadow-2xl">
                   <input
                     type="text"
                     placeholder="Share an arbitrage signal or alpha..."
@@ -2230,7 +2174,7 @@ export default function App() {
                         setNewChatMessage('');
                       }
                     }}
-                    className="flex-1 bg-[#1D2635] border border-[#2A3445] rounded-xl px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#F5C542]"
+                    className="flex-1 bg-[#363639] border border-[#3F3F42] rounded-xl px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
                   />
                   <button
                     onClick={() => {
@@ -2247,7 +2191,7 @@ export default function App() {
                       setChatMessages(prev => [newMsg, ...prev]);
                       setNewChatMessage('');
                     }}
-                    className="p-2 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] rounded-xl transition-all shadow-md shadow-[#F5C542]/20"
+                    className="p-2 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] rounded-xl transition-all shadow-md shadow-[#FFC107]/20"
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -2258,7 +2202,7 @@ export default function App() {
 
           {/* ----------------- FLOATING GLASS BOTTOM NAVIGATION (6 tabs: Home, Scanner, Saved, Go PRO, Chat Room, Profile) ----------------- */}
           <div className="sticky bottom-3 z-30 px-3 pb-1 pt-1 pointer-events-none">
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#111722]/90 backdrop-blur-xl border border-[#2A3445] rounded-3xl grid grid-cols-6 py-1.5 px-1 shadow-2xl shadow-black/80">
+            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#FFC107] rounded-3xl grid grid-cols-6 py-1.5 px-1 shadow-2xl shadow-black/60">
               {[
                 { id: 'home', label: 'Home', icon: Zap },
                 { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
@@ -2285,23 +2229,23 @@ export default function App() {
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-2xl transition-all ${
                       isActive
-                        ? 'bg-[#F5C542]/15 text-[#F5C542]'
-                        : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        ? 'bg-[#1A1A1A]/15 text-[#1A1A1A]'
+                        : 'text-[#1A1A1A]/70'
                     }`}
                   >
                     <Icon
                       className={`w-5 h-5 transition-colors ${
-                        isActive ? 'text-[#F5C542] stroke-[2.5]' : 'text-[#A4ADBC]'
+                        isActive ? 'text-[#1A1A1A] stroke-[2.5]' : 'text-[#1A1A1A]/70'
                       }`}
                     />
                     {badge > 0 && (
-                      <span className="absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#F5C542] text-[#0B0E14] text-[9px] font-bold flex items-center justify-center">
+                      <span className="absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#1A1A1A] text-[#FFC107] text-[9px] font-bold flex items-center justify-center">
                         {badge > 99 ? '99+' : badge}
                       </span>
                     )}
                     <span
                       className={`text-[9px] mt-0.5 font-medium whitespace-nowrap transition-colors ${
-                        isActive ? 'text-[#F5C542] font-bold' : 'text-[#A4ADBC]'
+                        isActive ? 'text-[#1A1A1A] font-bold' : 'text-[#1A1A1A]/70'
                       }`}
                     >
                       {tab.label}
@@ -2317,11 +2261,11 @@ export default function App() {
 
       {/* Opportunity Detail Modal */}
       {activeDetailOpp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-black/80 text-[#F5F7FA]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-black/80 text-[#F5F7FA]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                <Coins className="w-4 h-4 text-[#F5C542]" />
+                <Coins className="w-4 h-4 text-[#FFC107]" />
                 {activeDetailOpp.pair}
               </span>
               <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-lg">
@@ -2329,26 +2273,26 @@ export default function App() {
               </span>
             </div>
 
-            <div className="space-y-2 bg-[#111722] p-3 rounded-2xl border border-[#2A3445]">
+            <div className="space-y-2 bg-[#232325] p-3 rounded-2xl border border-[#3F3F42]">
               <div className="text-[11px] font-bold text-[#A4ADBC] uppercase tracking-wider">
                 Cross-Exchange Arbitrage Match
               </div>
 
-              <div className="flex justify-between items-center text-xs py-1 border-b border-[#2A3445]">
+              <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
                 <span className="text-[#A4ADBC]">Buy Exchange (Ask):</span>
                 <span className="font-bold text-[#F5F7FA]">
                   {activeDetailOpp.buyExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${activeDetailOpp.buyExchange.askPrice.toLocaleString()}</span>
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-xs py-1 border-b border-[#2A3445]">
+              <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
                 <span className="text-[#A4ADBC]">Sell Exchange (Bid):</span>
                 <span className="font-bold text-[#F5F7FA]">
                   {activeDetailOpp.sellExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${activeDetailOpp.sellExchange.bidPrice.toLocaleString()}</span>
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-xs py-1 border-b border-[#2A3445]">
+              <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
                 <span className="text-[#A4ADBC]">Available Liquidity:</span>
                 <span className="font-mono text-[#F5F7FA] tabular-nums">${activeDetailOpp.liquidityAvailableUsd.toLocaleString()}</span>
               </div>
@@ -2362,14 +2306,14 @@ export default function App() {
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => loadOpportunityToCalculator(activeDetailOpp)}
-                className="flex-1 py-2.5 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#F5C542]/20"
+                className="flex-1 py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span>Open in Calculator</span>
               </button>
               <button
                 onClick={() => setActiveDetailOpp(null)}
-                className="py-2.5 px-4 bg-[#111722] hover:bg-[#1D2635] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-semibold rounded-xl border border-[#2A3445]"
+                className="py-2.5 px-4 bg-[#232325] hover:bg-[#363639] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-semibold rounded-xl border border-[#3F3F42]"
               >
                 Close
               </button>
@@ -2380,11 +2324,11 @@ export default function App() {
 
       {/* 50+ Exchanges Manager Modal */}
       {isExchangesModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
-            <div className="flex items-center justify-between p-5 border-b border-[#2A3445] sticky top-0 bg-[#171E2B]/95 backdrop-blur-md z-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
+            <div className="flex items-center justify-between p-5 border-b border-[#3F3F42] sticky top-0 bg-[#2C2C2E]/95 backdrop-blur-md z-10">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/20 flex items-center justify-center text-[#F5C542]">
+                <div className="w-8 h-8 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107]">
                   <Building2 className="w-4 h-4" />
                 </div>
                 <div>
@@ -2394,7 +2338,7 @@ export default function App() {
               </div>
               <button
                 onClick={() => setIsExchangesModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA]"
+                className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2412,13 +2356,13 @@ export default function App() {
                 {exchangesList.map((ex: any) => (
                   <div
                     key={ex.id}
-                    className="p-3 bg-[#111722] rounded-2xl border border-[#2A3445] flex items-center justify-between"
+                    className="p-3 bg-[#232325] rounded-2xl border border-[#3F3F42] flex items-center justify-between"
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-[#F5F7FA]">{ex.name}</span>
                         {ex.isInitialTesting && (
-                          <span className="text-[9px] font-bold text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/20 px-1.5 py-0.5 rounded-lg">
+                          <span className="text-[9px] font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-1.5 py-0.5 rounded-lg">
                             INITIAL TESTING
                           </span>
                         )}
@@ -2436,8 +2380,8 @@ export default function App() {
                         userProfile?.role === 'admin' ? '' : 'cursor-not-allowed '
                       }${
                         ex.enabled
-                          ? 'bg-[#31C48D] text-[#0B0E14] hover:bg-[#31C48D]/90'
-                          : 'bg-[#1D2635] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#2A3445]'
+                          ? 'bg-[#31C48D] text-[#1A1A1A] hover:bg-[#31C48D]/90'
+                          : 'bg-[#363639] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#3F3F42]'
                       }`}
                     >
                       {togglingExchangeId === ex.id ? 'Updating…' : ex.enabled ? 'Enabled' : userProfile?.role === 'admin' ? 'Enable' : 'Off'}
@@ -2488,10 +2432,10 @@ export default function App() {
 
       {/* Profile Dialogs (Referral, Telegram, Notifications, Support, etc.) */}
       {activeProfileDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-black/80 text-[#F5F7FA]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-black/80 text-[#F5F7FA]">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#2A3445]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#3F3F42]">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-[#F5F7FA]">
                   {activeProfileDialog === 'referral' && 'Refer & Earn 20% Lifetime'}
@@ -2511,7 +2455,7 @@ export default function App() {
               </div>
               <button
                 onClick={() => setActiveProfileDialog(null)}
-                className="w-7 h-7 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA]"
+                className="w-7 h-7 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2523,28 +2467,28 @@ export default function App() {
                 <p className="text-[#A4ADBC]">
                   Invite other crypto arbitrage traders and earn <strong>20% lifetime recurring commission</strong> on every Pro Monthly or Yearly subscription paid via M-Pesa or Wise.
                 </p>
-                <div className="bg-[#111722] p-3 rounded-2xl border border-[#2A3445] space-y-1">
+                <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-1">
                   <div className="text-[10px] text-[#A4ADBC] uppercase font-semibold">Your Referral Code</div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-base font-bold text-[#F5C542]">PRO-ARB-7712</span>
+                    <span className="font-mono text-base font-bold text-[#FFC107]">PRO-ARB-7712</span>
                     <button
                       onClick={() => {
                         navigator.clipboard?.writeText('https://arbitragefinder.pro/?ref=PRO-ARB-7712');
                         setAlertBanner('Referral link copied to clipboard!');
                         setTimeout(() => setAlertBanner(null), 3000);
                       }}
-                      className="px-3 py-1 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold rounded-xl text-xs"
+                      className="px-3 py-1 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold rounded-xl text-xs"
                     >
                       Copy Link
                     </button>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-center text-[#A4ADBC]">
-                  <div className="p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                  <div className="p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                     <div className="text-base font-bold text-[#F5F7FA] font-mono tabular-nums">14</div>
                     <div className="text-[10px]">Traders Referred</div>
                   </div>
-                  <div className="p-2.5 bg-[#111722] rounded-xl border border-[#2A3445]">
+                  <div className="p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
                     <div className="text-base font-bold text-[#31C48D] font-mono tabular-nums">$420.00</div>
                     <div className="text-[10px]">Total Commissions Paid</div>
                   </div>
@@ -2557,14 +2501,14 @@ export default function App() {
                 <p>
                   Receive instant Telegram notifications when cross-exchange spreads exceed your custom threshold (&gt;0.5% or &gt;1.0%).
                 </p>
-                <div className="bg-[#111722] p-3 rounded-2xl border border-[#2A3445] space-y-2">
+                <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#F5F7FA]">Bot Handle:</span>
                     <span className="font-mono text-[#63A7F5]">@ArbitrageFinderProBot</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#F5F7FA]">Sync Code:</span>
-                    <span className="font-mono text-[#F5C542] font-bold">TG-98214-ARB</span>
+                    <span className="font-mono text-[#FFC107] font-bold">TG-98214-ARB</span>
                   </div>
                 </div>
                 <button
@@ -2573,7 +2517,7 @@ export default function App() {
                     setTimeout(() => setAlertBanner(null), 3000);
                     setActiveProfileDialog(null);
                   }}
-                  className="w-full py-2.5 bg-[#63A7F5] hover:bg-[#63A7F5]/90 text-[#0B0E14] font-bold rounded-xl"
+                  className="w-full py-2.5 bg-[#63A7F5] hover:bg-[#63A7F5]/90 text-[#1A1A1A] font-bold rounded-xl"
                 >
                   Send Test Spread Alert
                 </button>
@@ -2589,9 +2533,9 @@ export default function App() {
                     { label: 'Daily Check-in & Diamond Streak Reminder', defaultChecked: true },
                     { label: 'New Airdrop Wave & Testnet Announcements', defaultChecked: true },
                   ].map((pref, i) => (
-                    <label key={i} className="flex items-center justify-between p-2.5 bg-[#111722] rounded-xl border border-[#2A3445] cursor-pointer">
+                    <label key={i} className="flex items-center justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42] cursor-pointer">
                       <span className="text-[#A4ADBC]">{pref.label}</span>
-                      <input type="checkbox" defaultChecked={pref.defaultChecked} className="accent-[#F5C542] w-4 h-4" />
+                      <input type="checkbox" defaultChecked={pref.defaultChecked} className="accent-[#FFC107] w-4 h-4" />
                     </label>
                   ))}
                 </div>
@@ -2601,7 +2545,7 @@ export default function App() {
                     setTimeout(() => setAlertBanner(null), 3000);
                     setActiveProfileDialog(null);
                   }}
-                  className="w-full py-2.5 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold rounded-xl"
+                  className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold rounded-xl"
                 >
                   Save Preferences
                 </button>
@@ -2619,7 +2563,7 @@ export default function App() {
                 </p>
                 <button
                   onClick={() => setActiveProfileDialog(null)}
-                  className="px-5 py-2 bg-[#111722] hover:bg-[#1D2635] text-[#F5F7FA] border border-[#2A3445] font-bold rounded-xl"
+                  className="px-5 py-2 bg-[#232325] hover:bg-[#363639] text-[#F5F7FA] border border-[#3F3F42] font-bold rounded-xl"
                 >
                   Close
                 </button>
@@ -2631,7 +2575,7 @@ export default function App() {
                 <p>
                   Pro members receive prioritized live support with an average response time of under 15 minutes.
                 </p>
-                <div className="space-y-2 bg-[#111722] p-3 rounded-2xl border border-[#2A3445]">
+                <div className="space-y-2 bg-[#232325] p-3 rounded-2xl border border-[#3F3F42]">
                   <div className="flex justify-between">
                     <span>Email Support:</span>
                     <span className="text-[#F5F7FA] font-mono">support@arbitragefinder.pro</span>
@@ -2660,8 +2604,8 @@ export default function App() {
                     }}
                     className={`w-full p-2.5 rounded-xl border text-left transition-all ${
                       i === 0
-                        ? 'bg-[#F5C542]/15 border-[#F5C542] text-[#F5C542] font-bold'
-                        : 'bg-[#111722] border-[#2A3445] text-[#A4ADBC] hover:border-[#2A3445]/80 hover:text-[#F5F7FA]'
+                        ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107] font-bold'
+                        : 'bg-[#232325] border-[#3F3F42] text-[#A4ADBC] hover:border-[#3F3F42]/80 hover:text-[#F5F7FA]'
                     }`}
                   >
                     {lang}
@@ -2675,7 +2619,7 @@ export default function App() {
                 <p>You currently have 0 hidden cryptocurrency trading pairs. All pairs appear in your Scanner and Radar feeds.</p>
                 <button
                   onClick={() => setActiveProfileDialog(null)}
-                  className="px-4 py-2 bg-[#111722] hover:bg-[#1D2635] text-[#F5F7FA] border border-[#2A3445] rounded-xl font-bold"
+                  className="px-4 py-2 bg-[#232325] hover:bg-[#363639] text-[#F5F7FA] border border-[#3F3F42] rounded-xl font-bold"
                 >
                   Done
                 </button>
@@ -2685,22 +2629,22 @@ export default function App() {
             {activeProfileDialog === 'transfer' && (
               <div className="space-y-3 text-xs text-[#A4ADBC]">
                 <p>Estimated withdrawal and network fees across verified blockchain networks:</p>
-                <div className="bg-[#111722] p-3 rounded-2xl border border-[#2A3445] space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between py-1 border-b border-[#2A3445]">
+                <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-1.5 font-mono text-[11px]">
+                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
                     <span className="text-[#A4ADBC]">Solana (SOL):</span>
                     <span className="text-[#31C48D] font-bold tabular-nums">$0.001</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[#2A3445]">
+                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
                     <span className="text-[#A4ADBC]">Arbitrum One (ARB):</span>
                     <span className="text-[#31C48D] font-bold tabular-nums">$0.12</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[#2A3445]">
+                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
                     <span className="text-[#A4ADBC]">Polygon (POL):</span>
                     <span className="text-[#31C48D] font-bold tabular-nums">$0.02</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[#2A3445]">
+                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
                     <span className="text-[#A4ADBC]">Tron (TRC-20 USDT):</span>
-                    <span className="text-[#F5C542] font-bold tabular-nums">$1.00</span>
+                    <span className="text-[#FFC107] font-bold tabular-nums">$1.00</span>
                   </div>
                   <div className="flex justify-between py-1">
                     <span className="text-[#A4ADBC]">Ethereum Mainnet (ERC-20):</span>
@@ -2715,7 +2659,7 @@ export default function App() {
                 <p>
                   Arbitrage Finder Pro runs seamlessly across mobile and desktop. Access the multi-column desktop terminal by visiting:
                 </p>
-                <div className="p-3 bg-[#111722] rounded-xl border border-[#2A3445] font-mono text-[#F5C542] text-center select-all">
+                <div className="p-3 bg-[#232325] rounded-xl border border-[#3F3F42] font-mono text-[#FFC107] text-center select-all">
                   https://app.arbitragefinder.pro
                 </div>
                 <button
@@ -2723,7 +2667,7 @@ export default function App() {
                     setViewMode('desktop');
                     setActiveProfileDialog(null);
                   }}
-                  className="w-full py-2.5 bg-[#F5C542] hover:bg-[#DDAE2E] text-[#0B0E14] font-bold rounded-xl"
+                  className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold rounded-xl"
                 >
                   Switch to Desktop View Mode
                 </button>
@@ -2797,7 +2741,7 @@ export default function App() {
                     autoComplete={(userProfile as any)?.hasPassword ? 'current-password' : 'off'}
                     value={deleteSecret}
                     onChange={e => setDeleteSecret(e.target.value)}
-                    className="w-full bg-[#0B0E14] border border-[#2A3445] focus:border-[#F16C75] outline-none rounded-xl px-3 py-2.5 text-sm text-[#F5F7FA]"
+                    className="w-full bg-[#1A1A1A] border border-[#3F3F42] focus:border-[#F16C75] outline-none rounded-xl px-3 py-2.5 text-sm text-[#F5F7FA]"
                   />
                 </label>
                 {deleteError && (
@@ -2816,7 +2760,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveProfileDialog(null)}
-                    className="flex-1 py-2.5 bg-[#111722] border border-[#2A3445] text-[#A4ADBC] font-bold rounded-xl"
+                    className="flex-1 py-2.5 bg-[#232325] border border-[#3F3F42] text-[#A4ADBC] font-bold rounded-xl"
                   >
                     Cancel
                   </button>
@@ -2836,7 +2780,7 @@ export default function App() {
                   </button>
                   <button
                     onClick={() => setActiveProfileDialog(null)}
-                    className="flex-1 py-2.5 bg-[#111722] border border-[#2A3445] text-[#A4ADBC] font-bold rounded-xl"
+                    className="flex-1 py-2.5 bg-[#232325] border border-[#3F3F42] text-[#A4ADBC] font-bold rounded-xl"
                   >
                     Cancel
                   </button>

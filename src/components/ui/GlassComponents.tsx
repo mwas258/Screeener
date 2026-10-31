@@ -8,7 +8,7 @@ export const GlassCard: React.FC<React.HTMLAttributes<HTMLDivElement> & { classN
 }) => {
   return (
     <div
-      className={`bg-[#171E2B] border border-[#2A3445] rounded-2xl p-4 shadow-lg shadow-black/20 ${className}`}
+      className={`bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-4 shadow-lg shadow-black/20 ${className}`}
       {...props}
     >
       {children}
@@ -24,7 +24,7 @@ export const GlassInteractiveCard: React.FC<React.HTMLAttributes<HTMLDivElement>
 }) => {
   return (
     <div
-      className={`bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] hover:border-[#F5C542]/40 rounded-2xl p-4 transition-all duration-200 cursor-pointer shadow-md shadow-black/20 ${className}`}
+      className={`bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-2xl p-4 transition-all duration-200 cursor-pointer shadow-md shadow-black/20 ${className}`}
       {...props}
     >
       {children}
@@ -40,7 +40,7 @@ export const GlassPanel: React.FC<React.HTMLAttributes<HTMLDivElement> & { class
 }) => {
   return (
     <div
-      className={`bg-[#111722]/85 backdrop-blur-md border border-[#2A3445]/80 rounded-2xl p-4 shadow-xl shadow-black/30 ${className}`}
+      className={`bg-[#232325]/85 backdrop-blur-md border border-[#3F3F42]/80 rounded-2xl p-4 shadow-xl shadow-black/30 ${className}`}
       {...props}
     >
       {children}
@@ -58,7 +58,7 @@ export const GoldButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> 
   return (
     <button
       disabled={disabled}
-      className={`py-2.5 px-4 bg-[#F5C542] hover:bg-[#DDAE2E] active:bg-[#DDAE2E] text-[#0B0E14] font-bold text-xs sm:text-sm rounded-xl transition-all shadow-md shadow-[#F5C542]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${className}`}
+      className={`py-2.5 px-4 bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs sm:text-sm rounded-xl transition-all shadow-md shadow-[#FFC107]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${className}`}
       {...props}
     >
       {children}
@@ -76,7 +76,7 @@ export const GlassButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>
   return (
     <button
       disabled={disabled}
-      className={`py-2.5 px-4 bg-[#1D2635] hover:bg-[#2A3445] text-[#F5F7FA] font-medium text-xs sm:text-sm rounded-xl border border-[#2A3445] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${className}`}
+      className={`py-2.5 px-4 bg-[#363639] hover:bg-[#3F3F42] text-[#F5F7FA] font-medium text-xs sm:text-sm rounded-xl border border-[#3F3F42] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${className}`}
       {...props}
     >
       {children}
@@ -91,7 +91,7 @@ export const GlassInput: React.FC<React.InputHTMLAttributes<HTMLInputElement> & 
 }) => {
   return (
     <input
-      className={`w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#F5F7FA] placeholder-[#707B8D] focus:border-[#F5C542] focus:outline-none transition-colors ${className}`}
+      className={`w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#F5F7FA] placeholder-[#707B8D] focus:border-[#FFC107] focus:outline-none transition-colors ${className}`}
       {...props}
     />
   );
@@ -104,7 +104,7 @@ export const GoldBadge: React.FC<{ children: React.ReactNode; className?: string
 }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[11px] font-bold font-mono text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/30 px-2 py-0.5 rounded-lg ${className}`}
+      className={`inline-flex items-center gap-1 text-[11px] font-bold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-lg ${className}`}
     >
       {children}
     </span>
