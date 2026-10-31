@@ -31,7 +31,7 @@ export default function ProfileScreen() {
       <View className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-4">
         <View className="flex-row items-center gap-3">
           <View className="w-12 h-12 rounded-full bg-slate-800 border border-slate-700 items-center justify-center">
-            <User color="#38bdf8" size={24} />
+            <User color="#FFC107" size={24} />
           </View>
           <View className="flex-1">
             <Text className="text-white font-bold text-base">{user?.displayName || 'Arbitrage Pro Trader'}</Text>
@@ -65,7 +65,7 @@ export default function ProfileScreen() {
 
         <TouchableOpacity
           onPress={() => router.push('/subscription' as any)}
-          className="bg-emerald-500 rounded-xl py-3 items-center flex-row justify-center gap-2"
+          className="bg-[#FFC107] rounded-xl py-3 items-center flex-row justify-center gap-2"
         >
           <CreditCard color="#ffffff" size={16} />
           <Text className="text-white font-bold text-sm">

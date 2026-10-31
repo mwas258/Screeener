@@ -22,8 +22,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: '#080d1a', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color="#F5C542" size="large" />
+      <View style={{ flex: 1, backgroundColor: '#1A1A1A', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color="#FFC107" size="large" />
       </View>
     );
   }
@@ -35,13 +35,13 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
       <AuthGate>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: '#080d1a' },
-          headerTintColor: '#ffffff',
+          headerStyle: { backgroundColor: '#FFC107' },
+          headerTintColor: '#1A1A1A',
           headerTitleStyle: { fontWeight: '700' },
-          contentStyle: { backgroundColor: '#080d1a' },
+          contentStyle: { backgroundColor: '#1A1A1A' },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

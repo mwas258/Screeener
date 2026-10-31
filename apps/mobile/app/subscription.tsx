@@ -70,7 +70,7 @@ export default function SubscriptionScreen() {
             <Text className={`text-xs font-bold ${billingPeriod === 'yearly' ? 'text-emerald-400' : 'text-slate-400'}`}>
               Yearly
             </Text>
-            <View className="bg-emerald-500 px-1.5 py-0.2 rounded-full">
+            <View className="bg-[#FFC107] px-1.5 py-0.2 rounded-full">
               <Text className="text-[9px] font-bold text-slate-950">SAVE 10%</Text>
             </View>
           </View>
@@ -162,7 +162,7 @@ export default function SubscriptionScreen() {
               paymentMethod === 'wise' ? 'bg-emerald-500/10 border-emerald-500/50' : 'bg-slate-950 border-slate-800'
             }`}
           >
-            <Globe color="#38bdf8" size={18} />
+            <Globe color="#FFC107" size={18} />
             <View>
               <Text className="text-white font-bold text-xs">Wise Transfer</Text>
               <Text className="text-slate-400 text-[10px]">Direct Bank / Card</Text>
@@ -207,10 +207,10 @@ export default function SubscriptionScreen() {
         <TouchableOpacity
           onPress={handleInitiatePayment}
           disabled={isSubmitting}
-          className="bg-emerald-500 rounded-xl py-3.5 mt-4 items-center justify-center flex-row gap-2 shadow-lg shadow-emerald-500/20"
+          className="bg-[#FFC107] rounded-xl py-3.5 mt-4 items-center justify-center flex-row gap-2 shadow-lg shadow-emerald-500/20"
         >
           {isSubmitting ? (
-            <ActivityIndicator color="#080d1a" />
+            <ActivityIndicator color="#1A1A1A" />
           ) : (
             <Text className="text-slate-950 font-bold text-sm">
               Confirm & Pay {paymentMethod === 'mpesa' ? `KSh ${(currentPlan as any).kes.toLocaleString()}` : `$${currentPlan.usd}`}

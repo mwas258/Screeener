@@ -14,7 +14,7 @@ import { Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { useAuth } from '../src/auth/AuthContext';
 import { API_BASE_URL } from '../src/services/api';
 
-const GOLD = '#F5C542';
+const GOLD = '#FFC107';
 const SITE = API_BASE_URL.replace(/\/api\/?$/, '');
 
 const rules = [
@@ -193,7 +193,7 @@ export default function SignInScreen() {
                 style={agreed ? { backgroundColor: GOLD, borderColor: GOLD } : undefined}
                 className="w-5 h-5 rounded border border-slate-600 items-center justify-center mt-0.5"
               >
-                {agreed && <Check color="#0f172a" size={14} />}
+                {agreed && <Check color="#2C2C2E" size={14} />}
               </View>
               <Text className="flex-1 text-slate-400 text-xs leading-4">
                 I understand arbitrage carries risk and displayed profits are estimates, and I agree to the Terms of Service and{' '}
@@ -218,7 +218,7 @@ export default function SignInScreen() {
           style={{ backgroundColor: GOLD, opacity: busy ? 0.6 : 1 }}
           className="rounded-xl py-3.5 items-center flex-row justify-center gap-2"
         >
-          {busy && <ActivityIndicator color="#0f172a" />}
+          {busy && <ActivityIndicator color="#2C2C2E" />}
           <Text className="text-slate-950 font-bold text-sm">{isSignUp ? 'Create account' : 'Sign in'}</Text>
         </Pressable>
 

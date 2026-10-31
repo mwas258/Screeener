@@ -67,7 +67,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/(tabs)/scanner' as any)}
           className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-4"
         >
-          <TrendingUp color="#38bdf8" size={24} />
+          <TrendingUp color="#FFC107" size={24} />
           <Text className="text-white font-bold text-sm mt-2">Scanner</Text>
           <Text className="text-slate-400 text-xs mt-1">Filter by bookmaker & sport</Text>
         </TouchableOpacity>
