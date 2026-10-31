@@ -275,7 +275,7 @@ export default function AirdropsScreen() {
                   </View>
                   <View className="w-full bg-slate-950 h-1.5 rounded-full overflow-hidden">
                     <View
-                      className="bg-emerald-500 h-full"
+                      className="bg-[#FFC107] h-full"
                       style={{ width: `${progress}%` }}
                     />
                   </View>
@@ -340,7 +340,7 @@ export default function AirdropsScreen() {
                       <View
                         className={`w-5 h-5 rounded-md items-center justify-center border ${
                           isDone
-                            ? 'bg-emerald-500 border-emerald-400'
+                            ? 'bg-[#FFC107] border-[#FFC107]'
                             : 'border-slate-700 bg-slate-900'
                         }`}
                       >
@@ -391,7 +391,7 @@ export default function AirdropsScreen() {
               </Text>
               <TouchableOpacity
                 onPress={() => setIsSecurityModalOpen(false)}
-                className="bg-emerald-600 p-2.5 rounded-xl items-center mt-2"
+                className="bg-[#FFC107] p-2.5 rounded-xl items-center mt-2"
               >
                 <Text className="text-white font-bold text-xs">Got it, stay safe</Text>
               </TouchableOpacity>

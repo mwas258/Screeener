@@ -75,7 +75,7 @@ export default function OpportunityDetailScreen() {
             onPress={() => saveMutation.mutate(opp.id)}
             className="flex-row items-center gap-1.5 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800"
           >
-            <Bookmark color="#38bdf8" size={14} />
+            <Bookmark color="#FFC107" size={14} />
             <Text className="text-slate-300 text-xs font-semibold">Save</Text>
           </TouchableOpacity>
         </View>
