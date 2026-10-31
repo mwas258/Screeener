@@ -929,6 +929,40 @@ async function ensureMarketDataFresh(): Promise<void> {
   }
 }
 
+/** Latest spot tickers per enabled exchange (refreshes the shared cache first). Used by the Markets tab. */
+export async function getMarketTickers(): Promise<Array<{ id: string; name: string; tickers: Record<string, RawTicker> }>> {
+  await ensureMarketDataFresh();
+  const out: Array<{ id: string; name: string; tickers: Record<string, RawTicker> }> = [];
+  for (const [id, entry] of rawTickersByExchange) {
+    const ex = EXCHANGES_REGISTRY[id];
+    if (ex?.enabled) out.push({ id, name: ex.name, tickers: entry.tickers });
+  }
+  return out;
+}
+
+/** Order-book depth within +-1% of mid, in USD, for one pair on one exchange. null if the exchange doesn't answer in time. */
+export async function fetchDepthUsd(exchangeId: string, pair: string): Promise<{ bidUsd: number; askUsd: number } | null> {
+  try {
+    const client = await getClient(exchangeId);
+    if (!client) return null;
+    const book: any = await Promise.race([
+      client.fetchOrderBook(pair, 50),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000)),
+    ]);
+    const bestBid = book.bids?.[0]?.[0];
+    const bestAsk = book.asks?.[0]?.[0];
+    if (!(bestBid > 0) || !(bestAsk > 0)) return null;
+    const mid = (bestBid + bestAsk) / 2;
+    let bidUsd = 0;
+    let askUsd = 0;
+    for (const [price, amount] of book.bids) if (price >= mid * 0.99) bidUsd += price * amount;
+    for (const [price, amount] of book.asks) if (price <= mid * 1.01) askUsd += price * amount;
+    return { bidUsd: Math.round(bidUsd), askUsd: Math.round(askUsd) };
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Triangular arbitrage: USDT -> A -> B -> USDT on a SINGLE exchange (no transfers, so no withdrawal risk)
 // ---------------------------------------------------------------------------

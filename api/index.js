@@ -349,6 +349,36 @@ async function ensureMarketDataFresh() {
     await refreshInFlight;
   }
 }
+async function getMarketTickers() {
+  await ensureMarketDataFresh();
+  const out = [];
+  for (const [id, entry] of rawTickersByExchange) {
+    const ex = EXCHANGES_REGISTRY[id];
+    if (ex?.enabled) out.push({ id, name: ex.name, tickers: entry.tickers });
+  }
+  return out;
+}
+async function fetchDepthUsd(exchangeId, pair) {
+  try {
+    const client = await getClient(exchangeId);
+    if (!client) return null;
+    const book = await Promise.race([
+      client.fetchOrderBook(pair, 50),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 5e3))
+    ]);
+    const bestBid = book.bids?.[0]?.[0];
+    const bestAsk = book.asks?.[0]?.[0];
+    if (!(bestBid > 0) || !(bestAsk > 0)) return null;
+    const mid = (bestBid + bestAsk) / 2;
+    let bidUsd = 0;
+    let askUsd = 0;
+    for (const [price, amount] of book.bids) if (price >= mid * 0.99) bidUsd += price * amount;
+    for (const [price, amount] of book.asks) if (price <= mid * 1.01) askUsd += price * amount;
+    return { bidUsd: Math.round(bidUsd), askUsd: Math.round(askUsd) };
+  } catch {
+    return null;
+  }
+}
 function findTriangularOpportunities(exchangeId, exchangeName, tickers, takerFeePercent, now = Date.now()) {
   const fresh = (t) => !!t && now - t.timestamp <= TRI_MAX_TICKER_AGE_MS;
   const tight = (t) => (t.ask - t.bid) / t.bid * 100 <= TRI_MAX_BOOK_SPREAD_PERCENT;
@@ -3857,11 +3887,11 @@ function opportunitiesForToken(symbol, chain, pools, cex, now = Date.now()) {
   );
   return out;
 }
-async function scanDexOpportunitiesWith(fetchJson, cexRefs, now = Date.now()) {
+async function scanDexOpportunitiesWith(fetchJson2, cexRefs, now = Date.now()) {
   const symbols = Array.from(cexRefs.values()).filter((r) => !SKIP_SYMBOLS.has(r.symbol) && /^[A-Z0-9]{2,12}$/.test(r.symbol)).sort((a, b) => b.volumeUsd - a.volumeUsd).slice(0, MAX_SYMBOLS);
   const perSymbol = await mapLimit(symbols, CONCURRENCY, async (ref) => {
     try {
-      const found = asPairs(await fetchJson(`${API}/latest/dex/search?q=${encodeURIComponent(ref.symbol)}`));
+      const found = asPairs(await fetchJson2(`${API}/latest/dex/search?q=${encodeURIComponent(ref.symbol)}`));
       const groups = /* @__PURE__ */ new Map();
       for (const p of found) {
         if (p.baseToken?.symbol?.toUpperCase() !== ref.symbol || !p.baseToken.address) continue;
@@ -3875,7 +3905,7 @@ async function scanDexOpportunitiesWith(fetchJson, cexRefs, now = Date.now()) {
       const lists = await Promise.all(
         chosen.map(async (g) => {
           try {
-            const pools = asPairs(await fetchJson(`${API}/token-pairs/v1/${encodeURIComponent(g.chain)}/${encodeURIComponent(g.address)}`));
+            const pools = asPairs(await fetchJson2(`${API}/token-pairs/v1/${encodeURIComponent(g.chain)}/${encodeURIComponent(g.address)}`));
             const good = pools.filter((p) => usablePool(p, ref.symbol, g.address.toLowerCase(), ref.mid, now));
             return opportunitiesForToken(ref.symbol, g.chain, good, ref, now);
           } catch {
@@ -3946,6 +3976,235 @@ var init_dex_arbitrage_service = __esm({
     };
     venueName = (p) => `${p.dexId} (${p.chainId})`;
     impactPercent = (liquidityUsd) => 2 * TRADE_USD / liquidityUsd * 100;
+  }
+});
+
+// apps/api/src/services/market-data-service.ts
+async function coingeckoTop() {
+  if (cgTop && Date.now() - cgTop.at < 5 * 6e4) return cgTop.bySymbol;
+  try {
+    const rows = await fetchJson(
+      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h"
+    );
+    const bySymbol = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const key = r.symbol.toUpperCase();
+      if (!bySymbol.has(key)) bySymbol.set(key, r);
+    }
+    cgTop = { at: Date.now(), bySymbol };
+  } catch {
+    cgTop = { at: Date.now() - 4 * 6e4, bySymbol: cgTop?.bySymbol ?? /* @__PURE__ */ new Map() };
+  }
+  return cgTop.bySymbol;
+}
+async function coingeckoCoin(symbol) {
+  const top = await coingeckoTop();
+  const hit = top.get(symbol);
+  if (hit) return hit;
+  const cached = cgSymbolCache.get(symbol);
+  if (cached && Date.now() - cached.at < 10 * 6e4) return cached.coin;
+  let coin = null;
+  try {
+    const search = await fetchJson(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(symbol)}`);
+    const match = (search?.coins ?? []).find((c) => String(c.symbol).toUpperCase() === symbol);
+    if (match) {
+      const rows = await fetchJson(
+        `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${encodeURIComponent(match.id)}&price_change_percentage=24h`
+      );
+      coin = rows[0] ?? null;
+    }
+  } catch {
+    coin = null;
+  }
+  cgSymbolCache.set(symbol, { at: Date.now(), coin });
+  return coin;
+}
+async function listCoins() {
+  const exchanges = await getMarketTickers();
+  const byBase = /* @__PURE__ */ new Map();
+  for (const ex of exchanges) {
+    const bestPerBase = /* @__PURE__ */ new Map();
+    for (const [sym, t] of Object.entries(ex.tickers)) {
+      const [base, quote] = sym.split("/");
+      if (quote !== "USDT" && quote !== "USDC") continue;
+      if (LEVERAGED.test(base)) continue;
+      const vol = t.quoteVolume || 0;
+      const cur = bestPerBase.get(base);
+      if (!cur || vol > cur.vol) bestPerBase.set(base, { mid: (t.bid + t.ask) / 2, vol });
+    }
+    for (const [base, v] of bestPerBase) {
+      if (v.vol < 1e3) continue;
+      const e = byBase.get(base) ?? { prices: [], volume: 0, ex: /* @__PURE__ */ new Set() };
+      e.prices.push(v.mid);
+      e.volume += v.vol;
+      e.ex.add(ex.id);
+      byBase.set(base, e);
+    }
+  }
+  const top = await coingeckoTop();
+  const coins = [...byBase.entries()].map(([symbol, e]) => {
+    const cg = top.get(symbol);
+    return {
+      symbol,
+      priceUsd: median(e.prices),
+      volumeUsd: Math.round(e.volume),
+      exchangeCount: e.ex.size,
+      isMeme: MEMES.has(symbol),
+      name: cg?.name,
+      rank: cg?.market_cap_rank,
+      marketCapUsd: cg?.market_cap,
+      change24hPercent: cg?.price_change_percentage_24h
+    };
+  });
+  coins.sort((a, b) => b.volumeUsd - a.volumeUsd);
+  return { coins: coins.slice(0, 400), lastSyncAt: (/* @__PURE__ */ new Date()).toISOString() };
+}
+async function coinDetail(rawSymbol, fetcher = fetchJson) {
+  const symbol = rawSymbol.toUpperCase();
+  const cached = detailCache.get(symbol);
+  if (cached && Date.now() - cached.at < 2e4) return cached.body;
+  const exchanges = await getMarketTickers();
+  const cexBase = [];
+  for (const ex of exchanges) {
+    let best;
+    for (const quote of ["USDT", "USDC"]) {
+      const t = ex.tickers[`${symbol}/${quote}`];
+      if (t && (!best || t.quoteVolume > best.t.quoteVolume)) best = { pair: `${symbol}/${quote}`, t };
+    }
+    if (!best) continue;
+    const mid = (best.t.bid + best.t.ask) / 2;
+    cexBase.push({
+      exchange: ex.name,
+      pair: best.pair,
+      bid: best.t.bid,
+      ask: best.t.ask,
+      priceUsd: mid,
+      spreadPercent: Number(((best.t.ask - best.t.bid) / best.t.bid * 100).toFixed(3)),
+      volumeUsd: Math.round(best.t.quoteVolume || 0)
+    });
+  }
+  const exIdByName = new Map(exchanges.map((e) => [e.name, e.id]));
+  const [depths, dex, cg] = await Promise.all([
+    Promise.all(cexBase.map((r) => fetchDepthUsd(exIdByName.get(r.exchange), r.pair))),
+    (async () => {
+      try {
+        const body2 = await fetcher(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(symbol)}`);
+        const pairs = Array.isArray(body2?.pairs) ? body2.pairs : [];
+        return pairs.filter((p) => String(p.baseToken?.symbol).toUpperCase() === symbol && Number(p.priceUsd) > 0 && Number(p.liquidity?.usd) >= 1e3).sort((a, b) => Number(b.liquidity?.usd) - Number(a.liquidity?.usd)).slice(0, 15).map((p) => ({
+          dex: String(p.dexId),
+          chain: String(p.chainId),
+          pair: `${p.baseToken.symbol}/${p.quoteToken?.symbol ?? "?"}`,
+          priceUsd: Number(p.priceUsd),
+          liquidityUsd: Math.round(Number(p.liquidity?.usd) || 0),
+          volumeUsd24h: Math.round(Number(p.volume?.h24) || 0),
+          change24hPercent: Number.isFinite(Number(p.priceChange?.h24)) ? Number(p.priceChange.h24) : null,
+          fdvUsd: Number(p.fdv) > 0 ? Number(p.fdv) : null,
+          url: typeof p.url === "string" ? p.url : void 0
+        }));
+      } catch {
+        return [];
+      }
+    })(),
+    coingeckoCoin(symbol)
+  ]);
+  const cex = cexBase.map((r, i) => ({ ...r, bidDepthUsd: depths[i]?.bidUsd ?? null, askDepthUsd: depths[i]?.askUsd ?? null })).sort((a, b) => a.priceUsd - b.priceUsd);
+  const allPrices = [...cex.map((r) => r.priceUsd), ...dex.map((r) => r.priceUsd)];
+  const body = {
+    symbol,
+    isMeme: MEMES.has(symbol),
+    stats: cg ? {
+      name: cg.name,
+      image: cg.image,
+      rank: cg.market_cap_rank ?? null,
+      marketCapUsd: cg.market_cap ?? null,
+      fdvUsd: cg.fully_diluted_valuation ?? null,
+      change24hPercent: cg.price_change_percentage_24h ?? null,
+      circulatingSupply: cg.circulating_supply ?? null,
+      totalSupply: cg.total_supply ?? null,
+      maxSupply: cg.max_supply ?? null,
+      athUsd: cg.ath ?? null,
+      athChangePercent: cg.ath_change_percentage ?? null,
+      volume24hUsd: cg.total_volume ?? null
+    } : null,
+    cex,
+    dex,
+    lowestPriceUsd: allPrices.length ? Math.min(...allPrices) : null,
+    highestPriceUsd: allPrices.length ? Math.max(...allPrices) : null,
+    priceGapPercent: allPrices.length > 1 ? Number(((Math.max(...allPrices) - Math.min(...allPrices)) / Math.min(...allPrices) * 100).toFixed(2)) : 0,
+    lastSyncAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  detailCache.set(symbol, { at: Date.now(), body });
+  return body;
+}
+var fetchJson, MEMES, LEVERAGED, cgTop, cgSymbolCache, median, detailCache;
+var init_market_data_service = __esm({
+  "apps/api/src/services/market-data-service.ts"() {
+    init_crypto_arbitrage_service();
+    fetchJson = async (url) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8e3), headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    MEMES = /* @__PURE__ */ new Set([
+      "DOGE",
+      "SHIB",
+      "PEPE",
+      "BONK",
+      "WIF",
+      "FLOKI",
+      "MEME",
+      "TURBO",
+      "BOME",
+      "POPCAT",
+      "MEW",
+      "BRETT",
+      "PNUT",
+      "NEIRO",
+      "GOAT",
+      "FARTCOIN",
+      "TRUMP",
+      "MOODENG",
+      "ACT",
+      "DOGS",
+      "CATI",
+      "HMSTR",
+      "PEOPLE",
+      "BABYDOGE",
+      "MOG",
+      "SPX",
+      "GIGA",
+      "PENGU",
+      "WOJAK",
+      "LADYS",
+      "BOOP",
+      "MOTHER",
+      "MYRO",
+      "SLERF",
+      "ELON",
+      "KISHU",
+      "AKITA",
+      "SATS",
+      "1000SATS",
+      "1000PEPE",
+      "1000BONK",
+      "1000SHIB",
+      "CHEEMS",
+      "TOSHI",
+      "DEGEN",
+      "PONKE",
+      "BOB",
+      "MUBARAK",
+      "BANANA",
+      "TST",
+      "SIREN"
+    ]);
+    LEVERAGED = /(\d[LS]$|BULL$|BEAR$)/;
+    cgSymbolCache = /* @__PURE__ */ new Map();
+    median = (xs) => {
+      const s = [...xs].sort((a, b) => a - b);
+      return s.length ? s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2 : 0;
+    };
+    detailCache = /* @__PURE__ */ new Map();
   }
 });
 
@@ -4188,6 +4447,7 @@ var init_server = __esm({
     init_airdrop_service();
     init_rewards_service();
     init_dex_arbitrage_service();
+    init_market_data_service();
     init_db();
     init_rate_limit();
     init_user_state();
@@ -4392,6 +4652,14 @@ var init_server = __esm({
         });
       }
       res.json(result);
+    });
+    app.get("/api/markets", async (_req, res) => {
+      res.json(await listCoins());
+    });
+    app.get("/api/markets/:symbol", async (req, res) => {
+      const symbol = String(req.params.symbol);
+      if (!/^[A-Za-z0-9]{1,15}$/.test(symbol)) return res.status(400).json({ error: "Invalid coin symbol" });
+      res.json(await coinDetail(symbol));
     });
     app.get("/api/dex", optionalAuthMiddleware, async (req, res) => {
       const user = req.user;

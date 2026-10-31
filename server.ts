@@ -102,6 +102,7 @@ import {
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service.js';
 import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
+import { listCoins, coinDetail } from './apps/api/src/services/market-data-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
 import { registerStateCodec, hydrateUserState, persistUserState, StateConflictError } from './apps/api/src/services/user-state.js';
@@ -525,6 +526,16 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
     });
   }
   res.json(result);
+});
+
+// Markets tab: every coin, and per-coin exchange / DEX prices with market stats. Public, read-only.
+app.get('/api/markets', async (_req, res) => {
+  res.json(await listCoins());
+});
+app.get('/api/markets/:symbol', async (req, res) => {
+  const symbol = String(req.params.symbol);
+  if (!/^[A-Za-z0-9]{1,15}$/.test(symbol)) return res.status(400).json({ error: 'Invalid coin symbol' });
+  res.json(await coinDetail(symbol));
 });
 
 // DEX scanning (DexScreener data). Free accounts see the single best gap; paid plans see all.
