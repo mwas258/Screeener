@@ -167,7 +167,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
   socialRef.current = socialSignIn;
 
   useEffect(() => {
-    if (!providers?.google.enabled) return;
+    if (!providers?.google?.enabled) return;
     let cancelled = false;
     loadScript(GOOGLE_SRC)
       .then(() => {
@@ -210,7 +210,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
 
   // ---------- Apple ----------
   const handleApple = async () => {
-    if (!providers?.apple.enabled) return;
+    if (!providers?.apple?.enabled) return;
     setError(null);
     setBusy('apple');
     try {
@@ -294,8 +294,8 @@ export default function AuthPage({ onAuthenticated }: Props) {
   const inputCls =
     'w-full bg-[#1A1A1A] border border-[#3F3F42] focus:border-[#FFC107] focus:ring-1 focus:ring-[#FFC107]/40 outline-none rounded-xl pl-10 pr-3 py-2.5 text-sm text-[#F5F7FA] placeholder:text-[#707B8D] transition-colors';
 
-  const googleUnavailable = providers !== null && !providers.google.enabled;
-  const appleUnavailable = providers !== null && !providers.apple.enabled;
+  const googleUnavailable = providers !== null && !providers.google?.enabled;
+  const appleUnavailable = providers !== null && !providers.apple?.enabled;
 
   return (
     <div className="min-h-screen bg-[#1A1A1A] text-[#F5F7FA] font-sans flex selection:bg-[#FFC107]/20 selection:text-[#FFC107]">
@@ -386,7 +386,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
 
             {/* Social */}
             <div className="space-y-2.5">
-              {providers?.google.enabled ? (
+              {providers?.google?.enabled ? (
                 <div className="relative">
                   <div ref={googleBtnRef} className="flex justify-center min-h-[44px]" />
                   {busy === 'google' && (
@@ -409,10 +409,10 @@ export default function AuthPage({ onAuthenticated }: Props) {
               <button
                 type="button"
                 onClick={handleApple}
-                disabled={!providers?.apple.enabled || busy !== null}
+                disabled={!providers?.apple?.enabled || busy !== null}
                 title={appleUnavailable ? 'Apple sign-in is not configured on this server (APPLE_CLIENT_ID / APPLE_REDIRECT_URI)' : undefined}
                 className={`w-full h-11 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
-                  providers?.apple.enabled
+                  providers?.apple?.enabled
                     ? 'bg-white text-black hover:bg-[#E8EAED] disabled:opacity-60'
                     : 'border border-[#3F3F42] bg-[#363639] text-[#707B8D] cursor-not-allowed'
                 }`}

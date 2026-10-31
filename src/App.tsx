@@ -68,6 +68,25 @@ type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'marke
 // Always-visible chips; every other USDT market the server finds on 2+ exchanges is added automatically.
 const MAJOR_CRYPTO_PAIRS = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT', 'BNB/USDT', 'DOGE/USDT'];
 
+interface ChatMsg {
+  id: string;
+  sender: string;
+  badge: string;
+  category: 'spreads' | 'alpha';
+  text: string;
+  likes: number;
+  likedByMe: boolean;
+  mine: boolean;
+  createdAt: string;
+}
+function timeAgo(iso: string): string {
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  return `${Math.floor(sec / 86400)}d ago`;
+}
+
 /** Price with enough digits for micro-priced coins (0.00000412) instead of rounding to $0.001. */
 function fmtPrice(v: number): string {
   if (!Number.isFinite(v)) return '-';
@@ -209,52 +228,68 @@ export default function App() {
   // Chat Room State
   const [chatFilter, setChatFilter] = useState<'all' | 'spreads' | 'alpha'>('all');
   const [newChatMessage, setNewChatMessage] = useState('');
-  const [chatMessages, setChatMessages] = useState<Array<{
-    id: string;
-    sender: string;
-    badge: string;
-    time: string;
-    text: string;
-    likes: number;
-    category: 'spreads' | 'alpha';
-  }>>([
-    {
-      id: 'm1',
-      sender: 'Satoshi_Arb',
-      badge: 'PRO VIP',
-      time: '2m ago',
-      text: 'Binance vs Bybit BTC/USDT spread widened to +1.42% net! Fast cross-exchange arbitrage opportunity.',
-      likes: 18,
-      category: 'spreads',
-    },
-    {
-      id: 'm2',
-      sender: 'Kipchoge_Crypto',
-      badge: 'M-PESA PRO',
-      time: '7m ago',
-      text: 'Network fee reminder: Withdrawals on Arbitrum network cost $0.12 vs $2.40 on Ethereum ERC-20. Always check network fees in the Calculator.',
-      likes: 12,
-      category: 'spreads',
-    },
-    {
-      id: 'm3',
-      sender: 'AlphaSeeker_0x',
-      badge: 'PRO VIP',
-      time: '14m ago',
-      text: 'Just claimed Day 7 check-in in the Rewards Hub and got the +50 bonus diamonds! 💎 Checked Monad testnet wave checklist too.',
-      likes: 27,
-      category: 'alpha',
-    },
-    {
-      id: 'm4',
-      sender: 'Elena_Trader',
-      badge: 'PRO VIP',
-      time: '21m ago',
-      text: 'OKX orderbook depth on ETH/USDT has strong liquidity ($150k+ within 0.1%). Net spread holding above 0.35%.',
-      likes: 9,
-      category: 'spreads',
-    },
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMsg[]>([]);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [chatSending, setChatSending] = useState(false);
+
+  const chatHeaders = (): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
+  const loadChat = async () => {
+    try {
+      const res = await fetch('/api/chat', { headers: chatHeaders() });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `Chat returned ${res.status}`);
+      setChatMessages((await res.json()).messages || []);
+      setChatError(null);
+    } catch (e: any) {
+      setChatError(e?.message || 'Could not load chat');
+    }
+  };
+  const sendChat = async () => {
+    const text = newChatMessage.trim();
+    if (!text || chatSending) return;
+    setChatSending(true);
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...chatHeaders() },
+        body: JSON.stringify({ text, category: chatFilter === 'alpha' ? 'alpha' : 'spreads' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Could not send (${res.status})`);
+      setChatMessages(prev => [data.message, ...prev]);
+      setNewChatMessage('');
+      setChatError(null);
+    } catch (e: any) {
+      setChatError(e?.message || 'Could not send');
+    } finally {
+      setChatSending(false);
+    }
+  };
+  const likeChat = async (id: string) => {
+    try {
+      const res = await fetch(`/api/chat/${id}/like`, { method: 'POST', headers: chatHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      setChatMessages(prev => prev.map(m => (m.id === id ? { ...m, likes: data.likes, likedByMe: data.likedByMe } : m)));
+    } catch {
+      /* ignore: the next refresh corrects the count */
+    }
+  };
+  const deleteChat = async (id: string) => {
+    try {
+      const res = await fetch(`/api/chat/${id}`, { method: 'DELETE', headers: chatHeaders() });
+      if (res.ok) setChatMessages(prev => prev.filter(m => m.id !== id));
+    } catch {
+      /* ignore */
+    }
+  };
+  useEffect(() => {
+    if (activeTab !== 'chat' || !token) return;
+    loadChat();
+    const id = setInterval(() => {
+      if (!document.hidden) loadChat();
+    }, 8000);
+    return () => clearInterval(id);
+  }, [activeTab, token]);
 
   // Fetch Live Opportunities & Exchanges
   const fetchOpportunities = async () => {
@@ -2040,68 +2075,56 @@ export default function App() {
             {/* ----------------- TAB: MARKETS ----------------- */}
             {activeTab === 'markets' && <MarketsView />}
 
-            {/* ----------------- TAB: CHAT ROOM (Dedicated Live Alpha Feed) ----------------- */}
+            {/* ----------------- TAB: CHAT ROOM ----------------- */}
             {activeTab === 'chat' && (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 flex items-center justify-between shadow-xl">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107]">
-                      <MessageSquare className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-xs font-bold text-[#F5F7FA] flex items-center gap-2">
-                        <span>Trader Alpha &amp; Signals Room</span>
-                        <span className="w-2 h-2 rounded-full bg-[#31C48D] animate-ping" />
-                      </h2>
-                      <p className="text-[11px] text-[#A4ADBC]">248 Pro Traders Online · Real-time Feed</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
-                    LIVE ROOM
-                  </span>
-                </div>
-
-                {/* Filter Chips */}
-                <div className="flex gap-2 text-xs">
+              <div className="space-y-3 animate-in fade-in duration-200">
+                <div className="grid grid-cols-3 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
                   {(['all', 'spreads', 'alpha'] as const).map(filter => (
                     <button
                       key={filter}
                       onClick={() => setChatFilter(filter)}
-                      className={`px-3 py-1.5 rounded-xl font-semibold capitalize transition-all ${
-                        chatFilter === filter
-                          ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-                          : 'bg-[#2C2C2E] border border-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA]'
+                      className={`py-2 rounded-xl font-bold transition-all ${
+                        chatFilter === filter ? 'bg-[#FFC107] text-[#1A1A1A]' : 'text-[#A4ADBC]'
                       }`}
                     >
-                      {filter === 'all' ? 'All Messages' : filter === 'spreads' ? 'Arbitrage Spreads' : 'Airdrop Alpha'}
+                      {filter === 'all' ? 'All' : filter === 'spreads' ? 'Spreads' : 'Airdrops'}
                     </button>
                   ))}
                 </div>
 
-                {/* Messages List */}
-                <div className="space-y-2.5">
+                {chatError && (
+                  <div role="alert" className="text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
+                    {chatError}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {chatMessages.filter(m => chatFilter === 'all' || m.category === chatFilter).length === 0 && !chatError && (
+                    <div className="py-10 text-center text-xs text-[#707B8D]">No messages yet. Be the first to share a signal.</div>
+                  )}
                   {chatMessages
                     .filter(m => chatFilter === 'all' || m.category === chatFilter)
                     .map(msg => (
-                      <div key={msg.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3.5 space-y-1.5 shadow-md">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#F5F7FA]">{msg.sender}</span>
-                            <span className="text-[9px] font-extrabold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-1.5 py-0.5 rounded-full">
+                      <div key={msg.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-xs font-bold text-[#F5F7FA] truncate">{msg.sender}</span>
+                            <span className="text-[9px] font-extrabold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-1.5 py-0.5 rounded-full shrink-0">
                               {msg.badge}
                             </span>
                           </div>
-                          <span className="text-[10px] text-[#707B8D] font-mono">{msg.time}</span>
+                          <span className="text-[10px] text-[#707B8D] font-mono shrink-0">{timeAgo(msg.createdAt)}</span>
                         </div>
-                        <p className="text-xs text-[#A4ADBC] leading-relaxed">{msg.text}</p>
-                        <div className="flex items-center justify-end pt-1">
+                        <p className="text-xs text-[#C7C7CC] leading-relaxed break-words">{msg.text}</p>
+                        <div className="flex items-center justify-end gap-3 pt-0.5">
+                          {msg.mine && (
+                            <button onClick={() => deleteChat(msg.id)} className="text-[11px] text-[#707B8D] hover:text-[#F16C75]">
+                              Delete
+                            </button>
+                          )}
                           <button
-                            onClick={() => {
-                              setChatMessages(prev =>
-                                prev.map(m => m.id === msg.id ? { ...m, likes: m.likes + 1 } : m)
-                              );
-                            }}
-                            className="text-[11px] text-[#A4ADBC] hover:text-[#FFC107] flex items-center gap-1 transition-colors"
+                            onClick={() => likeChat(msg.id)}
+                            className={`text-[11px] flex items-center gap-1 ${msg.likedByMe ? 'text-[#FFC107] font-bold' : 'text-[#A4ADBC]'}`}
                           >
                             <span>👍</span>
                             <span>{msg.likes}</span>
@@ -2111,46 +2134,23 @@ export default function App() {
                     ))}
                 </div>
 
-                {/* Send Message Input */}
                 <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-2 flex items-center gap-2 sticky bottom-2 shadow-2xl">
                   <input
                     type="text"
-                    placeholder="Share an arbitrage signal or alpha..."
+                    maxLength={400}
+                    placeholder={chatFilter === 'alpha' ? 'Share airdrop alpha…' : 'Share an arbitrage signal…'}
                     value={newChatMessage}
                     onChange={e => setNewChatMessage(e.target.value)}
                     onKeyDown={e => {
-                      if (e.key === 'Enter' && newChatMessage.trim()) {
-                        const newMsg = {
-                          id: `msg_${Date.now()}`,
-                          sender: userProfile?.displayName || 'Trader_You',
-                          badge: 'PRO VIP',
-                          time: 'Just now',
-                          text: newChatMessage.trim(),
-                          likes: 0,
-                          category: 'spreads' as const,
-                        };
-                        setChatMessages(prev => [newMsg, ...prev]);
-                        setNewChatMessage('');
-                      }
+                      if (e.key === 'Enter') sendChat();
                     }}
                     className="flex-1 bg-[#363639] border border-[#3F3F42] rounded-xl px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
                   />
                   <button
-                    onClick={() => {
-                      if (!newChatMessage.trim()) return;
-                      const newMsg = {
-                        id: `msg_${Date.now()}`,
-                        sender: userProfile?.displayName || 'Trader_You',
-                        badge: 'PRO VIP',
-                        time: 'Just now',
-                        text: newChatMessage.trim(),
-                        likes: 0,
-                        category: 'spreads' as const,
-                      };
-                      setChatMessages(prev => [newMsg, ...prev]);
-                      setNewChatMessage('');
-                    }}
-                    className="p-2 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] rounded-xl transition-all shadow-md shadow-[#FFC107]/20"
+                    onClick={sendChat}
+                    disabled={chatSending || !newChatMessage.trim()}
+                    aria-label="Send message"
+                    className="p-2 bg-[#FFC107] disabled:opacity-50 text-[#1A1A1A] rounded-xl"
                   >
                     <Send className="w-4 h-4" />
                   </button>

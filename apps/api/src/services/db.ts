@@ -59,7 +59,7 @@ async function failure(res: Response): Promise<DbError> {
     res.status === 401 || res.status === 403
       ? ' (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)'
       : body?.code === '42P01' || body?.code === 'PGRST205'
-      ? ' (tables are missing: run the SQL files in supabase/migrations (001, then 002) in the SQL editor)'
+      ? ' (tables are missing: run the SQL files in supabase/migrations, in order, in the SQL editor)'
       : '';
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
@@ -67,6 +67,15 @@ async function failure(res: Response): Promise<DbError> {
 /** SELECT * with equality filters, e.g. dbSelect('app_users', { email: 'a@b.com' }). */
 export async function dbSelect<T = any>(table: string, filters: Record<string, string>, limit = 1): Promise<T[]> {
   const params = new URLSearchParams({ select: '*', limit: String(limit) });
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: 'GET', headers: headers() });
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T[];
+}
+
+/** Newest-first SELECT, e.g. dbSelectRecent('chat_messages', 'created_at', 100, { category: 'alpha' }). */
+export async function dbSelectRecent<T = any>(table: string, orderCol: string, limit: number, filters: Record<string, string> = {}): Promise<T[]> {
+  const params = new URLSearchParams({ select: '*', order: `${orderCol}.desc`, limit: String(limit) });
   for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
   const res = await request(`${table}?${params.toString()}`, { method: 'GET', headers: headers() });
   if (!res.ok) throw await failure(res);

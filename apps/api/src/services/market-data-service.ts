@@ -133,7 +133,13 @@ export async function listCoins(): Promise<{ coins: CoinSummary[]; lastSyncAt: s
       change24hPercent: cg?.price_change_percentage_24h,
     };
   });
-  coins.sort((a, b) => b.volumeUsd - a.volumeUsd);
+  // Highest market cap first; coins without a known market cap (new or DEX-only listings) follow, by trading volume.
+  coins.sort((a, b) => {
+    const ca = a.marketCapUsd ?? -1;
+    const cb = b.marketCapUsd ?? -1;
+    if (ca !== cb) return cb - ca;
+    return b.volumeUsd - a.volumeUsd;
+  });
   return { coins: coins.slice(0, 400), lastSyncAt: new Date().toISOString() };
 }
 
