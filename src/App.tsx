@@ -153,6 +153,9 @@ export default function App() {
   // Navigation Sub-states
   const [profileSubScreen, setProfileSubScreen] = useState<'menu' | 'airdrops' | 'rewards'>('menu');
   const [activeProfileDialog, setActiveProfileDialog] = useState<string | null>(null);
+  const [deleteSecret, setDeleteSecret] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Chat Room State
   const [chatFilter, setChatFilter] = useState<'all' | 'spreads' | 'alpha'>('all');
@@ -2010,6 +2013,21 @@ export default function App() {
                         </div>
                         <ChevronRight className="w-4 h-4 text-[#F16C75]/60" />
                       </button>
+
+                      <button
+                        onClick={() => {
+                          setDeleteSecret('');
+                          setDeleteError(null);
+                          setActiveProfileDialog('delete');
+                        }}
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left text-[#F16C75]"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Trash2 className="w-4 h-4 text-[#F16C75]" />
+                          <span className="font-semibold">Delete Account</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[#F16C75]/60" />
+                      </button>
                     </div>
                   </div>
                 )}
@@ -2437,6 +2455,7 @@ export default function App() {
                   {activeProfileDialog === 'terms' && 'Terms of Use & Risk Disclosure'}
                   {activeProfileDialog === 'privacy' && 'Privacy Policy & Non-Custodial Security'}
                   {activeProfileDialog === 'signout' && 'Sign Out of Account'}
+                  {activeProfileDialog === 'delete' && 'Delete Your Account'}
                 </span>
               </div>
               <button
@@ -2688,6 +2707,70 @@ export default function App() {
                   Authentication tokens and user preferences are hashed and stored using industry standard cryptographic standards.
                 </p>
               </div>
+            )}
+
+            {activeProfileDialog === 'delete' && (
+              <form
+                className="space-y-3 text-xs text-[#A4ADBC]"
+                onSubmit={async e => {
+                  e.preventDefault();
+                  setDeleting(true);
+                  setDeleteError(null);
+                  try {
+                    const res = await fetch('/api/auth/account', {
+                      method: 'DELETE',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                      body: JSON.stringify((userProfile as any)?.hasPassword ? { password: deleteSecret } : { confirm: deleteSecret }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || `Could not delete the account (HTTP ${res.status})`);
+                    handleSignOut();
+                  } catch (err: any) {
+                    setDeleteError(err.message || 'Could not delete the account');
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                <p className="text-[#F5F7FA] font-semibold">This permanently deletes your account.</p>
+                <p>
+                  Your profile, saved opportunities, alerts, airdrop tracking and rewards are removed and cannot be recovered. Payment records are
+                  kept without your personal details for accounting. An active subscription is not refunded.
+                </p>
+                <label className="block">
+                  <span className="block mb-1 text-[#F5F7FA]">
+                    {(userProfile as any)?.hasPassword ? 'Enter your password to confirm' : 'Type DELETE to confirm'}
+                  </span>
+                  <input
+                    type={(userProfile as any)?.hasPassword ? 'password' : 'text'}
+                    autoComplete={(userProfile as any)?.hasPassword ? 'current-password' : 'off'}
+                    value={deleteSecret}
+                    onChange={e => setDeleteSecret(e.target.value)}
+                    className="w-full bg-[#0B0E14] border border-[#2A3445] focus:border-[#F16C75] outline-none rounded-xl px-3 py-2.5 text-sm text-[#F5F7FA]"
+                  />
+                </label>
+                {deleteError && (
+                  <div role="alert" className="text-[#F16C75] bg-[#F16C75]/10 border border-[#F16C75]/30 rounded-xl px-3 py-2">
+                    {deleteError}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={deleting || !deleteSecret}
+                    className="flex-1 py-2.5 bg-[#F16C75] hover:bg-[#F16C75]/90 text-white font-bold rounded-xl disabled:opacity-50"
+                  >
+                    {deleting ? 'Deleting…' : 'Delete my account'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfileDialog(null)}
+                    className="flex-1 py-2.5 bg-[#111722] border border-[#2A3445] text-[#A4ADBC] font-bold rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             )}
 
             {activeProfileDialog === 'signout' && (

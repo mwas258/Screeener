@@ -89,6 +89,15 @@ export async function dbUpsert(table: string, row: Record<string, unknown>, onCo
   if (!res.ok) throw await failure(res);
 }
 
+/** DELETE rows matching equality filters (at least one filter is required). */
+export async function dbDelete(table: string, filters: Record<string, string>): Promise<void> {
+  if (Object.keys(filters).length === 0) throw new DbError('Refusing to delete without a filter');
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: 'DELETE', headers: headers({ Prefer: 'return=minimal' }) });
+  if (!res.ok) throw await failure(res);
+}
+
 /**
  * UPDATE rows matching equality filters; returns how many rows changed. Used for optimistic locking:
  * dbUpdateWhere('user_state', { user_id, kind, version: '3' }, { data, version: 4 }) changes nothing if someone else got there first.

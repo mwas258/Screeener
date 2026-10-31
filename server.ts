@@ -45,6 +45,7 @@ import {
   verifyPassword,
   toPublicUser,
   findOrCreateSocialUser,
+  deleteAccount,
   createUser,
   saveUser,
   StoredUser,
@@ -386,6 +387,22 @@ app.post('/api/auth/login', requireConfigured, authRateLimit, wrap(async (req, r
   }
 
   res.json({ token: generateToken(user), user: toPublicUser(user) });
+}));
+
+// Delete my account (Google Play policy). Password accounts must confirm with their password; social-only accounts
+// confirm by typing DELETE. Failed confirmations count against the same rate limit as sign-in attempts.
+app.delete('/api/auth/account', authMiddleware, authRateLimit, wrap(async (req, res) => {
+  const user: StoredUser = (req as any).user;
+  const { password, confirm } = (req.body || {}) as { password?: unknown; confirm?: unknown };
+  if (user.passwordHash) {
+    if (typeof password !== 'string' || !verifyPassword(user, password)) {
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
+  } else if (confirm !== 'DELETE') {
+    return res.status(400).json({ error: 'Type DELETE to confirm' });
+  }
+  const { anonymised } = await deleteAccount(user);
+  res.json({ success: true, anonymised });
 }));
 
 // Social sign-in: which providers are configured (client IDs are public by design)

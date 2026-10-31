@@ -6,7 +6,7 @@
 import crypto from 'crypto';
 import { UserProfile, UserSubscription, SubscriptionTier } from '../../../../packages/shared/src/types.js';
 import type { SocialProfile } from './social-auth.js';
-import { isDbEnabled, dbSelect, dbInsert, dbUpsert, DbConflictError } from './db.js';
+import { isDbEnabled, dbSelect, dbInsert, dbUpsert, DbConflictError, dbDelete } from './db.js';
 
 // In-memory persistent state for sessions & fallback storage
 export interface StoredUser {
@@ -217,7 +217,7 @@ export async function getUserByEmail(email: string): Promise<StoredUser | undefi
   }
   if (!isDbEnabled()) return undefined;
   const rows = await dbSelect('app_users', { email: wanted });
-  return rows[0] ? cacheUser(rowToUser(rows[0])) : undefined;
+  return rows[0] && !rows[0].deleted_at ? cacheUser(rowToUser(rows[0])) : undefined;
 }
 
 export async function getUserById(id: string): Promise<StoredUser | undefined> {
@@ -225,7 +225,7 @@ export async function getUserById(id: string): Promise<StoredUser | undefined> {
 
   if (isDbEnabled() && (!user || Date.now() - (cachedAt.get(id) || 0) > CACHE_TTL_MS)) {
     const rows = await dbSelect('app_users', { id });
-    if (rows[0]) {
+    if (rows[0] && !rows[0].deleted_at) {
       user = cacheUser(rowToUser(rows[0]));
     } else {
       usersStore.delete(id); // deleted elsewhere
@@ -267,6 +267,40 @@ export async function saveUser(user: StoredUser): Promise<void> {
   cachedAt.set(user.id, Date.now());
 }
 
+/**
+ * Delete an account (Google Play requires this). With payment history the row is anonymised and kept so payment records
+ * stay intact for accounting; otherwise it is removed entirely. Either way the person can no longer sign in and every
+ * piece of personal data we hold (name, email, password hash, saved items, rewards, alerts, tracking) is gone.
+ */
+export async function deleteAccount(user: StoredUser): Promise<{ anonymised: boolean }> {
+  let anonymised = false;
+  if (isDbEnabled()) {
+    const payments = await dbSelect('payment_attempts', { user_id: user.id }, 1);
+    if (payments.length > 0) {
+      const anon: StoredUser = {
+        ...user,
+        email: `deleted-${user.id}@deleted.invalid`,
+        displayName: 'Deleted user',
+        passwordHash: '',
+        passwordSalt: '',
+        role: 'customer',
+        emailVerified: false,
+        authProviders: [],
+        avatarUrl: undefined,
+        savedOpportunities: [],
+      };
+      await dbUpsert('app_users', { ...userToRow(anon), deleted_at: new Date().toISOString() }, 'id');
+      await dbDelete('user_state', { user_id: user.id });
+      anonymised = true;
+    } else {
+      await dbDelete('app_users', { id: user.id }); // user_state rows go with it (ON DELETE CASCADE)
+    }
+  }
+  usersStore.delete(user.id);
+  cachedAt.delete(user.id);
+  return { anonymised };
+}
+
 /** Activate a paid plan on an account. Shared by M-Pesa and Wise so both behave identically. */
 export async function activateSubscription(
   userId: string,
@@ -301,6 +335,7 @@ export function toPublicUser(user: StoredUser) {
     preferences: user.preferences,
     avatarUrl: user.avatarUrl,
     authProviders: user.authProviders || [],
+    hasPassword: Boolean(user.passwordHash),
   };
 }
 

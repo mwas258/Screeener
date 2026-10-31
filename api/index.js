@@ -1355,6 +1355,13 @@ async function dbUpsert(table, row, onConflict = "id") {
   });
   if (!res.ok) throw await failure(res);
 }
+async function dbDelete(table, filters) {
+  if (Object.keys(filters).length === 0) throw new DbError("Refusing to delete without a filter");
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "DELETE", headers: headers({ Prefer: "return=minimal" }) });
+  if (!res.ok) throw await failure(res);
+}
 async function dbUpdateWhere(table, filters, patch) {
   const params = new URLSearchParams();
   for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
@@ -1551,13 +1558,13 @@ async function getUserByEmail(email) {
   }
   if (!isDbEnabled()) return void 0;
   const rows = await dbSelect("app_users", { email: wanted });
-  return rows[0] ? cacheUser(rowToUser(rows[0])) : void 0;
+  return rows[0] && !rows[0].deleted_at ? cacheUser(rowToUser(rows[0])) : void 0;
 }
 async function getUserById(id) {
   let user = usersStore.get(id);
   if (isDbEnabled() && (!user || Date.now() - (cachedAt.get(id) || 0) > CACHE_TTL_MS2)) {
     const rows = await dbSelect("app_users", { id });
-    if (rows[0]) {
+    if (rows[0] && !rows[0].deleted_at) {
       user = cacheUser(rowToUser(rows[0]));
     } else {
       usersStore.delete(id);
@@ -1591,6 +1598,34 @@ async function saveUser(user) {
   usersStore.set(user.id, user);
   cachedAt.set(user.id, Date.now());
 }
+async function deleteAccount(user) {
+  let anonymised = false;
+  if (isDbEnabled()) {
+    const payments = await dbSelect("payment_attempts", { user_id: user.id }, 1);
+    if (payments.length > 0) {
+      const anon = {
+        ...user,
+        email: `deleted-${user.id}@deleted.invalid`,
+        displayName: "Deleted user",
+        passwordHash: "",
+        passwordSalt: "",
+        role: "customer",
+        emailVerified: false,
+        authProviders: [],
+        avatarUrl: void 0,
+        savedOpportunities: []
+      };
+      await dbUpsert("app_users", { ...userToRow(anon), deleted_at: (/* @__PURE__ */ new Date()).toISOString() }, "id");
+      await dbDelete("user_state", { user_id: user.id });
+      anonymised = true;
+    } else {
+      await dbDelete("app_users", { id: user.id });
+    }
+  }
+  usersStore.delete(user.id);
+  cachedAt.delete(user.id);
+  return { anonymised };
+}
 async function activateSubscription(userId, plan) {
   const user = await getUserById(userId);
   if (!user) return void 0;
@@ -1618,7 +1653,8 @@ function toPublicUser(user) {
     subscription: user.subscription,
     preferences: user.preferences,
     avatarUrl: user.avatarUrl,
-    authProviders: user.authProviders || []
+    authProviders: user.authProviders || [],
+    hasPassword: Boolean(user.passwordHash)
   };
 }
 async function findOrCreateSocialUser(profile, displayNameHint) {
@@ -4043,6 +4079,19 @@ var init_server = __esm({
         return res.status(401).json({ error: "Invalid email or password" });
       }
       res.json({ token: generateToken(user), user: toPublicUser(user) });
+    }));
+    app.delete("/api/auth/account", authMiddleware, authRateLimit, wrap(async (req, res) => {
+      const user = req.user;
+      const { password, confirm } = req.body || {};
+      if (user.passwordHash) {
+        if (typeof password !== "string" || !verifyPassword(user, password)) {
+          return res.status(401).json({ error: "Incorrect password" });
+        }
+      } else if (confirm !== "DELETE") {
+        return res.status(400).json({ error: "Type DELETE to confirm" });
+      }
+      const { anonymised } = await deleteAccount(user);
+      res.json({ success: true, anonymised });
     }));
     app.get("/api/auth/providers", (req, res) => {
       res.json(getSocialConfig());
