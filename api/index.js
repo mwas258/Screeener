@@ -4092,6 +4092,36 @@ async function handleSocialLogin(provider, req, res) {
     res.status(notConfigured ? 503 : 401).json({ error: err?.message || "Social sign-in failed" });
   }
 }
+async function applyDailyCap(userId, list, limit) {
+  if (!isDbEnabled()) return list.slice(0, limit);
+  try {
+    const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+    const rows = await dbSelect("daily_seen", { user_id: userId });
+    let seen = rows[0] && rows[0].day === day && Array.isArray(rows[0].ids) ? rows[0].ids : [];
+    const visible = list.filter((o) => seen.includes(o.id));
+    for (const o of list) {
+      if (seen.length >= limit) break;
+      if (!seen.includes(o.id)) {
+        seen.push(o.id);
+        visible.push(o);
+      }
+    }
+    await dbUpsert("daily_seen", { user_id: userId, day, ids: seen }, "user_id");
+    const order = new Map(list.map((o, i) => [o.id, i]));
+    return visible.sort((a, b) => order.get(a.id) - order.get(b.id)).slice(0, limit);
+  } catch {
+    return list.slice(0, limit);
+  }
+}
+function freeAllowance(user) {
+  if (!user) return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
+  const start = Math.max(new Date(user.createdAt).getTime(), TRIAL_LAUNCH_MS);
+  const ends = start + TRIAL_DAYS * 24 * 60 * 60 * 1e3;
+  if (Number.isFinite(ends) && Date.now() < ends) {
+    return { limit: TRIAL_LIMIT, trialEndsAt: new Date(ends).toISOString(), trialActive: true };
+  }
+  return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
+}
 function loadReferralLinks() {
   try {
     const raw = process.env.EXCHANGE_REFERRAL_LINKS;
@@ -4136,7 +4166,7 @@ async function startServer() {
     console.log(`Arbitrage Finder Pro full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, server_default;
+var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -4328,6 +4358,10 @@ var init_server = __esm({
       }
       res.json({ preferences: user.preferences });
     }));
+    TRIAL_DAYS = 3;
+    TRIAL_LIMIT = 10;
+    FREE_LIMIT_AFTER_TRIAL = 1;
+    TRIAL_LAUNCH_MS = Date.parse("2026-10-31T00:00:00Z");
     app.get("/api/opportunities", optionalAuthMiddleware, async (req, res) => {
       const user = req.user;
       const userTier = user?.subscription?.status === "active" ? user.subscription.tier : "free";
@@ -4336,8 +4370,20 @@ var init_server = __esm({
       const result = await getArbitrageOpportunities({
         pair,
         minMargin: minSpread,
-        userTier: user ? userTier : "free"
+        userTier: userTier === "free" ? "pro" : userTier
+        // free is limited below, by trial allowance
       });
+      if (userTier === "free") {
+        const allowance = freeAllowance(user);
+        const shown = user && allowance.trialActive ? await applyDailyCap(user.id, result.opportunities, allowance.limit) : result.opportunities.slice(0, allowance.limit);
+        return res.json({
+          ...result,
+          opportunities: shown,
+          freeLimit: allowance.limit,
+          trialActive: allowance.trialActive,
+          trialEndsAt: allowance.trialEndsAt
+        });
+      }
       res.json(result);
     });
     app.get("/api/dex", optionalAuthMiddleware, async (req, res) => {
@@ -4345,7 +4391,7 @@ var init_server = __esm({
       const paid = user?.subscription?.status === "active" && user.subscription.tier !== "free";
       const result = await scanDexArbitrage();
       res.json({
-        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, freeAllowance(user).limit),
         totalFound: result.opportunities.length,
         lastSyncAt: result.lastSyncAt,
         error: result.error
@@ -4357,7 +4403,7 @@ var init_server = __esm({
       const exchangeId = typeof req.query.exchange === "string" ? req.query.exchange : "all";
       const result = await scanTriangularArbitrage({ exchangeId });
       res.json({
-        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, freeAllowance(user).limit),
         totalFound: result.opportunities.length,
         exchangeIds: result.exchangeIds,
         lastSyncAt: result.lastSyncAt

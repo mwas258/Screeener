@@ -75,6 +75,8 @@ export default function App() {
   const [opportunities, setOpportunities] = useState<CryptoArbitrageOpportunity[]>([]);
   const [loadingOpps, setLoadingOpps] = useState(false);
   const [oppsError, setOppsError] = useState<string | null>(null);
+  const [freeLimit, setFreeLimit] = useState<number>(1);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [totalFound, setTotalFound] = useState(0);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -269,6 +271,8 @@ export default function App() {
         });
       }
       setTotalFound(data.totalFound ?? (data.opportunities || []).length);
+      setFreeLimit(typeof data.freeLimit === 'number' ? data.freeLimit : 1);
+      setTrialEndsAt(data.trialActive ? data.trialEndsAt ?? null : null);
       setLastSyncAt(Date.now());
       setOppsError(null);
       if (data.exchanges) {
@@ -1118,6 +1122,12 @@ export default function App() {
                     );
                   })()}
 
+                  {userProfile?.subscription?.tier === 'free' && trialEndsAt && (
+                    <div className="text-[11px] text-[#F5C542] px-1">
+                      Free trial: {Math.max(1, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / 86400000))} day(s) left · {freeLimit} opportunities at a time
+                    </div>
+                  )}
+
                   {userProfile?.subscription?.tier === 'free' && totalFound > filteredOpportunities.length && (
                     <button
                       type="button"
@@ -1125,7 +1135,7 @@ export default function App() {
                       className="w-full flex items-center justify-between gap-2 bg-[#F5C542]/10 hover:bg-[#F5C542]/15 border border-[#F5C542]/30 text-[#F5C542] text-xs font-semibold rounded-xl px-3 py-2 transition-colors"
                     >
                       <span>
-                        {totalFound - filteredOpportunities.length} more spread{totalFound - filteredOpportunities.length === 1 ? '' : 's'} detected. The free plan shows 1.
+                        {totalFound - filteredOpportunities.length} more spread{totalFound - filteredOpportunities.length === 1 ? '' : 's'} detected. {trialEndsAt ? `Your free trial shows ${freeLimit} at a time.` : `The free plan shows ${freeLimit}.`}
                       </span>
                       <span className="underline underline-offset-2">Unlock</span>
                     </button>
