@@ -247,12 +247,12 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-[#2A3445] sticky top-0 bg-[#171E2B]/95 backdrop-blur-md z-10">
+        <div className="flex items-center justify-between p-5 border-b border-[#3F3F42] sticky top-0 bg-[#2C2C2E]/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/20 flex items-center justify-center text-[#F5C542]">
+            <div className="w-8 h-8 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107]">
               <SparklesIcon className="w-4 h-4" />
             </div>
             <div>
@@ -262,7 +262,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition-colors"
+            className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition-colors"
           >
             <CloseIcon className="w-4 h-4" />
           </button>
@@ -276,19 +276,19 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               </div>
               <h3 className="text-lg font-bold text-[#F5F7FA]">Payment Confirmed!</h3>
               <p className="text-xs text-[#A4ADBC] max-w-sm mx-auto">
-                Your <span className="text-[#F5C542] font-bold uppercase">{selectedTier}</span> membership has been verified on the server and activated.
+                Your <span className="text-[#FFC107] font-bold uppercase">{selectedTier}</span> membership has been verified on the server and activated.
               </p>
             </div>
           ) : (
             <>
               {/* Billing Period Switch */}
-              <div className="flex items-center bg-[#0B0E14] p-1 rounded-2xl border border-[#2A3445]">
+              <div className="flex items-center bg-[#1A1A1A] p-1 rounded-2xl border border-[#3F3F42]">
                 <button
                   type="button"
                   onClick={() => setBillingPeriod('monthly')}
                   className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all ${
                     billingPeriod === 'monthly'
-                      ? 'bg-[#1D2635] text-[#F5F7FA] shadow'
+                      ? 'bg-[#363639] text-[#F5F7FA] shadow'
                       : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
                   }`}
                 >
@@ -299,12 +299,12 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   onClick={() => setBillingPeriod('yearly')}
                   className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
                     billingPeriod === 'yearly'
-                      ? 'bg-[#F5C542]/15 text-[#F5C542] border border-[#F5C542]/40 shadow'
+                      ? 'bg-[#FFC107]/15 text-[#FFC107] border border-[#FFC107]/40 shadow'
                       : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
                   }`}
                 >
                   <span>Yearly Billing</span>
-                  <span className="text-[10px] font-bold bg-[#31C48D] text-[#0B0E14] px-1.5 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold bg-[#31C48D] text-[#1A1A1A] px-1.5 py-0.5 rounded-full">
                     SAVE 10%
                   </span>
                 </button>
@@ -317,13 +317,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   onClick={() => setSelectedTier('normal')}
                   className={`cursor-pointer rounded-2xl p-4 border transition-all ${
                     selectedTier === 'normal'
-                      ? 'bg-[#1D2635] border-[#F5C542] shadow-md ring-1 ring-[#F5C542]/40'
-                      : 'bg-[#111722] border-[#2A3445] hover:border-[#2A3445]/80'
+                      ? 'bg-[#363639] border-[#FFC107] shadow-md ring-1 ring-[#FFC107]/40'
+                      : 'bg-[#232325] border-[#3F3F42] hover:border-[#3F3F42]/80'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[#F5F7FA]">Normal</span>
-                    {selectedTier === 'normal' && <CheckCircle2 className="w-3.5 h-3.5 text-[#F5C542]" />}
+                    {selectedTier === 'normal' && <CheckCircle2 className="w-3.5 h-3.5 text-[#FFC107]" />}
                   </div>
                   <div className="mt-2">
                     <span className="text-xl font-bold font-mono text-[#F5F7FA] tabular-nums">
@@ -338,7 +338,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                       $180/yr (Save $18)
                     </div>
                   )}
-                  <ul className="mt-3 pt-3 border-t border-[#2A3445] space-y-1 text-[11px] text-[#A4ADBC]">
+                  <ul className="mt-3 pt-3 border-t border-[#3F3F42] space-y-1 text-[11px] text-[#A4ADBC]">
                     <li>• Standard scanner</li>
                     <li>• 15 saved arbs</li>
                     <li>• 3 custom alerts</li>
@@ -350,19 +350,19 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   onClick={() => setSelectedTier('pro')}
                   className={`cursor-pointer rounded-2xl p-4 border transition-all ${
                     selectedTier === 'pro'
-                      ? 'bg-[#1D2635] border-[#F5C542] shadow-md ring-1 ring-[#F5C542]/40'
-                      : 'bg-[#111722] border-[#2A3445] hover:border-[#2A3445]/80'
+                      ? 'bg-[#363639] border-[#FFC107] shadow-md ring-1 ring-[#FFC107]/40'
+                      : 'bg-[#232325] border-[#3F3F42] hover:border-[#3F3F42]/80'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-[#F5F7FA]">Pro VIP</span>
-                      <Crown className="w-3.5 h-3.5 text-[#F5C542]" />
+                      <Crown className="w-3.5 h-3.5 text-[#FFC107]" />
                     </div>
-                    {selectedTier === 'pro' && <CheckCircle2 className="w-3.5 h-3.5 text-[#F5C542]" />}
+                    {selectedTier === 'pro' && <CheckCircle2 className="w-3.5 h-3.5 text-[#FFC107]" />}
                   </div>
                   <div className="mt-2">
-                    <span className="text-xl font-bold font-mono text-[#F5C542] tabular-nums">
+                    <span className="text-xl font-bold font-mono text-[#FFC107] tabular-nums">
                       ${billingPeriod === 'yearly' ? '378' : '35'}
                     </span>
                     <span className="text-[11px] text-[#A4ADBC] font-normal">
@@ -374,7 +374,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                       $420/yr (Save $42)
                     </div>
                   )}
-                  <ul className="mt-3 pt-3 border-t border-[#2A3445] space-y-1 text-[11px] text-[#A4ADBC]">
+                  <ul className="mt-3 pt-3 border-t border-[#3F3F42] space-y-1 text-[11px] text-[#A4ADBC]">
                     <li>• 5s real-time feeds</li>
                     <li>• 100 saved arbs</li>
                     <li>• Unlimited alerts</li>
@@ -394,11 +394,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     onClick={() => setPaymentMethod('mpesa')}
                     className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left transition-all ${
                       paymentMethod === 'mpesa'
-                        ? 'bg-[#F5C542]/10 border-[#F5C542] text-[#F5F7FA]'
-                        : 'bg-[#111722] border-[#2A3445] text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        ? 'bg-[#FFC107]/10 border-[#FFC107] text-[#F5F7FA]'
+                        : 'bg-[#232325] border-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA]'
                     }`}
                   >
-                    <PhoneIcon className="w-4 h-4 text-[#F5C542] shrink-0" />
+                    <PhoneIcon className="w-4 h-4 text-[#FFC107] shrink-0" />
                     <div>
                       <div className="text-xs font-bold">M-Pesa Kenya</div>
                       <div className="text-[10px] text-[#A4ADBC]">Till {till || "…"} (STK)</div>
@@ -411,7 +411,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left transition-all ${
                       paymentMethod === 'wise'
                         ? 'bg-[#63A7F5]/10 border-[#63A7F5] text-[#F5F7FA]'
-                        : 'bg-[#111722] border-[#2A3445] text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        : 'bg-[#232325] border-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA]'
                     }`}
                   >
                     <GlobeIcon className="w-4 h-4 text-[#63A7F5] shrink-0" />
@@ -425,7 +425,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
               {/* M-Pesa Details */}
               {paymentMethod === 'mpesa' && !activePaymentAttempt && (
-                <div className="bg-[#111722] p-3.5 rounded-2xl border border-[#2A3445] space-y-2">
+                <div className="bg-[#232325] p-3.5 rounded-2xl border border-[#3F3F42] space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#A4ADBC]">Safaricom Phone Number:</span>
                     <span className="text-[#31C48D] font-mono text-[11px]">Authorized Buy Goods Till</span>
@@ -435,7 +435,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     value={phoneNumber}
                     onChange={e => setPhoneNumber(e.target.value)}
                     placeholder="e.g. 0712345678 or 254712345678"
-                    className="w-full bg-[#1D2635] border border-[#2A3445] rounded-xl px-3 py-2 text-sm text-[#F5F7FA] font-mono focus:outline-none focus:border-[#F5C542]"
+                    className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-3 py-2 text-sm text-[#F5F7FA] font-mono focus:outline-none focus:border-[#FFC107]"
                   />
                   <div className="flex items-center justify-between text-xs text-[#A4ADBC] pt-1">
                     <span>Charge in KSh (@ 130 KES/USD):</span>
@@ -448,8 +448,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
               {/* Active STK Push Prompt for M-Pesa */}
               {activePaymentAttempt && paymentMethod === 'mpesa' && (
-                <div className="bg-[#1D2635] border border-[#F5C542]/40 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-[#F5C542]">
+                <div className="bg-[#363639] border border-[#FFC107]/40 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-[#FFC107]">
                     <ClockIcon className="w-4 h-4 animate-spin" />
                     <span className="text-xs font-bold uppercase tracking-wider">
                       {isSimulated ? 'Sandbox payment' : 'Check your phone'}
@@ -463,7 +463,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   <p className="text-xs text-[#A4ADBC]">
                     {stkMessage || `An STK push was sent to ${phoneNumber}. Enter your M-Pesa PIN on your phone.`}
                   </p>
-                  <div className="text-[11px] font-mono text-[#A4ADBC] bg-[#0B0E14] p-2 rounded-xl border border-[#2A3445]">
+                  <div className="text-[11px] font-mono text-[#A4ADBC] bg-[#1A1A1A] p-2 rounded-xl border border-[#3F3F42]">
                     <div>Reference: {activePaymentAttempt.providerReference}</div>
                     <div>Buy Goods Till: {till}</div>
                     <div>Amount: KSh {activePaymentAttempt.chargedAmount.toLocaleString()}</div>
@@ -481,7 +481,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
                   {/* Sandbox-only: fake PIN entry. Hidden whenever the server has the simulator disabled. */}
                   {simulationAvailable && isSimulated && (
-                  <div className="pt-2 border-t border-[#2A3445]">
+                  <div className="pt-2 border-t border-[#3F3F42]">
                     <div className="text-[10px] text-[#707B8D] mb-2">
                       Developer verification simulation (triggers Daraja Callback with ResultCode 0):
                     </div>
@@ -490,7 +490,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                         type="button"
                         onClick={() => handleSimulatePinApproval(true)}
                         disabled={simulatingPin}
-                        className="flex-1 py-1.5 bg-[#31C48D] hover:bg-[#31C48D]/90 text-[#0B0E14] font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                        className="flex-1 py-1.5 bg-[#31C48D] hover:bg-[#31C48D]/90 text-[#1A1A1A] font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
                       >
                         {simulatingPin ? <SpinnerIcon className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                         Simulate PIN Entry (Approve)
@@ -499,7 +499,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                         type="button"
                         onClick={() => handleSimulatePinApproval(false)}
                         disabled={simulatingPin}
-                        className="py-1.5 px-3 bg-[#111722] hover:bg-[#2A3445] text-[#A4ADBC] font-semibold text-xs rounded-xl transition-colors"
+                        className="py-1.5 px-3 bg-[#232325] hover:bg-[#3F3F42] text-[#A4ADBC] font-semibold text-xs rounded-xl transition-colors"
                       >
                         Reject
                       </button>
@@ -511,13 +511,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
               {/* Active Wise Instructions */}
               {activePaymentAttempt && paymentMethod === 'wise' && (
-                <div className="bg-[#111722] p-4 rounded-2xl border border-[#2A3445] space-y-3">
+                <div className="bg-[#232325] p-4 rounded-2xl border border-[#3F3F42] space-y-3">
                   <div className="flex items-center gap-2 text-[#63A7F5]">
                     <GlobeIcon className="w-4 h-4" />
                     <span className="text-xs font-bold uppercase">Wise Bank Transfer Instructions</span>
                   </div>
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between items-center p-2.5 bg-[#1D2635] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between items-center p-2.5 bg-[#363639] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Payment Reference:</span>
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-[#F5F7FA] font-bold">{activePaymentAttempt.providerReference}</span>
@@ -529,11 +529,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                         </button>
                       </div>
                     </div>
-                    <div className="flex justify-between items-center p-2.5 bg-[#1D2635] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between items-center p-2.5 bg-[#363639] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">Recipient:</span>
                       <span className="text-[#F5F7FA] font-medium">{wiseInstructions?.recipientName || 'Arbitrage Finder Pro Ltd'}</span>
                     </div>
-                    <div className="flex justify-between items-center p-2.5 bg-[#1D2635] rounded-xl border border-[#2A3445]">
+                    <div className="flex justify-between items-center p-2.5 bg-[#363639] rounded-xl border border-[#3F3F42]">
                       <span className="text-[#A4ADBC]">IBAN:</span>
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-[#F5F7FA] text-[11px]">{wiseInstructions?.iban || '—'}</span>
@@ -575,10 +575,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   type="button"
                   onClick={handleInitiate}
                   disabled={isLoading}
-                  className="w-full py-3 bg-[#F5C542] hover:bg-[#DDAE2E] active:scale-[0.99] transition-all text-[#0B0E14] font-bold text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#F5C542]/20"
+                  className="w-full py-3 bg-[#FFC107] hover:bg-[#E5AC00] active:scale-[0.99] transition-all text-[#1A1A1A] font-bold text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#FFC107]/20"
                 >
                   {isLoading ? (
-                    <SpinnerIcon className="w-4 h-4 animate-spin text-[#0B0E14]" />
+                    <SpinnerIcon className="w-4 h-4 animate-spin text-[#1A1A1A]" />
                   ) : (
                     <>
                       <span>

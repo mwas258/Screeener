@@ -6,15 +6,15 @@
 export const THEME = {
   colors: {
     // Backgrounds
-    mainBg: '#0B0E14',
-    secondaryBg: '#111722',
-    cardSurface: '#171E2B',
-    elevatedSurface: '#1D2635',
-    border: '#2A3445',
+    mainBg: '#1A1A1A',
+    secondaryBg: '#232325',
+    cardSurface: '#2C2C2E',
+    elevatedSurface: '#363639',
+    border: '#3F3F42',
 
     // Gold Accents
-    primaryGold: '#F5C542',
-    pressedGold: '#DDAE2E',
+    primaryGold: '#FFC107',
+    pressedGold: '#E5AC00',
     goldGlow: 'rgba(245, 197, 66, 0.15)',
     goldBorder: 'rgba(245, 197, 66, 0.35)',
     goldSurface: 'rgba(245, 197, 66, 0.08)',
@@ -65,14 +65,14 @@ export const THEME = {
   },
 
   glass: {
-    nav: 'bg-[#111722]/85 backdrop-blur-xl border border-[#2A3445]/80 shadow-2xl shadow-black/60',
-    card: 'bg-[#171E2B] border border-[#2A3445] shadow-lg shadow-black/20',
-    interactiveCard: 'bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] hover:border-[#F5C542]/40 transition-all duration-200',
-    elevated: 'bg-[#1D2635] border border-[#2A3445]',
-    tabContainer: 'bg-[#111722]/90 backdrop-blur-md border border-[#2A3445]/90 p-1',
-    input: 'bg-[#1D2635] border border-[#2A3445] text-[#F5F7FA] placeholder-[#707B8D] focus:border-[#F5C542] focus:outline-none transition-colors',
-    goldButton: 'bg-[#F5C542] hover:bg-[#DDAE2E] active:bg-[#DDAE2E] text-[#0B0E14] font-bold shadow-md shadow-[#F5C542]/20 transition-all',
-    secondaryButton: 'bg-[#1D2635] hover:bg-[#2A3445] text-[#F5F7FA] border border-[#2A3445] transition-all',
+    nav: 'bg-[#232325]/85 backdrop-blur-xl border border-[#3F3F42]/80 shadow-2xl shadow-black/60',
+    card: 'bg-[#2C2C2E] border border-[#3F3F42] shadow-lg shadow-black/20',
+    interactiveCard: 'bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] hover:border-[#FFC107]/40 transition-all duration-200',
+    elevated: 'bg-[#363639] border border-[#3F3F42]',
+    tabContainer: 'bg-[#232325]/90 backdrop-blur-md border border-[#3F3F42]/90 p-1',
+    input: 'bg-[#363639] border border-[#3F3F42] text-[#F5F7FA] placeholder-[#707B8D] focus:border-[#FFC107] focus:outline-none transition-colors',
+    goldButton: 'bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20 transition-all',
+    secondaryButton: 'bg-[#363639] hover:bg-[#3F3F42] text-[#F5F7FA] border border-[#3F3F42] transition-all',
   },
 } as const;
 

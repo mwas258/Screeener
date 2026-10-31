@@ -93,12 +93,12 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
       <button
         type="button"
         onClick={onOpenExchangeLinks}
-        className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] text-xs font-bold text-[#F5C542] transition-colors"
+        className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] text-xs font-bold text-[#FFC107] transition-colors"
       >
         <Link2 className="w-4 h-4" /> Exchange signup links
       </button>
 
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
         Triangular arbitrage trades a loop <span className="text-[#F5F7FA] font-semibold">inside one exchange</span> (USDT → coin → coin → USDT).
         Nothing is transferred between exchanges, so there are no withdrawal fees or delays. Profit shown is after three taker fees.
       </div>
@@ -110,8 +110,8 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
             onClick={() => setExchange(id)}
             className={`px-3 py-1.5 rounded-xl font-semibold shrink-0 capitalize transition-all ${
               exchange === id
-                ? 'bg-[#F5C542] text-[#0B0E14] font-bold shadow-md shadow-[#F5C542]/20'
-                : 'bg-[#171E2B] text-[#A4ADBC] border border-[#2A3445] hover:text-[#F5F7FA]'
+                ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
+                : 'bg-[#2C2C2E] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
             }`}
           >
             {id === 'all' ? 'All exchanges' : id}
@@ -121,10 +121,10 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
 
       <div className="flex items-center justify-between text-[11px] text-[#A4ADBC] px-1">
         <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[#F5C542]" />
+          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[#FFC107]" />
           Profitable only
         </label>
-        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[#F5C542] font-bold disabled:opacity-60">
+        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[#FFC107] font-bold disabled:opacity-60">
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           {secs === null ? 'Loading…' : `Updated ${secs}s ago`}
         </button>
@@ -138,7 +138,7 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
 
       <div className="space-y-3">
         {shown.map(o => (
-          <div key={o.id} className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-4 space-y-3">
+          <div key={o.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[#F5F7FA] flex flex-wrap items-center gap-x-1.5">
@@ -162,7 +162,7 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
 
             <ol className="grid grid-cols-3 gap-1.5 text-[11px]">
               {o.legs.map((l, i) => (
-                <li key={i} className="bg-[#111722] border border-[#2A3445] rounded-xl p-2">
+                <li key={i} className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
                   <div className={`text-[9px] font-bold tracking-wider ${l.action === 'Buy' ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
                     {i + 1}. {l.action.toUpperCase()}
                   </div>
@@ -192,21 +192,21 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
               key={`locked-${i}`}
               type="button"
               onClick={onUpgrade}
-              className="w-full flex items-center gap-3 bg-[#171E2B] border border-[#2A3445] hover:border-[#F5C542]/40 rounded-3xl p-4 text-left transition-all"
+              className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-3xl p-4 text-left transition-all"
             >
-              <span className="w-11 h-11 rounded-2xl bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542] shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
                 <Lock className="w-5 h-5" />
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-bold text-[#F5F7FA]">Loop hidden</span>
                 <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see {hidden} more triangular loop{hidden === 1 ? '' : 's'}</span>
               </span>
-              <span className="text-xs font-bold text-[#F5C542] shrink-0">Upgrade →</span>
+              <span className="text-xs font-bold text-[#FFC107] shrink-0">Upgrade →</span>
             </button>
           ))}
 
         {shown.length === 0 && !loading && !error && (
-          <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl p-8 text-center space-y-2">
+          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
             <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
             <div className="text-xs font-bold text-[#F5F7FA]">No profitable loops right now</div>
             <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">

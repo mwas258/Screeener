@@ -71,7 +71,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
         );
       default:
         return (
-          <span className="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#1D2635] text-[#A4ADBC] border border-[#2A3445]">
+          <span className="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#363639] text-[#A4ADBC] border border-[#3F3F42]">
             {status.toUpperCase()}
           </span>
         );
@@ -90,14 +90,14 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0E14]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#171E2B] border border-[#2A3445] rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl shadow-black/80 overflow-hidden text-[#F5F7FA]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl shadow-black/80 overflow-hidden text-[#F5F7FA]">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[#2A3445] flex items-start justify-between gap-4 sticky top-0 bg-[#171E2B]/95 backdrop-blur-md z-10">
+        <div className="p-4 sm:p-5 border-b border-[#3F3F42] flex items-start justify-between gap-4 sticky top-0 bg-[#2C2C2E]/95 backdrop-blur-md z-10">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               {getRewardBadge(airdrop.rewardStatus)}
-              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#1D2635] text-[#A4ADBC] border border-[#2A3445] font-mono">
+              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#363639] text-[#A4ADBC] border border-[#3F3F42] font-mono">
                 {airdrop.network}
               </span>
               {airdrop.isExpiringSoon && (
@@ -112,7 +112,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                 {airdrop.name}
               </h2>
               {airdrop.symbol && (
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#F5C542]/10 text-[#F5C542] border border-[#F5C542]/30 font-mono">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30 font-mono">
                   ${airdrop.symbol}
                 </span>
               )}
@@ -121,17 +121,17 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
 
           <div className="flex items-center gap-2">
             {/* Score Pill */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#111722] border border-[#2A3445] text-right">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#232325] border border-[#3F3F42] text-right">
               <div>
                 <div className="text-[10px] text-[#A4ADBC] font-medium uppercase tracking-wider">Score</div>
-                <div className="text-lg font-black text-[#F5C542] leading-tight font-mono tabular-nums">
+                <div className="text-lg font-black text-[#FFC107] leading-tight font-mono tabular-nums">
                   {airdrop.score}<span className="text-xs text-[#707B8D] font-normal">/100</span>
                 </div>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-[#1D2635] hover:bg-[#2A3445] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition"
+              className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA] transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -161,11 +161,11 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
 
           {/* Quick Metrics Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-2xl bg-[#111722] border border-[#2A3445]">
+            <div className="p-3 rounded-2xl bg-[#232325] border border-[#3F3F42]">
               <div className="text-[11px] text-[#A4ADBC] mb-0.5">Capital Cost</div>
               <div className="text-xs font-semibold text-[#F5F7FA]">{airdrop.costEstimateLabel}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-[#111722] border border-[#2A3445]">
+            <div className="p-3 rounded-2xl bg-[#232325] border border-[#3F3F42]">
               <div className="text-[11px] text-[#A4ADBC] mb-0.5">Risk Level</div>
               <div className={`text-xs font-semibold capitalize ${
                 airdrop.riskLevel === 'low' ? 'text-[#31C48D]' : airdrop.riskLevel === 'medium' ? 'text-[#F0A83E]' : 'text-[#F16C75]'
@@ -173,11 +173,11 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                 {airdrop.riskLevel} Risk
               </div>
             </div>
-            <div className="p-3 rounded-2xl bg-[#111722] border border-[#2A3445]">
+            <div className="p-3 rounded-2xl bg-[#232325] border border-[#3F3F42]">
               <div className="text-[11px] text-[#A4ADBC] mb-0.5">Estimated Effort</div>
               <div className="text-xs font-semibold text-[#F5F7FA] capitalize">{airdrop.estimatedEffort} Effort</div>
             </div>
-            <div className="p-3 rounded-2xl bg-[#111722] border border-[#2A3445]">
+            <div className="p-3 rounded-2xl bg-[#232325] border border-[#3F3F42]">
               <div className="text-[11px] text-[#A4ADBC] mb-0.5">Deadline / Phase</div>
               <div className="text-xs font-semibold text-[#F5F7FA] truncate">{airdrop.deadline}</div>
             </div>
@@ -201,11 +201,11 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                   href={airdrop.campaignUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-[#F5C542]/15 hover:bg-[#F5C542]/25 border border-[#F5C542]/40 text-[#F5C542] text-xs font-bold flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-xl bg-[#FFC107]/15 hover:bg-[#FFC107]/25 border border-[#FFC107]/40 text-[#FFC107] text-xs font-bold flex items-center gap-1.5 transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Official Campaign / Faucet
-                  <ExternalLink className="w-3 h-3 ml-0.5 text-[#F5C542]" />
+                  <ExternalLink className="w-3 h-3 ml-0.5 text-[#FFC107]" />
                 </a>
               )}
               {airdrop.websiteUrl && (
@@ -213,7 +213,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                   href={airdrop.websiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] border border-[#2A3445] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-xl bg-[#363639] hover:bg-[#3F3F42] border border-[#3F3F42] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
                 >
                   Website
                   <ExternalLink className="w-3 h-3 text-[#A4ADBC]" />
@@ -224,7 +224,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                   href={airdrop.docsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] border border-[#2A3445] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-xl bg-[#363639] hover:bg-[#3F3F42] border border-[#3F3F42] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
                 >
                   Documentation
                   <ExternalLink className="w-3 h-3 text-[#A4ADBC]" />
@@ -235,7 +235,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                   href={`https://x.com/${airdrop.twitterHandle.replace('@', '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] border border-[#2A3445] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-xl bg-[#363639] hover:bg-[#3F3F42] border border-[#3F3F42] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
                 >
                   X ({airdrop.twitterHandle})
                   <ExternalLink className="w-3 h-3 text-[#A4ADBC]" />
@@ -246,7 +246,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                   href={airdrop.discordUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] border border-[#2A3445] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-xl bg-[#363639] hover:bg-[#3F3F42] border border-[#3F3F42] text-[#F5F7FA] text-xs font-medium flex items-center gap-1.5 transition"
                 >
                   Discord
                   <ExternalLink className="w-3 h-3 text-[#A4ADBC]" />
@@ -256,13 +256,13 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
           </div>
 
           {/* Transparent Score Breakdown Dropdown */}
-          <div className="rounded-2xl bg-[#111722] border border-[#2A3445] overflow-hidden">
+          <div className="rounded-2xl bg-[#232325] border border-[#3F3F42] overflow-hidden">
             <button
               onClick={() => setShowScoreDetails(!showScoreDetails)}
-              className="w-full p-3.5 flex items-center justify-between text-left text-xs font-semibold text-[#F5F7FA] hover:bg-[#1D2635] transition"
+              className="w-full p-3.5 flex items-center justify-between text-left text-xs font-semibold text-[#F5F7FA] hover:bg-[#363639] transition"
             >
               <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#F5C542]" />
+                <Award className="w-4 h-4 text-[#FFC107]" />
                 <span>Opportunity Score Breakdown ({airdrop.score}/100)</span>
               </div>
               <div className="flex items-center gap-1 text-[#A4ADBC]">
@@ -272,36 +272,36 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
             </button>
 
             {showScoreDetails && (
-              <div className="p-4 border-t border-[#2A3445] space-y-3 bg-[#0B0E14] text-xs">
+              <div className="p-4 border-t border-[#3F3F42] space-y-3 bg-[#1A1A1A] text-xs">
                 <p className="text-[#A4ADBC] leading-relaxed italic">
                   &quot;{airdrop.scoreBreakdown.rationale}&quot;
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
-                  <div className="p-2.5 rounded-xl bg-[#171E2B] border border-[#2A3445]">
+                  <div className="p-2.5 rounded-xl bg-[#2C2C2E] border border-[#3F3F42]">
                     <div className="text-[10px] text-[#A4ADBC]">VC / Pedigree</div>
-                    <div className="text-sm font-bold text-[#F5C542] font-mono tabular-nums">
+                    <div className="text-sm font-bold text-[#FFC107] font-mono tabular-nums">
                       {airdrop.scoreBreakdown.credibility}<span className="text-[10px] text-[#707B8D]">/35</span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#171E2B] border border-[#2A3445]">
+                  <div className="p-2.5 rounded-xl bg-[#2C2C2E] border border-[#3F3F42]">
                     <div className="text-[10px] text-[#A4ADBC]">Ecosystem TVL</div>
-                    <div className="text-sm font-bold text-[#F5C542] font-mono tabular-nums">
+                    <div className="text-sm font-bold text-[#FFC107] font-mono tabular-nums">
                       {airdrop.scoreBreakdown.ecosystem}<span className="text-[10px] text-[#707B8D]">/25</span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#171E2B] border border-[#2A3445]">
+                  <div className="p-2.5 rounded-xl bg-[#2C2C2E] border border-[#3F3F42]">
                     <div className="text-[10px] text-[#A4ADBC]">Accessibility</div>
-                    <div className="text-sm font-bold text-[#F5C542] font-mono tabular-nums">
+                    <div className="text-sm font-bold text-[#FFC107] font-mono tabular-nums">
                       {airdrop.scoreBreakdown.accessibility}<span className="text-[10px] text-[#707B8D]">/20</span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#171E2B] border border-[#2A3445]">
+                  <div className="p-2.5 rounded-xl bg-[#2C2C2E] border border-[#3F3F42]">
                     <div className="text-[10px] text-[#A4ADBC]">Task Clarity</div>
-                    <div className="text-sm font-bold text-[#F5C542] font-mono tabular-nums">
+                    <div className="text-sm font-bold text-[#FFC107] font-mono tabular-nums">
                       {airdrop.scoreBreakdown.clarity}<span className="text-[10px] text-[#707B8D]">/20</span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#171E2B] border border-[#2A3445]">
+                  <div className="p-2.5 rounded-xl bg-[#2C2C2E] border border-[#3F3F42]">
                     <div className="text-[10px] text-[#A4ADBC]">Risk Penalty</div>
                     <div className="text-sm font-bold text-[#F16C75] font-mono tabular-nums">
                       {airdrop.scoreBreakdown.riskPenalty}
@@ -327,7 +327,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                   </span>
                 )}
                 {airdrop.backers.map((backer, idx) => (
-                  <span key={idx} className="px-2 py-0.5 rounded-lg bg-[#111722] text-[#A4ADBC] border border-[#2A3445]">
+                  <span key={idx} className="px-2 py-0.5 rounded-lg bg-[#232325] text-[#A4ADBC] border border-[#3F3F42]">
                     {backer}
                   </span>
                 ))}
@@ -336,7 +336,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
           </div>
 
           {/* Interactive Step-by-Step Task Checklist */}
-          <div className="p-4 rounded-2xl bg-[#111722] border border-[#2A3445] space-y-3">
+          <div className="p-4 rounded-2xl bg-[#232325] border border-[#3F3F42] space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider flex items-center gap-1.5">
@@ -349,7 +349,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
               </div>
 
               {/* Progress Bar */}
-              <div className="w-24 sm:w-32 bg-[#1D2635] h-2 rounded-full overflow-hidden">
+              <div className="w-24 sm:w-32 bg-[#363639] h-2 rounded-full overflow-hidden">
                 <div
                   className="bg-[#31C48D] h-full transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
@@ -366,15 +366,15 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                     className={`p-3 rounded-2xl border transition flex items-start gap-3 ${
                       isDone
                         ? 'bg-[#31C48D]/10 border-[#31C48D]/30 text-[#F5F7FA]'
-                        : 'bg-[#171E2B] border-[#2A3445] text-[#A4ADBC] hover:border-[#2A3445]/80'
+                        : 'bg-[#2C2C2E] border-[#3F3F42] text-[#A4ADBC] hover:border-[#3F3F42]/80'
                     }`}
                   >
                     <button
                       onClick={() => onToggleTask(airdrop.id, task.id)}
                       className={`mt-0.5 shrink-0 rounded-lg p-1 transition ${
                         isDone
-                          ? 'bg-[#31C48D] text-[#0B0E14]'
-                          : 'bg-[#1D2635] border border-[#2A3445] text-transparent hover:text-[#707B8D]'
+                          ? 'bg-[#31C48D] text-[#1A1A1A]'
+                          : 'bg-[#363639] border border-[#3F3F42] text-transparent hover:text-[#707B8D]'
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
@@ -407,7 +407,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                             href={task.directUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-[#F5C542] hover:text-[#DDAE2E] hover:underline font-bold"
+                            className="inline-flex items-center gap-1 text-[11px] text-[#FFC107] hover:text-[#E5AC00] hover:underline font-bold"
                           >
                             Open Task Link
                             <ExternalLink className="w-3 h-3" />
@@ -422,9 +422,9 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
           </div>
 
           {/* Participation Tracking Status & Notes */}
-          <div className="p-4 rounded-2xl bg-[#111722] border border-[#2A3445] space-y-3">
+          <div className="p-4 rounded-2xl bg-[#232325] border border-[#3F3F42] space-y-3">
             <h4 className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider flex items-center gap-1.5">
-              <Bookmark className="w-4 h-4 text-[#F5C542]" />
+              <Bookmark className="w-4 h-4 text-[#FFC107]" />
               Participation Tracking Status
             </h4>
 
@@ -437,8 +437,8 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                     onClick={() => onUpdateStatus(airdrop.id, st, personalNotes)}
                     className={`px-3 py-2 rounded-xl text-xs font-semibold capitalize border transition ${
                       isActive
-                        ? 'bg-[#F5C542] text-[#0B0E14] border-[#F5C542] font-bold shadow-md shadow-[#F5C542]/20'
-                        : 'bg-[#171E2B] text-[#A4ADBC] border-[#2A3445] hover:border-[#2A3445]/80 hover:text-[#F5F7FA]'
+                        ? 'bg-[#FFC107] text-[#1A1A1A] border-[#FFC107] font-bold shadow-md shadow-[#FFC107]/20'
+                        : 'bg-[#2C2C2E] text-[#A4ADBC] border-[#3F3F42] hover:border-[#3F3F42]/80 hover:text-[#F5F7FA]'
                     }`}
                   >
                     {st === 'active' ? 'Active Farming' : st}
@@ -458,10 +458,10 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                 onChange={(e) => setPersonalNotes(e.target.value)}
                 onBlur={handleNotesBlur}
                 placeholder="e.g. Completed week 1 tasks. Need to swap on testnet DEX next Tuesday."
-                className="w-full px-3 py-2 bg-[#1D2635] border border-[#2A3445] rounded-xl text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#F5C542] resize-none"
+                className="w-full px-3 py-2 bg-[#363639] border border-[#3F3F42] rounded-xl text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107] resize-none"
               />
               {savingNotes && (
-                <div className="text-[10px] text-[#F5C542] mt-1">Saving notes...</div>
+                <div className="text-[10px] text-[#FFC107] mt-1">Saving notes...</div>
               )}
             </div>
 
@@ -492,7 +492,7 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
                 <span className="text-xs text-[#A4ADBC]">Received tokens from this opportunity?</span>
                 <button
                   onClick={() => onOpenRecordReward(airdrop)}
-                  className="px-3 py-1.5 rounded-xl bg-[#F5C542]/15 hover:bg-[#F5C542]/25 text-[#F5C542] font-bold text-xs border border-[#F5C542]/40 flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-xl bg-[#FFC107]/15 hover:bg-[#FFC107]/25 text-[#FFC107] font-bold text-xs border border-[#FFC107]/40 flex items-center gap-1.5 transition"
                 >
                   <Gift className="w-3.5 h-3.5" />
                   Record Claimed Reward
@@ -503,13 +503,13 @@ export const AirdropDetailModal: React.FC<AirdropDetailModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-[#111722] border-t border-[#2A3445] flex items-center justify-between">
+        <div className="p-4 bg-[#232325] border-t border-[#3F3F42] flex items-center justify-between">
           <span className="text-[11px] text-[#707B8D]">
             Airdrop qualification is speculative and never guaranteed.
           </span>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-[#1D2635] hover:bg-[#2A3445] text-[#F5F7FA] font-medium text-xs transition"
+            className="px-5 py-2 rounded-xl bg-[#363639] hover:bg-[#3F3F42] text-[#F5F7FA] font-medium text-xs transition"
           >
             Close Details
           </button>
