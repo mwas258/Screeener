@@ -76,6 +76,7 @@ export default function App() {
   const [loadingOpps, setLoadingOpps] = useState(false);
   const [oppsError, setOppsError] = useState<string | null>(null);
   const [freeLimit, setFreeLimit] = useState<number>(1);
+  const [homeVisible, setHomeVisible] = useState<number>(40);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [totalFound, setTotalFound] = useState(0);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
@@ -356,7 +357,7 @@ export default function App() {
 
   // Live auto-refresh for the scanner: countdown ticks every second, pauses when the tab is hidden,
   // when you leave the scanner screen, or when you switch it off.
-  const scannerActive = Boolean(token) && activeTab === 'scanner' && autoRefresh;
+  const scannerActive = Boolean(token) && (activeTab === 'scanner' || activeTab === 'home') && autoRefresh;
   const fetchOppsRef = useRef(fetchOpportunities);
   fetchOppsRef.current = fetchOpportunities;
   const loadingOppsRef = useRef(loadingOpps);
@@ -682,7 +683,7 @@ export default function App() {
                     </div>
                   ) : (
                     <div className="py-6 text-center text-[#707B8D] text-xs">
-                      Fetching live orderbooks from Binance, Bybit &amp; OKX...
+                      Fetching live orderbooks from every connected exchange...
                     </div>
                   )}
                 </div>
@@ -703,20 +704,15 @@ export default function App() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 pt-1">
-                    {[
-                      { id: 'binance', name: 'Binance', ping: '110ms' },
-                      { id: 'bybit', name: 'Bybit', ping: '125ms' },
-                      { id: 'okx', name: 'OKX', ping: '135ms' },
-                    ].map(ex => (
-                      <div
-                        key={ex.id}
-                        className="bg-[#111722] p-2 rounded-2xl border border-[#2A3445] text-center"
-                      >
+                    {exchangesList.filter((ex: any) => ex.enabled).map((ex: any) => (
+                      <div key={ex.id} className="bg-[#111722] p-2 rounded-2xl border border-[#2A3445] text-center">
                         <div className="flex items-center justify-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#31C48D]" />
-                          <span className="text-xs font-bold text-[#F5F7FA]">{ex.name}</span>
+                          <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[#F0616D]' : 'bg-[#31C48D]'}`} />
+                          <span className="text-xs font-bold text-[#F5F7FA] truncate">{ex.name}</span>
                         </div>
-                        <div className="text-[10px] text-[#A4ADBC] font-mono mt-0.5">{ex.ping}</div>
+                        <div className="text-[10px] text-[#A4ADBC] font-mono mt-0.5">
+                          {ex.status === 'error' ? 'offline' : ex.lastPingMs ? `${ex.lastPingMs}ms` : 'live'}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -764,43 +760,69 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Top Opportunities List */}
-                <div className="space-y-2.5">
+                {/* Live feed: every spread, scrolling */}
+                <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">
-                      Live Arbitrage Spreads
+                    <span className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">Live Opportunities</span>
+                    <span className="text-[11px] text-[#A4ADBC] font-mono tabular-nums">
+                      {Math.min(opportunities.length, homeVisible)} shown{totalFound > opportunities.length ? ` of ${totalFound}` : ''}
                     </span>
-                    <button
-                      onClick={() => setActiveTab('scanner')}
-                      className="text-xs font-semibold text-[#F5C542] hover:text-[#DDAE2E]"
-                    >
-                      View All ({opportunities.length})
-                    </button>
                   </div>
 
-                  {opportunities.slice(0, 4).map(opp => (
-                    <div
+                  {opportunities.slice(0, homeVisible).map(opp => (
+                    <button
+                      type="button"
                       key={opp.id}
                       onClick={() => setActiveDetailOpp(opp)}
-                      className="cursor-pointer bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] hover:border-[#2A3445]/80 rounded-2xl p-3.5 transition-all"
+                      className="w-full flex items-center gap-3 bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] rounded-2xl px-3 py-2.5 text-left transition-colors"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#F5F7FA]">{opp.pair}</span>
-                        <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums">
-                          +{opp.grossSpreadPercent}% Spread
+                      <span className="w-9 h-9 rounded-full bg-[#111722] border border-[#2A3445] flex items-center justify-center text-[10px] font-bold text-[#F5C542] shrink-0">
+                        {opp.baseAsset.slice(0, 4)}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold text-[#F5F7FA] truncate">{opp.pair}</span>
+                        <span className="block text-[11px] text-[#A4ADBC] truncate">
+                          {opp.buyExchange.name} → {opp.sellExchange.name}
                         </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs text-[#A4ADBC] mt-2 pt-2 border-t border-[#2A3445]">
-                        <div>
-                          Buy: <span className="text-[#F5F7FA] font-medium">{opp.buyExchange.name}</span> @ ${opp.buyExchange.askPrice.toLocaleString()}
-                        </div>
-                        <div>
-                          Sell: <span className="text-[#F5F7FA] font-medium">{opp.sellExchange.name}</span> @ ${opp.sellExchange.bidPrice.toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
+                      </span>
+                      <span className="text-right shrink-0">
+                        <span className="block text-sm font-bold text-[#31C48D] font-mono tabular-nums">+{opp.grossSpreadPercent}%</span>
+                        <span className="block text-[11px] text-[#A4ADBC] font-mono tabular-nums">
+                          net {opp.netSpreadPercent >= 0 ? '+' : ''}{opp.netSpreadPercent}%
+                        </span>
+                      </span>
+                    </button>
                   ))}
+
+                  {opportunities.length > homeVisible && (
+                    <button
+                      type="button"
+                      onClick={() => setHomeVisible(v => v + 40)}
+                      className="w-full py-2.5 rounded-2xl bg-[#171E2B] border border-[#2A3445] text-xs font-semibold text-[#F5C542]"
+                    >
+                      Show more
+                    </button>
+                  )}
+
+                  {userProfile?.subscription?.tier === 'free' &&
+                    Array.from({ length: Math.min(3, Math.max(0, totalFound - opportunities.length)) }).map((_, i) => (
+                      <button
+                        key={`home-locked-${i}`}
+                        type="button"
+                        onClick={() => setIsSubscriptionModalOpen(true)}
+                        className="w-full flex items-center gap-3 bg-[#171E2B] border border-[#2A3445] rounded-2xl px-3 py-2.5 text-left"
+                      >
+                        <span className="w-9 h-9 rounded-full bg-[#F5C542]/10 border border-[#F5C542]/30 flex items-center justify-center text-[#F5C542] shrink-0">
+                          <Lock className="w-4 h-4" />
+                        </span>
+                        <span className="flex-1 text-sm font-bold text-[#F5F7FA]">Pair hidden</span>
+                        <span className="text-xs font-bold text-[#F5C542]">Unlock →</span>
+                      </button>
+                    ))}
+
+                  {opportunities.length === 0 && (
+                    <div className="py-6 text-center text-[#707B8D] text-xs">Fetching live orderbooks…</div>
+                  )}
                 </div>
 
                 {/* M-Pesa & Subscriptions Strip */}
