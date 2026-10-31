@@ -232,6 +232,23 @@ export default function App() {
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatSending, setChatSending] = useState(false);
 
+  // Floating tab bar: hides while scrolling down, comes back as soon as you scroll up (or reach the top).
+  const [navVisible, setNavVisible] = useState(true);
+  useEffect(() => {
+    const last = new WeakMap<EventTarget, number>();
+    const onScroll = (e: Event) => {
+      const t = e.target as any;
+      const y: number = t === document ? window.scrollY : t?.scrollTop ?? 0;
+      const prev = last.get(t) ?? 0;
+      if (y <= 24 || y < prev - 6) setNavVisible(true);
+      else if (y > prev + 6) setNavVisible(false);
+      last.set(t, y);
+    };
+    window.addEventListener('scroll', onScroll, true); // capture: also catches the inner scrolling container
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, []);
+  useEffect(() => setNavVisible(true), [activeTab]);
+
   const chatHeaders = (): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
   const loadChat = async () => {
     try {
@@ -2160,7 +2177,10 @@ export default function App() {
           </div>
 
           {/* ----------------- FLOATING GLASS BOTTOM NAVIGATION (6 tabs: Home, Scanner, Saved, Go PRO, Chat Room, Profile) ----------------- */}
-          <div className="fixed inset-x-0 z-30 px-4 pointer-events-none" style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+          <div
+            className="fixed inset-x-0 z-30 px-4 pointer-events-none transition-transform duration-300 ease-out"
+            style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', transform: navVisible ? 'translateY(0)' : 'translateY(160%)' }}
+          >
             <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#FFC107] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
               {[
                 { id: 'home', label: 'Home', icon: Zap },
