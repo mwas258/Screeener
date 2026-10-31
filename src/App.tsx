@@ -6,6 +6,9 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
+import TriangularView from './components/TriangularView';
+import DexView from './components/DexView';
+import ExchangeLinksModal from './components/ExchangeLinksModal';
 import {
   TrendingUp,
   Calculator,
@@ -81,6 +84,41 @@ export default function App() {
   const [selectedPair, setSelectedPair] = useState<string>('All Pairs');
   const [discoveredPairs, setDiscoveredPairs] = useState<string[]>([]);
   const [venueTab, setVenueTab] = useState<'all' | 'cex' | 'dex'>('all');
+  const [scanMode, setScanMode] = useState<'cross' | 'triangular'>('cross');
+  const [showExchangeLinks, setShowExchangeLinks] = useState(false);
+  const [dexCount, setDexCount] = useState<number | null>(null);
+  // Scanner filters (client-side, remembered on this device)
+  type ScannerFilters = { minLiquidityUsd: number; excludedExchanges: string[]; minNetPercent: number; profitableOnly: boolean };
+  const DEFAULT_FILTERS: ScannerFilters = { minLiquidityUsd: 0, excludedExchanges: [], minNetPercent: 0, profitableOnly: false };
+  const [filters, setFilters] = useState<ScannerFilters>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('afp_scanner_filters') || 'null');
+      if (raw && typeof raw === 'object') {
+        return {
+          minLiquidityUsd: Number(raw.minLiquidityUsd) || 0,
+          excludedExchanges: Array.isArray(raw.excludedExchanges) ? raw.excludedExchanges.filter((x: unknown) => typeof x === 'string') : [],
+          minNetPercent: Number(raw.minNetPercent) || 0,
+          profitableOnly: Boolean(raw.profitableOnly),
+        };
+      }
+    } catch {
+      /* storage blocked or corrupt: fall back to defaults */
+    }
+    return DEFAULT_FILTERS;
+  });
+  const [showFilters, setShowFilters] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem('afp_scanner_filters', JSON.stringify(filters));
+    } catch {
+      /* private mode: filters just won't persist */
+    }
+  }, [filters]);
+  const activeFilterCount =
+    (filters.minLiquidityUsd > 0 ? 1 : 0) +
+    (filters.excludedExchanges.length > 0 ? 1 : 0) +
+    (filters.minNetPercent !== 0 ? 1 : 0) +
+    (filters.profitableOnly ? 1 : 0);
   const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0.1);
   const [searchQuery, setSearchQuery] = useState('');
   const [exchangesList, setExchangesList] = useState<any[]>([]);
