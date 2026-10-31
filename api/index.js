@@ -3854,7 +3854,10 @@ function requireConfigured(req, res, next) {
   const problems = configProblems();
   if (problems.length) {
     console.error("[config] Sign-in disabled until configured:", problems.join("; "));
-    return res.status(503).json({ error: "Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health)." });
+    return res.status(503).json({
+      error: "Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health).",
+      detail: problems.join("; ")
+    });
   }
   next();
 }
