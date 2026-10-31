@@ -592,7 +592,7 @@ export default function App() {
           )}
 
           {/* Body Content Area */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 pb-24 md:pb-20">
+          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 pb-32 md:pb-28">
             {/* ----------------- TAB: HOME ----------------- */}
             {activeTab === 'home' && (
               <div className="space-y-4">
@@ -2134,7 +2134,7 @@ export default function App() {
                     ))}
                 </div>
 
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-2 flex items-center gap-2 sticky bottom-2 shadow-2xl">
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-2 flex items-center gap-2 sticky bottom-24 shadow-2xl">
                   <input
                     type="text"
                     maxLength={400}
@@ -2160,8 +2160,8 @@ export default function App() {
           </div>
 
           {/* ----------------- FLOATING GLASS BOTTOM NAVIGATION (6 tabs: Home, Scanner, Saved, Go PRO, Chat Room, Profile) ----------------- */}
-          <div className="sticky bottom-3 z-30 px-3 pb-1 pt-1 pointer-events-none">
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#FFC107] rounded-3xl grid grid-cols-6 py-1.5 px-1 shadow-2xl shadow-black/60">
+          <div className="fixed inset-x-0 z-30 px-4 pointer-events-none" style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#FFC107] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
               {[
                 { id: 'home', label: 'Home', icon: Zap },
                 { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
@@ -2186,7 +2186,7 @@ export default function App() {
                     }}
                     aria-label={tab.label}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-2xl transition-all ${
+                    className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full transition-all ${
                       isActive
                         ? 'bg-[#1A1A1A]/15 text-[#1A1A1A]'
                         : 'text-[#1A1A1A]/70'
