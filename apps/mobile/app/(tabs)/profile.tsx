@@ -1,14 +1,16 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone } from 'lucide-react-native';
+import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone, Trash2 } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
-import { api, removeAuthToken } from '../../src/services/api';
+import { api } from '../../src/services/api';
+import { useAuth } from '../../src/auth/AuthContext';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { signOut } = useAuth();
 
-  const { data, refetch } = useQuery({
+  const { data } = useQuery({
     queryKey: ['me'],
     queryFn: () => api.getMe(),
   });
@@ -16,10 +18,11 @@ export default function ProfileScreen() {
   const user = data?.user;
   const isPro = user?.subscription?.tier === 'pro';
 
-  const handleLogout = async () => {
-    await removeAuthToken();
-    Alert.alert('Logged Out', 'You have been logged out securely.');
-    refetch();
+  const handleLogout = () => {
+    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+    ]);
   };
 
   return (
@@ -97,11 +100,21 @@ export default function ProfileScreen() {
 
         <TouchableOpacity
           onPress={handleLogout}
-          className="flex-row items-center justify-between p-3"
+          className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
         >
           <View className="flex-row items-center gap-3">
             <LogOut color="#ef4444" size={18} />
             <Text className="text-rose-400 text-sm font-medium">Sign Out</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => router.push('/delete-account' as any)}
+          className="flex-row items-center justify-between p-3"
+        >
+          <View className="flex-row items-center gap-3">
+            <Trash2 color="#ef4444" size={18} />
+            <Text className="text-rose-400 text-sm font-medium">Delete Account</Text>
           </View>
         </TouchableOpacity>
       </View>

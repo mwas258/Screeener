@@ -31,6 +31,7 @@ Arbitrage Finder Pro is an information tool. It does not trade for you and never
 ## App content answers (Play Console > Policy > App content)
 - **Target audience:** 18+ only.
 - **Ads:** No ads.
+- **Account deletion (Policy > App content > Data deletion):** in-app path is Profile > Delete Account; web URL is https://arbitragefinderpro.vercel.app/delete-account.html
 - **App access:** Login required. Create a test account and enter its email and password for the reviewers.
 - **Data safety:** collects Email, Name, User IDs, Purchase history (payments), App activity. Encrypted in transit: Yes. Users can request deletion: Yes. Data is not sold. Shared with service providers (hosting, payments) only.
 - **Financial features:** Select "crypto" and state that the app only displays market information and does not trade, hold funds, or facilitate transactions. Some countries require extra proof for crypto apps, so read Google's Financial Services policy for your target countries before choosing them.
@@ -38,9 +39,9 @@ Arbitrage Finder Pro is an information tool. It does not trade for you and never
 
 ## Before you can publish: checklist
 1. Google Play developer account (one-time $25 fee, identity verification).
-2. **Account deletion:** Google requires apps that create accounts to offer deletion inside the app AND at a web URL. The privacy page tells users to email you; an in-app delete button and a web form still need to be built.
-3. **The Expo app needs sign-in screens.** Today `apps/mobile` has no login or sign-up, so a Play build could not get past the paywalled data. Build them (same API as the website) before submitting.
-4. Fill in `REPLACE_WITH_SUPPORT_EMAIL` in `public/privacy.html`.
+2. Run `supabase/migrations/003_account_deletion.sql` in Supabase (adds the column account deletion needs).
+3. Fill in `REPLACE_WITH_SUPPORT_EMAIL` in `public/privacy.html` and `public/delete-account.html`.
+4. Sign-in/sign-up and account deletion are built into the app (email and password). Google and Apple sign-in are web-only for now.
 5. Confirm the package name `com.arbitragefinder.pro` is yours to use. It must be unique on Play and can never change after the first upload.
 6. Build and upload (see below). Google requires closed testing with 12+ testers for 14 days for new personal developer accounts before production release.
 
