@@ -904,7 +904,15 @@ async function refreshMarketData(now: number): Promise<void> {
 
     // Sort by highest net spread
     detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
-    cachedCryptoOpportunities = detected.slice(0, MAX_OPPORTUNITIES);
+    // One row per coin: the best route for each pair, and USDT/USDC markets of the same coin collapse to the better one.
+    const seen = new Set<string>();
+    const unique = detected.filter(o => {
+      const key = `${o.baseAsset}/${STABLE_QUOTES.has(o.quoteAsset) ? 'STABLE' : o.quoteAsset}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    cachedCryptoOpportunities = unique.slice(0, MAX_OPPORTUNITIES);
     lastFetchedAt = now;
 }
 

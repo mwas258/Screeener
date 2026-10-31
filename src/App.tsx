@@ -67,6 +67,13 @@ type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'pro' 
 // Always-visible chips; every other USDT market the server finds on 2+ exchanges is added automatically.
 const MAJOR_CRYPTO_PAIRS = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT', 'BNB/USDT', 'DOGE/USDT'];
 
+/** Price with enough digits for micro-priced coins (0.00000412) instead of rounding to $0.001. */
+function fmtPrice(v: number): string {
+  if (!Number.isFinite(v)) return '-';
+  if (v >= 1) return v.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  return v.toLocaleString(undefined, { maximumSignificantDigits: 4, maximumFractionDigits: 10 });
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [viewMode, setViewMode] = useState<'mobile' | 'desktop'>('mobile');
@@ -575,7 +582,7 @@ export default function App() {
                           <div className="text-[10px] text-[#A4ADBC]">Buy Low on</div>
                           <div className="font-bold text-[#F5F7FA]">{topArb.buyExchange.name}</div>
                           <div className="font-mono text-[#31C48D] text-xs mt-0.5 tabular-nums font-bold">
-                            ${topArb.buyExchange.askPrice.toLocaleString()}
+                            ${fmtPrice(topArb.buyExchange.askPrice)}
                           </div>
                         </div>
 
@@ -583,7 +590,7 @@ export default function App() {
                           <div className="text-[10px] text-[#A4ADBC]">Sell High on</div>
                           <div className="font-bold text-[#F5F7FA]">{topArb.sellExchange.name}</div>
                           <div className="font-mono text-[#31C48D] text-xs mt-0.5 tabular-nums font-bold">
-                            ${topArb.sellExchange.bidPrice.toLocaleString()}
+                            ${fmtPrice(topArb.sellExchange.bidPrice)}
                           </div>
                         </div>
                       </div>
@@ -1134,7 +1141,7 @@ export default function App() {
                           <div className="text-[10px] text-[#A4ADBC]">Buy (Lowest Ask)</div>
                           <div className="font-bold text-[#F5F7FA] mt-0.5">{opp.buyExchange.name}</div>
                           <div className="font-mono font-bold text-[#31C48D] text-sm mt-1 tabular-nums">
-                            ${opp.buyExchange.askPrice.toLocaleString()}
+                            ${fmtPrice(opp.buyExchange.askPrice)}
                           </div>
                           <div className="text-[10px] text-[#707B8D] mt-0.5">
                             Fee: {opp.buyExchange.takerFeePercent}%
@@ -1146,7 +1153,7 @@ export default function App() {
                           <div className="text-[10px] text-[#A4ADBC]">Sell (Highest Bid)</div>
                           <div className="font-bold text-[#F5F7FA] mt-0.5">{opp.sellExchange.name}</div>
                           <div className="font-mono font-bold text-[#31C48D] text-sm mt-1 tabular-nums">
-                            ${opp.sellExchange.bidPrice.toLocaleString()}
+                            ${fmtPrice(opp.sellExchange.bidPrice)}
                           </div>
                           <div className="text-[10px] text-[#707B8D] mt-0.5">
                             Fee: {opp.sellExchange.takerFeePercent}%
@@ -1518,12 +1525,12 @@ export default function App() {
                       <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
                         <div className="text-[9px] font-bold text-[#31C48D] tracking-wider">BUY</div>
                         <div className="font-bold text-[#F5F7FA] truncate">{opp.buyExchange.name}</div>
-                        <div className="font-mono text-[#A4ADBC] tabular-nums">${opp.buyExchange.askPrice.toLocaleString()}</div>
+                        <div className="font-mono text-[#A4ADBC] tabular-nums">${fmtPrice(opp.buyExchange.askPrice)}</div>
                       </div>
                       <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
                         <div className="text-[9px] font-bold text-[#F87171] tracking-wider">SELL</div>
                         <div className="font-bold text-[#F5F7FA] truncate">{opp.sellExchange.name}</div>
-                        <div className="font-mono text-[#A4ADBC] tabular-nums">${opp.sellExchange.bidPrice.toLocaleString()}</div>
+                        <div className="font-mono text-[#A4ADBC] tabular-nums">${fmtPrice(opp.sellExchange.bidPrice)}</div>
                       </div>
                     </div>
 
@@ -2281,14 +2288,14 @@ export default function App() {
               <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
                 <span className="text-[#A4ADBC]">Buy Exchange (Ask):</span>
                 <span className="font-bold text-[#F5F7FA]">
-                  {activeDetailOpp.buyExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${activeDetailOpp.buyExchange.askPrice.toLocaleString()}</span>
+                  {activeDetailOpp.buyExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${fmtPrice(activeDetailOpp.buyExchange.askPrice)}</span>
                 </span>
               </div>
 
               <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
                 <span className="text-[#A4ADBC]">Sell Exchange (Bid):</span>
                 <span className="font-bold text-[#F5F7FA]">
-                  {activeDetailOpp.sellExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${activeDetailOpp.sellExchange.bidPrice.toLocaleString()}</span>
+                  {activeDetailOpp.sellExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${fmtPrice(activeDetailOpp.sellExchange.bidPrice)}</span>
                 </span>
               </div>
 
