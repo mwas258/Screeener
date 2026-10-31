@@ -1078,6 +1078,44 @@ export function toggleExchangeEnabled(exchangeId: string, enabled: boolean): Exc
 }
 
 /**
+ * Best CEX prices per base asset (from the latest USDT-pair scan). DEX scanning uses these to confirm a token is the
+ * real asset (not a same-ticker clone) and to find DEX<->CEX gaps.
+ */
+export interface CexReference {
+  symbol: string;
+  mid: number;
+  bestBid: number;
+  bestAsk: number;
+  bidExchange: string;
+  askExchange: string;
+  takerFeePercent: number;
+  volumeUsd: number;
+}
+
+export async function getCexReferences(): Promise<Map<string, CexReference>> {
+  await ensureMarketDataFresh();
+  const out = new Map<string, CexReference>();
+  for (const [pair, byExchange] of latestQuotes) {
+    const quotes = Array.from(byExchange.values());
+    if (quotes.length === 0) continue;
+    const bid = quotes.reduce((a, b) => (b.bidPrice > a.bidPrice ? b : a));
+    const ask = quotes.reduce((a, b) => (b.askPrice < a.askPrice ? b : a));
+    const symbol = pair.split('/')[0];
+    out.set(symbol, {
+      symbol,
+      mid: (bid.bidPrice + ask.askPrice) / 2,
+      bestBid: bid.bidPrice,
+      bestAsk: ask.askPrice,
+      bidExchange: bid.exchangeName,
+      askExchange: ask.exchangeName,
+      takerFeePercent: Math.max(bid.takerFeePercent, ask.takerFeePercent),
+      volumeUsd: quotes.reduce((n, q) => n + q.liquidityUsd, 0),
+    });
+  }
+  return out;
+}
+
+/**
  * Get single opportunity by ID
  */
 export function getCryptoOpportunityById(id: string): CryptoArbitrageOpportunity | undefined {

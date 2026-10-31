@@ -433,6 +433,28 @@ function toggleExchangeEnabled(exchangeId, enabled) {
   lastFetchedAt = 0;
   return ex;
 }
+async function getCexReferences() {
+  await ensureMarketDataFresh();
+  const out = /* @__PURE__ */ new Map();
+  for (const [pair, byExchange] of latestQuotes) {
+    const quotes = Array.from(byExchange.values());
+    if (quotes.length === 0) continue;
+    const bid = quotes.reduce((a, b) => b.bidPrice > a.bidPrice ? b : a);
+    const ask = quotes.reduce((a, b) => b.askPrice < a.askPrice ? b : a);
+    const symbol = pair.split("/")[0];
+    out.set(symbol, {
+      symbol,
+      mid: (bid.bidPrice + ask.askPrice) / 2,
+      bestBid: bid.bidPrice,
+      bestAsk: ask.askPrice,
+      bidExchange: bid.exchangeName,
+      askExchange: ask.exchangeName,
+      takerFeePercent: Math.max(bid.takerFeePercent, ask.takerFeePercent),
+      volumeUsd: quotes.reduce((n, q) => n + q.liquidityUsd, 0)
+    });
+  }
+  return out;
+}
 function getCryptoOpportunityById(id) {
   return cachedCryptoOpportunities.find((o) => o.id === id);
 }
@@ -3734,6 +3756,176 @@ var init_rewards_service = __esm({
   }
 });
 
+// apps/api/src/services/dex-arbitrage-service.ts
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i]);
+      }
+    })
+  );
+  return out;
+}
+function usablePool(p, symbol, tokenAddress, cexMid, now) {
+  const price = num(p.priceUsd);
+  return p.baseToken?.symbol?.toUpperCase() === symbol && p.baseToken.address?.toLowerCase() === tokenAddress && TRUSTED_QUOTES.has(p.quoteToken?.symbol?.toUpperCase() ?? "") && price > 0 && Math.abs(price - cexMid) / cexMid <= MAX_DEVIATION_FROM_CEX && num(p.liquidity?.usd) >= MIN_POOL_LIQUIDITY_USD && num(p.volume?.h24) >= MIN_POOL_VOLUME_24H_USD && !!p.pairCreatedAt && now - p.pairCreatedAt >= MIN_POOL_AGE_MS;
+}
+function opportunitiesForToken(symbol, chain, pools, cex, now = Date.now()) {
+  if (pools.length === 0) return [];
+  const gas = GAS_USD[chain] ?? 1;
+  const out = [];
+  const mk = (kind, buy, sell, gross, feesPercent, impactPct, gasUsd, liq, transfer) => {
+    if (!(gross > 0) || gross > MAX_PLAUSIBLE_GROSS_PERCENT2) return;
+    const net = gross - feesPercent - impactPct - gasUsd / TRADE_USD * 100;
+    out.push({
+      id: `dex_${kind}_${symbol}_${chain}_${buy.name}_${sell.name}`.replace(/[^A-Za-z0-9_]/g, "_"),
+      kind,
+      symbol,
+      chain,
+      buy,
+      sell,
+      grossPercent: Number(gross.toFixed(3)),
+      netPercent: Number(net.toFixed(3)),
+      estimatedProfitUsd: Number((net / 100 * TRADE_USD).toFixed(2)),
+      liquidityUsd: Math.round(liq),
+      gasUsd,
+      requiresTransfer: transfer,
+      detectedAt: new Date(now).toISOString()
+    });
+  };
+  const toVenue = (p) => ({ name: venueName(p), type: "dex", priceUsd: num(p.priceUsd), liquidityUsd: num(p.liquidity?.usd), url: p.url });
+  const sorted = [...pools].sort((a, b) => num(a.priceUsd) - num(b.priceUsd));
+  const lo = sorted[0];
+  const hi = sorted[sorted.length - 1];
+  if (sorted.length >= 2 && lo.pairAddress !== hi.pairAddress) {
+    const gross = (num(hi.priceUsd) - num(lo.priceUsd)) / num(lo.priceUsd) * 100;
+    const liq = Math.min(num(lo.liquidity?.usd), num(hi.liquidity?.usd));
+    mk("dex-dex", toVenue(lo), toVenue(hi), gross, DEX_FEE_PERCENT * 2, impactPercent(num(lo.liquidity?.usd)) + impactPercent(num(hi.liquidity?.usd)), gas * 2, liq, false);
+  }
+  const deepest = [...pools].sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd))[0];
+  const dexP = num(deepest.priceUsd);
+  const dexLiq = num(deepest.liquidity?.usd);
+  const dexImpact = impactPercent(dexLiq);
+  mk(
+    "dex-cex",
+    toVenue(deepest),
+    { name: cex.bidExchange, type: "cex", priceUsd: cex.bestBid },
+    (cex.bestBid - dexP) / dexP * 100,
+    DEX_FEE_PERCENT + cex.takerFeePercent,
+    dexImpact,
+    gas * 2,
+    dexLiq,
+    true
+  );
+  mk(
+    "dex-cex",
+    { name: cex.askExchange, type: "cex", priceUsd: cex.bestAsk },
+    toVenue(deepest),
+    (dexP - cex.bestAsk) / cex.bestAsk * 100,
+    DEX_FEE_PERCENT + cex.takerFeePercent,
+    dexImpact,
+    gas * 2,
+    dexLiq,
+    true
+  );
+  return out;
+}
+async function scanDexOpportunitiesWith(fetchJson, cexRefs, now = Date.now()) {
+  const symbols = Array.from(cexRefs.values()).filter((r) => !SKIP_SYMBOLS.has(r.symbol) && /^[A-Z0-9]{2,12}$/.test(r.symbol)).sort((a, b) => b.volumeUsd - a.volumeUsd).slice(0, MAX_SYMBOLS);
+  const perSymbol = await mapLimit(symbols, CONCURRENCY, async (ref) => {
+    try {
+      const found = asPairs(await fetchJson(`${API}/latest/dex/search?q=${encodeURIComponent(ref.symbol)}`));
+      const groups = /* @__PURE__ */ new Map();
+      for (const p of found) {
+        if (p.baseToken?.symbol?.toUpperCase() !== ref.symbol || !p.baseToken.address) continue;
+        if (!usablePool(p, ref.symbol, p.baseToken.address.toLowerCase(), ref.mid, now)) continue;
+        const key = `${p.chainId}:${p.baseToken.address.toLowerCase()}`;
+        const g = groups.get(key) ?? { chain: p.chainId, address: p.baseToken.address, liq: 0 };
+        g.liq += num(p.liquidity?.usd);
+        groups.set(key, g);
+      }
+      const chosen = Array.from(groups.values()).sort((a, b) => b.liq - a.liq).slice(0, MAX_CHAINS_PER_SYMBOL);
+      const lists = await Promise.all(
+        chosen.map(async (g) => {
+          try {
+            const pools = asPairs(await fetchJson(`${API}/token-pairs/v1/${encodeURIComponent(g.chain)}/${encodeURIComponent(g.address)}`));
+            const good = pools.filter((p) => usablePool(p, ref.symbol, g.address.toLowerCase(), ref.mid, now));
+            return opportunitiesForToken(ref.symbol, g.chain, good, ref, now);
+          } catch {
+            return [];
+          }
+        })
+      );
+      return lists.flat();
+    } catch {
+      return [];
+    }
+  });
+  return perSymbol.flat().sort((a, b) => b.netPercent - a.netPercent);
+}
+async function scanDexArbitrage() {
+  if (!cache || Date.now() - cache.at > CACHE_TTL_MS3) {
+    inFlight ??= (async () => {
+      const refs = await getCexReferences();
+      const opportunities = await scanDexOpportunitiesWith(defaultFetchJson, refs);
+      cache = { at: Date.now(), opportunities };
+    })().catch((err) => {
+      console.error("[dex] scan failed:", err?.message || err);
+    }).finally(() => {
+      inFlight = void 0;
+    });
+    await inFlight;
+  }
+  if (!cache) return { opportunities: [], lastSyncAt: (/* @__PURE__ */ new Date()).toISOString(), error: "DEX data source unreachable" };
+  return { opportunities: cache.opportunities.slice(0, 100), lastSyncAt: new Date(cache.at).toISOString() };
+}
+var API, MIN_POOL_LIQUIDITY_USD, MIN_POOL_VOLUME_24H_USD, MIN_POOL_AGE_MS, MAX_DEVIATION_FROM_CEX, MAX_PLAUSIBLE_GROSS_PERCENT2, DEX_FEE_PERCENT, TRADE_USD, MAX_SYMBOLS, MAX_CHAINS_PER_SYMBOL, CACHE_TTL_MS3, CONCURRENCY, TRUSTED_QUOTES, SKIP_SYMBOLS, GAS_USD, defaultFetchJson, asPairs, num, venueName, impactPercent, cache, inFlight;
+var init_dex_arbitrage_service = __esm({
+  "apps/api/src/services/dex-arbitrage-service.ts"() {
+    init_crypto_arbitrage_service();
+    API = "https://api.dexscreener.com";
+    MIN_POOL_LIQUIDITY_USD = 5e4;
+    MIN_POOL_VOLUME_24H_USD = 2e4;
+    MIN_POOL_AGE_MS = 3 * 864e5;
+    MAX_DEVIATION_FROM_CEX = 0.12;
+    MAX_PLAUSIBLE_GROSS_PERCENT2 = 15;
+    DEX_FEE_PERCENT = 0.3;
+    TRADE_USD = 1e3;
+    MAX_SYMBOLS = 25;
+    MAX_CHAINS_PER_SYMBOL = 3;
+    CACHE_TTL_MS3 = 6e4;
+    CONCURRENCY = 6;
+    TRUSTED_QUOTES = /* @__PURE__ */ new Set(["USDT", "USDC", "DAI", "WETH", "ETH", "WBNB", "BNB", "SOL", "WSOL", "WBTC", "WMATIC", "USDC.E", "USDBC"]);
+    SKIP_SYMBOLS = /* @__PURE__ */ new Set(["USDT", "USDC", "DAI", "BUSD", "TUSD", "FDUSD", "USDE", "PYUSD", "WBTC", "WETH", "WBNB", "WSOL"]);
+    GAS_USD = {
+      ethereum: 8,
+      bsc: 0.3,
+      base: 0.1,
+      arbitrum: 0.3,
+      polygon: 0.1,
+      solana: 0.05,
+      avalanche: 0.3,
+      optimism: 0.2
+    };
+    defaultFetchJson = async (url) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8e3), headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error(`DexScreener HTTP ${res.status}`);
+      return res.json();
+    };
+    asPairs = (body) => Array.isArray(body) ? body : Array.isArray(body?.pairs) ? body.pairs : [];
+    num = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    };
+    venueName = (p) => `${p.dexId} (${p.chainId})`;
+    impactPercent = (liquidityUsd) => 2 * TRADE_USD / liquidityUsd * 100;
+  }
+});
+
 // apps/api/src/services/rate-limit.ts
 function createFailureRateLimiter(opts) {
   const { maxFailures, windowMs } = opts;
@@ -3942,6 +4134,7 @@ var init_server = __esm({
     init_wise_service();
     init_airdrop_service();
     init_rewards_service();
+    init_dex_arbitrage_service();
     init_db();
     init_rate_limit();
     init_user_state();
@@ -4130,6 +4323,17 @@ var init_server = __esm({
         userTier: user ? userTier : "free"
       });
       res.json(result);
+    });
+    app.get("/api/dex", optionalAuthMiddleware, async (req, res) => {
+      const user = req.user;
+      const paid = user?.subscription?.status === "active" && user.subscription.tier !== "free";
+      const result = await scanDexArbitrage();
+      res.json({
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        totalFound: result.opportunities.length,
+        lastSyncAt: result.lastSyncAt,
+        error: result.error
+      });
     });
     app.get("/api/triangular", optionalAuthMiddleware, async (req, res) => {
       const user = req.user;
