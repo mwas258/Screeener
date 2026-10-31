@@ -4,6 +4,7 @@
  * Design System: Dark Gold Glassmorphism
  */
 
+import MarketsView from './components/MarketsView';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import TriangularView from './components/TriangularView';
@@ -62,7 +63,7 @@ import { AirdropsView } from './components/AirdropsView';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { DailyRewardsScreen } from './components/DailyRewardsScreen';
 
-type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'pro' | 'chat' | 'profile';
+type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'markets' | 'chat' | 'profile';
 
 // Always-visible chips; every other USDT market the server finds on 2+ exchanges is added automatically.
 const MAJOR_CRYPTO_PAIRS = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT', 'BNB/USDT', 'DOGE/USDT'];
@@ -2036,57 +2037,8 @@ export default function App() {
               </div>
             )}
 
-            {/* ----------------- TAB: GO PRO (Dedicated VIP Screen) ----------------- */}
-            {activeTab === 'pro' && (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="bg-gradient-to-br from-[#FFC107]/20 via-[#2C2C2E] to-[#232325] p-5 rounded-3xl border border-[#FFC107]/30 text-center space-y-3 relative overflow-hidden shadow-xl">
-                  <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107]">
-                    <Crown className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#F5F7FA]">Arbitrage Finder Pro VIP</h2>
-                    <p className="text-xs text-[#A4ADBC] mt-1 max-w-sm mx-auto">
-                      Uncapped real-time cross-exchange scanner across Binance, Bybit, OKX, and 50+ cryptocurrency exchanges.
-                    </p>
-                  </div>
-
-                  <div className="inline-flex items-center gap-1.5 bg-[#FFC107]/15 border border-[#FFC107]/40 px-3 py-1 rounded-full text-xs font-bold text-[#FFC107]">
-                    <span>Active Status: PRO YEARLY ($378/yr - 10% Discount)</span>
-                  </div>
-                </div>
-
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3 shadow-xl">
-                  <div className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">
-                    VIP Pro Entitlements Included
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 text-xs">
-                    {[
-                      'Real-time orderbook feeds from Binance, Bybit & OKX',
-                      'Configurable access to 50+ CCXT supported exchanges',
-                      'Sub-second websocket spread updates with zero delay',
-                      'Automated Safaricom M-Pesa STK Push receipts & invoices',
-                      'Wise international borderless wire transfer support',
-                      'Unlimited Telegram spread notifications & alerts',
-                      'Automated task checklists & Airdrop Wave scoring radar',
-                      '24/7 dedicated priority trading support desk',
-                    ].map((feature, i) => (
-                      <div key={i} className="flex items-center gap-2 text-[#A4ADBC] bg-[#232325] p-2.5 rounded-2xl border border-[#3F3F42]">
-                        <CheckCircle2 className="w-4 h-4 text-[#31C48D] shrink-0" />
-                        <span>{feature}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => setIsSubscriptionModalOpen(true)}
-                    className="w-full py-3 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span>Manage / Renew M-Pesa &amp; Wise Subscription</span>
-                  </button>
-                </div>
-              </div>
-            )}
+            {/* ----------------- TAB: MARKETS ----------------- */}
+            {activeTab === 'markets' && <MarketsView />}
 
             {/* ----------------- TAB: CHAT ROOM (Dedicated Live Alpha Feed) ----------------- */}
             {activeTab === 'chat' && (
@@ -2214,7 +2166,7 @@ export default function App() {
                 { id: 'home', label: 'Home', icon: Zap },
                 { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
                 { id: 'saved', label: 'Saved', icon: Bookmark },
-                { id: 'pro', label: 'Go PRO', icon: Crown },
+                { id: 'markets', label: 'Markets', icon: TrendingUp },
                 { id: 'chat', label: 'Chat Room', icon: MessageSquare },
                 { id: 'profile', label: 'Profile', icon: User },
               ].map(tab => {
