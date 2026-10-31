@@ -459,6 +459,19 @@ app.put('/api/profile/preferences', authMiddleware, wrap(async (req, res) => {
 // -------------------------------------------------------------
 // 3. Crypto Arbitrage Scanner & Exchanges Endpoints
 // -------------------------------------------------------------
+// Free plan: a 3-day trial from sign-up showing 10 opportunities at a time, then a 1-result preview.
+const TRIAL_DAYS = 3;
+const TRIAL_LIMIT = 10;
+const FREE_LIMIT_AFTER_TRIAL = 1;
+function freeAllowance(user?: StoredUser): { limit: number; trialEndsAt?: string; trialActive: boolean } {
+  if (!user) return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
+  const ends = new Date(user.createdAt).getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  if (Number.isFinite(ends) && Date.now() < ends) {
+    return { limit: TRIAL_LIMIT, trialEndsAt: new Date(ends).toISOString(), trialActive: true };
+  }
+  return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
+}
+
 app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
   const userTier = user?.subscription?.status === 'active' ? user.subscription.tier : 'free';
@@ -469,9 +482,19 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
   const result = await getArbitrageOpportunities({
     pair,
     minMargin: minSpread,
-    userTier: user ? userTier : 'free',
+    userTier: userTier === 'free' ? 'pro' : userTier, // free is limited below, by trial allowance
   });
 
+  if (userTier === 'free') {
+    const allowance = freeAllowance(user);
+    return res.json({
+      ...result,
+      opportunities: result.opportunities.slice(0, allowance.limit),
+      freeLimit: allowance.limit,
+      trialActive: allowance.trialActive,
+      trialEndsAt: allowance.trialEndsAt,
+    });
+  }
   res.json(result);
 });
 
@@ -481,7 +504,7 @@ app.get('/api/dex', optionalAuthMiddleware, async (req, res) => {
   const paid = user?.subscription?.status === 'active' && user.subscription.tier !== 'free';
   const result = await scanDexArbitrage();
   res.json({
-    opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+    opportunities: paid ? result.opportunities : result.opportunities.slice(0, freeAllowance(user).limit),
     totalFound: result.opportunities.length,
     lastSyncAt: result.lastSyncAt,
     error: result.error,
@@ -495,7 +518,7 @@ app.get('/api/triangular', optionalAuthMiddleware, async (req, res) => {
   const exchangeId = typeof req.query.exchange === 'string' ? req.query.exchange : 'all';
   const result = await scanTriangularArbitrage({ exchangeId });
   res.json({
-    opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+    opportunities: paid ? result.opportunities : result.opportunities.slice(0, freeAllowance(user).limit),
     totalFound: result.opportunities.length,
     exchangeIds: result.exchangeIds,
     lastSyncAt: result.lastSyncAt,

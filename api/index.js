@@ -4092,6 +4092,14 @@ async function handleSocialLogin(provider, req, res) {
     res.status(notConfigured ? 503 : 401).json({ error: err?.message || "Social sign-in failed" });
   }
 }
+function freeAllowance(user) {
+  if (!user) return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
+  const ends = new Date(user.createdAt).getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1e3;
+  if (Number.isFinite(ends) && Date.now() < ends) {
+    return { limit: TRIAL_LIMIT, trialEndsAt: new Date(ends).toISOString(), trialActive: true };
+  }
+  return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
+}
 function loadReferralLinks() {
   try {
     const raw = process.env.EXCHANGE_REFERRAL_LINKS;
@@ -4136,7 +4144,7 @@ async function startServer() {
     console.log(`Arbitrage Finder Pro full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, server_default;
+var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -4328,6 +4336,9 @@ var init_server = __esm({
       }
       res.json({ preferences: user.preferences });
     }));
+    TRIAL_DAYS = 3;
+    TRIAL_LIMIT = 10;
+    FREE_LIMIT_AFTER_TRIAL = 1;
     app.get("/api/opportunities", optionalAuthMiddleware, async (req, res) => {
       const user = req.user;
       const userTier = user?.subscription?.status === "active" ? user.subscription.tier : "free";
@@ -4336,8 +4347,19 @@ var init_server = __esm({
       const result = await getArbitrageOpportunities({
         pair,
         minMargin: minSpread,
-        userTier: user ? userTier : "free"
+        userTier: userTier === "free" ? "pro" : userTier
+        // free is limited below, by trial allowance
       });
+      if (userTier === "free") {
+        const allowance = freeAllowance(user);
+        return res.json({
+          ...result,
+          opportunities: result.opportunities.slice(0, allowance.limit),
+          freeLimit: allowance.limit,
+          trialActive: allowance.trialActive,
+          trialEndsAt: allowance.trialEndsAt
+        });
+      }
       res.json(result);
     });
     app.get("/api/dex", optionalAuthMiddleware, async (req, res) => {
@@ -4345,7 +4367,7 @@ var init_server = __esm({
       const paid = user?.subscription?.status === "active" && user.subscription.tier !== "free";
       const result = await scanDexArbitrage();
       res.json({
-        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, freeAllowance(user).limit),
         totalFound: result.opportunities.length,
         lastSyncAt: result.lastSyncAt,
         error: result.error
@@ -4357,7 +4379,7 @@ var init_server = __esm({
       const exchangeId = typeof req.query.exchange === "string" ? req.query.exchange : "all";
       const result = await scanTriangularArbitrage({ exchangeId });
       res.json({
-        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, freeAllowance(user).limit),
         totalFound: result.opportunities.length,
         exchangeIds: result.exchangeIds,
         lastSyncAt: result.lastSyncAt
