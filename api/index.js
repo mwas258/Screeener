@@ -330,7 +330,14 @@ async function refreshMarketData(now) {
     }
   }
   detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
-  cachedCryptoOpportunities = detected.slice(0, MAX_OPPORTUNITIES);
+  const seen = /* @__PURE__ */ new Set();
+  const unique = detected.filter((o) => {
+    const key = `${o.baseAsset}/${STABLE_QUOTES.has(o.quoteAsset) ? "STABLE" : o.quoteAsset}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  cachedCryptoOpportunities = unique.slice(0, MAX_OPPORTUNITIES);
   lastFetchedAt = now;
 }
 async function ensureMarketDataFresh() {
