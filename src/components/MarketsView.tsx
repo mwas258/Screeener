@@ -141,7 +141,7 @@ export default function MarketsView() {
   const shown = useMemo(() => {
     let list = coins;
     if (filter === 'memes') list = list.filter(c => c.isMeme);
-    if (filter === 'top') list = list.filter(c => c.rank).sort((a, b) => (a.rank || 0) - (b.rank || 0));
+    if (filter === 'top') list = list.filter(c => c.rank);
     if (q) list = list.filter(c => c.symbol.includes(q) || (c.name || '').toUpperCase().includes(q));
     return list;
   }, [coins, filter, q]);

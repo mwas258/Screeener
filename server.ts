@@ -102,6 +102,7 @@ import {
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service.js';
 import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
+import { listMessages as listChatMessages, postMessage as postChatMessage, toggleLike as toggleChatLike, deleteMessage as deleteChatMessage, ChatError } from './apps/api/src/services/chat-service.js';
 import { listCoins, coinDetail } from './apps/api/src/services/market-data-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
@@ -526,6 +527,52 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
     });
   }
   res.json(result);
+});
+
+// Chat room. Reading is public; posting, liking and deleting need an account.
+const chatActor = (user: StoredUser) => ({
+  id: user.id,
+  displayName: user.displayName,
+  isAdmin: user.role === 'admin',
+  paid: user.subscription?.status === 'active' && user.subscription.tier !== 'free',
+});
+function sendChatError(res: Response, err: unknown) {
+  if (err instanceof ChatError) return res.status(err.status).json({ error: err.message });
+  return sendServerError(res, err);
+}
+app.get('/api/chat', optionalAuthMiddleware, async (req, res) => {
+  try {
+    const user: StoredUser | undefined = (req as any).user;
+    res.json({ messages: await listChatMessages(user?.id, typeof req.query.category === 'string' ? req.query.category : undefined) });
+  } catch (err) {
+    sendChatError(res, err);
+  }
+});
+app.post('/api/chat', authMiddleware, async (req, res) => {
+  try {
+    const user: StoredUser = (req as any).user;
+    const { text, category } = (req.body || {}) as { text?: unknown; category?: unknown };
+    res.status(201).json({ message: await postChatMessage(chatActor(user), text, category) });
+  } catch (err) {
+    sendChatError(res, err);
+  }
+});
+app.post('/api/chat/:id/like', authMiddleware, async (req, res) => {
+  try {
+    const user: StoredUser = (req as any).user;
+    res.json(await toggleChatLike(user.id, String(req.params.id)));
+  } catch (err) {
+    sendChatError(res, err);
+  }
+});
+app.delete('/api/chat/:id', authMiddleware, async (req, res) => {
+  try {
+    const user: StoredUser = (req as any).user;
+    await deleteChatMessage(chatActor(user), String(req.params.id));
+    res.json({ ok: true });
+  } catch (err) {
+    sendChatError(res, err);
+  }
 });
 
 // Markets tab: every coin, and per-coin exchange / DEX prices with market stats. Public, read-only.

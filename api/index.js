@@ -1408,11 +1408,18 @@ async function failure(res) {
   if (res.status === 409 || body?.code === "23505") {
     return new DbConflictError(body?.message || "Duplicate record");
   }
-  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations (001, then 002) in the SQL editor)" : "";
+  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations, in order, in the SQL editor)" : "";
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
 async function dbSelect(table, filters, limit = 1) {
   const params = new URLSearchParams({ select: "*", limit: String(limit) });
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
+  if (!res.ok) throw await failure(res);
+  return await res.json();
+}
+async function dbSelectRecent(table, orderCol, limit, filters = {}) {
+  const params = new URLSearchParams({ select: "*", order: `${orderCol}.desc`, limit: String(limit) });
   for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
   const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
   if (!res.ok) throw await failure(res);
@@ -3979,6 +3986,94 @@ var init_dex_arbitrage_service = __esm({
   }
 });
 
+// apps/api/src/services/chat-service.ts
+import crypto5 from "crypto";
+async function listMessages(viewerId, category) {
+  const filters = category === "spreads" || category === "alpha" ? { category } : {};
+  if (!isDbEnabled()) {
+    return memory.filter((r) => !filters.category || r.category === filters.category).slice(0, 100).map((r) => toMessage(r, viewerId));
+  }
+  const rows = await dbSelectRecent("chat_messages", "created_at", 100, filters);
+  return rows.map((r) => toMessage(r, viewerId));
+}
+function validateText(raw) {
+  if (typeof raw !== "string") throw new ChatError(400, "Write a message first");
+  const text = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  if (!text) throw new ChatError(400, "Write a message first");
+  if (text.length > MAX_LEN) throw new ChatError(400, `Messages can be at most ${MAX_LEN} characters`);
+  if (/(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(com|io|xyz|app|me|net|org|co|ly|gg)\b)/i.test(text)) {
+    throw new ChatError(400, "Links are not allowed in chat. Name the exchange or coin instead.");
+  }
+  return text;
+}
+async function postMessage(user, rawText, rawCategory) {
+  const text = validateText(rawText);
+  const category = rawCategory === "alpha" ? "alpha" : "spreads";
+  const now = Date.now();
+  if (now - (lastPostAt.get(user.id) ?? 0) < MIN_GAP_MS) throw new ChatError(429, "Slow down a little: one message every few seconds");
+  lastPostAt.set(user.id, now);
+  const row = {
+    id: "c_" + crypto5.randomBytes(9).toString("hex"),
+    user_id: user.id,
+    sender: user.displayName.slice(0, 30) || "Trader",
+    badge: user.isAdmin ? "ADMIN" : user.paid ? "PRO" : "MEMBER",
+    category,
+    text,
+    liked_by: [],
+    created_at: new Date(now).toISOString()
+  };
+  if (isDbEnabled()) await dbInsert("chat_messages", row);
+  else memory.unshift(row);
+  return toMessage(row, user.id);
+}
+async function toggleLike(userId, id) {
+  let row;
+  if (isDbEnabled()) row = (await dbSelect("chat_messages", { id }))[0];
+  else row = memory.find((r) => r.id === id);
+  if (!row) throw new ChatError(404, "Message not found");
+  const liked = row.liked_by.includes(userId);
+  const next = liked ? row.liked_by.filter((u) => u !== userId) : [...row.liked_by, userId];
+  if (isDbEnabled()) await dbUpdateWhere("chat_messages", { id }, { liked_by: next });
+  else row.liked_by = next;
+  return { likes: next.length, likedByMe: !liked };
+}
+async function deleteMessage(user, id) {
+  let row;
+  if (isDbEnabled()) row = (await dbSelect("chat_messages", { id }))[0];
+  else row = memory.find((r) => r.id === id);
+  if (!row) throw new ChatError(404, "Message not found");
+  if (row.user_id !== user.id && !user.isAdmin) throw new ChatError(403, "You can only delete your own messages");
+  if (isDbEnabled()) await dbDelete("chat_messages", { id });
+  else memory.splice(memory.indexOf(row), 1);
+}
+var memory, lastPostAt, MAX_LEN, MIN_GAP_MS, ChatError, toMessage;
+var init_chat_service = __esm({
+  "apps/api/src/services/chat-service.ts"() {
+    init_db();
+    memory = [];
+    lastPostAt = /* @__PURE__ */ new Map();
+    MAX_LEN = 400;
+    MIN_GAP_MS = 3e3;
+    ChatError = class extends Error {
+      constructor(status, message) {
+        super(message);
+        this.status = status;
+      }
+    };
+    toMessage = (r, viewerId) => ({
+      id: r.id,
+      sender: r.sender,
+      badge: r.badge,
+      category: r.category,
+      text: r.text,
+      likes: r.liked_by.length,
+      likedByMe: Boolean(viewerId && r.liked_by.includes(viewerId)),
+      mine: Boolean(viewerId && r.user_id === viewerId),
+      createdAt: r.created_at
+    });
+  }
+});
+
 // apps/api/src/services/market-data-service.ts
 async function coingeckoTop() {
   if (cgTop && Date.now() - cgTop.at < 5 * 6e4) return cgTop.bySymbol;
@@ -4056,7 +4151,12 @@ async function listCoins() {
       change24hPercent: cg?.price_change_percentage_24h
     };
   });
-  coins.sort((a, b) => b.volumeUsd - a.volumeUsd);
+  coins.sort((a, b) => {
+    const ca = a.marketCapUsd ?? -1;
+    const cb = b.marketCapUsd ?? -1;
+    if (ca !== cb) return cb - ca;
+    return b.volumeUsd - a.volumeUsd;
+  });
   return { coins: coins.slice(0, 400), lastSyncAt: (/* @__PURE__ */ new Date()).toISOString() };
 }
 async function coinDetail(rawSymbol, fetcher = fetchJson) {
@@ -4249,7 +4349,7 @@ __export(server_exports, {
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import crypto5 from "crypto";
+import crypto6 from "crypto";
 function sendServerError(res, err) {
   if (res.headersSent) return;
   if (err instanceof StateConflictError) {
@@ -4388,6 +4488,10 @@ function freeAllowance(user) {
   }
   return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
 }
+function sendChatError(res, err) {
+  if (err instanceof ChatError) return res.status(err.status).json({ error: err.message });
+  return sendServerError(res, err);
+}
 function loadReferralLinks() {
   try {
     const raw = process.env.EXCHANGE_REFERRAL_LINKS;
@@ -4432,7 +4536,7 @@ async function startServer() {
     console.log(`Arbitrage Finder Pro full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, server_default;
+var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -4447,6 +4551,7 @@ var init_server = __esm({
     init_airdrop_service();
     init_rewards_service();
     init_dex_arbitrage_service();
+    init_chat_service();
     init_market_data_service();
     init_db();
     init_rate_limit();
@@ -4527,10 +4632,10 @@ var init_server = __esm({
       if (await getUserByEmail(email)) {
         return res.status(409).json({ error: "An account with this email already exists" });
       }
-      const salt = crypto5.randomBytes(16).toString("hex");
+      const salt = crypto6.randomBytes(16).toString("hex");
       const passwordHash = hashPassword(password, salt);
       const newUser = {
-        id: `usr_${Date.now()}_${crypto5.randomBytes(3).toString("hex")}`,
+        id: `usr_${Date.now()}_${crypto6.randomBytes(3).toString("hex")}`,
         email: email.toLowerCase(),
         passwordSalt: salt,
         passwordHash,
@@ -4652,6 +4757,46 @@ var init_server = __esm({
         });
       }
       res.json(result);
+    });
+    chatActor = (user) => ({
+      id: user.id,
+      displayName: user.displayName,
+      isAdmin: user.role === "admin",
+      paid: user.subscription?.status === "active" && user.subscription.tier !== "free"
+    });
+    app.get("/api/chat", optionalAuthMiddleware, async (req, res) => {
+      try {
+        const user = req.user;
+        res.json({ messages: await listMessages(user?.id, typeof req.query.category === "string" ? req.query.category : void 0) });
+      } catch (err) {
+        sendChatError(res, err);
+      }
+    });
+    app.post("/api/chat", authMiddleware, async (req, res) => {
+      try {
+        const user = req.user;
+        const { text, category } = req.body || {};
+        res.status(201).json({ message: await postMessage(chatActor(user), text, category) });
+      } catch (err) {
+        sendChatError(res, err);
+      }
+    });
+    app.post("/api/chat/:id/like", authMiddleware, async (req, res) => {
+      try {
+        const user = req.user;
+        res.json(await toggleLike(user.id, String(req.params.id)));
+      } catch (err) {
+        sendChatError(res, err);
+      }
+    });
+    app.delete("/api/chat/:id", authMiddleware, async (req, res) => {
+      try {
+        const user = req.user;
+        await deleteMessage(chatActor(user), String(req.params.id));
+        res.json({ ok: true });
+      } catch (err) {
+        sendChatError(res, err);
+      }
     });
     app.get("/api/markets", async (_req, res) => {
       res.json(await listCoins());
@@ -4828,7 +4973,7 @@ var init_server = __esm({
       const given = typeof req.query.secret === "string" ? req.query.secret : "";
       const a = Buffer.from(given);
       const b = Buffer.from(expected);
-      const secretOk = expected ? a.length === b.length && crypto5.timingSafeEqual(a, b) : process.env.NODE_ENV !== "production";
+      const secretOk = expected ? a.length === b.length && crypto6.timingSafeEqual(a, b) : process.env.NODE_ENV !== "production";
       if (!secretOk) {
         return res.status(403).json({ ResultCode: 1, ResultDesc: "Forbidden" });
       }
