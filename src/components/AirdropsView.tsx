@@ -53,6 +53,7 @@ interface AirdropsViewProps {
 export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
   const [airdrops, setAirdrops] = useState<AirdropOpportunity[]>([]);
   const [loading, setLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedNetwork, setSelectedNetwork] = useState('All Networks');
   const [selectedRisk, setSelectedRisk] = useState('all');
@@ -96,6 +97,9 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       if (res.ok) {
         const data = await res.json();
         setAirdrops(data.airdrops || []);
+        setActionError(null);
+      } else {
+        setActionError(`Could not load airdrops (error ${res.status}).`);
       }
 
       // Fetch Portfolio
@@ -110,6 +114,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       }
     } catch (err) {
       console.error('Failed to load airdrops:', err);
+      setActionError('Could not reach the server. Check your connection and refresh.');
     } finally {
       setLoading(false);
     }
@@ -122,14 +127,16 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
   // Handle task toggling
   const handleToggleTask = async (airdropId: string, taskId: string) => {
     try {
-      const res = await fetch(`/api/airdrops/${airdropId}/tasks/${taskId}/toggle`, {
+      const res = await fetch(`/api/airdrops/${airdropId}/tasks/toggle`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        body: JSON.stringify({ taskId }),
       });
 
+      if (!res.ok) setActionError(res.status === 401 ? 'Please sign in again.' : `That did not save (error ${res.status}). Try again.`);
       if (res.ok) {
         const data = await res.json();
         // Update local airdrop state
@@ -150,6 +157,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       }
     } catch (err) {
       console.error('Failed to toggle airdrop task:', err);
+      setActionError('Could not reach the server. Try again.');
     }
   };
 
@@ -165,6 +173,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
         body: JSON.stringify({ status }),
       });
 
+      if (!res.ok) setActionError(res.status === 401 ? 'Please sign in again.' : `That did not save (error ${res.status}). Try again.`);
       if (res.ok) {
         const data = await res.json();
         setAirdrops((prev) =>
@@ -184,6 +193,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       }
     } catch (err) {
       console.error('Failed to update tracking status:', err);
+      setActionError('Could not reach the server. Try again.');
     }
   };
 
@@ -198,7 +208,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
   }) => {
     if (!rewardModalAirdrop) return;
     try {
-      const res = await fetch(`/api/airdrops/${rewardModalAirdrop.id}/claim-reward`, {
+      const res = await fetch(`/api/airdrops/${rewardModalAirdrop.id}/reward`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -207,6 +217,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
         body: JSON.stringify(rewardData),
       });
 
+      if (!res.ok) setActionError(res.status === 401 ? 'Please sign in again.' : `That did not save (error ${res.status}). Try again.`);
       if (res.ok) {
         const data = await res.json();
         setAirdrops((prev) =>
@@ -226,6 +237,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
       }
     } catch (err) {
       console.error('Failed to record reward:', err);
+      setActionError('Could not reach the server. Try again.');
     }
   };
 
@@ -259,6 +271,12 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
 
   return (
     <div className="space-y-4">
+      {actionError && (
+        <div role="alert" className="flex items-center justify-between gap-2 text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="font-bold underline shrink-0">Dismiss</button>
+        </div>
+      )}
       {/* Overview & Security Banner with Dark Gold Glassmorphism */}
       <div className="p-4 sm:p-5 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] shadow-xl shadow-black/20 relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
