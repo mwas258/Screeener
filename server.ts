@@ -102,7 +102,7 @@ import {
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service.js';
 import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
-import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db.js';
+import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
 import { registerStateCodec, hydrateUserState, persistUserState, StateConflictError } from './apps/api/src/services/user-state.js';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types.js';
@@ -463,9 +463,35 @@ app.put('/api/profile/preferences', authMiddleware, wrap(async (req, res) => {
 const TRIAL_DAYS = 3;
 const TRIAL_LIMIT = 10;
 const FREE_LIMIT_AFTER_TRIAL = 1;
+const TRIAL_LAUNCH_MS = Date.parse('2026-10-31T00:00:00Z');
+
+/**
+ * During the trial a user may see at most TRIAL_LIMIT distinct opportunities per day. Ones already shown today stay
+ * visible; new ones are added until the cap. If the database is unavailable we fall back to "top 10 at a time".
+ */
+async function applyDailyCap<T extends { id: string }>(userId: string, list: T[], limit: number): Promise<T[]> {
+  if (!isDbEnabled()) return list.slice(0, limit);
+  try {
+    const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10); // Nairobi calendar day
+    const rows = await dbSelect<{ day: string; ids: string[] }>('daily_seen', { user_id: userId });
+    let seen: string[] = rows[0] && rows[0].day === day && Array.isArray(rows[0].ids) ? rows[0].ids : [];
+    const visible = list.filter(o => seen.includes(o.id));
+    for (const o of list) {
+      if (seen.length >= limit) break;
+      if (!seen.includes(o.id)) { seen.push(o.id); visible.push(o); }
+    }
+    await dbUpsert('daily_seen', { user_id: userId, day, ids: seen }, 'user_id');
+    const order = new Map(list.map((o, i) => [o.id, i]));
+    return visible.sort((a, b) => order.get(a.id)! - order.get(b.id)!).slice(0, limit);
+  } catch {
+    return list.slice(0, limit);
+  }
+}
 function freeAllowance(user?: StoredUser): { limit: number; trialEndsAt?: string; trialActive: boolean } {
   if (!user) return { limit: FREE_LIMIT_AFTER_TRIAL, trialActive: false };
-  const ends = new Date(user.createdAt).getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  // Accounts created before the trial launched get their 3 days from launch day.
+  const start = Math.max(new Date(user.createdAt).getTime(), TRIAL_LAUNCH_MS);
+  const ends = start + TRIAL_DAYS * 24 * 60 * 60 * 1000;
   if (Number.isFinite(ends) && Date.now() < ends) {
     return { limit: TRIAL_LIMIT, trialEndsAt: new Date(ends).toISOString(), trialActive: true };
   }
@@ -487,9 +513,12 @@ app.get('/api/opportunities', optionalAuthMiddleware, async (req, res) => {
 
   if (userTier === 'free') {
     const allowance = freeAllowance(user);
+    const shown = user && allowance.trialActive
+      ? await applyDailyCap(user.id, result.opportunities, allowance.limit)
+      : result.opportunities.slice(0, allowance.limit);
     return res.json({
       ...result,
-      opportunities: result.opportunities.slice(0, allowance.limit),
+      opportunities: shown,
       freeLimit: allowance.limit,
       trialActive: allowance.trialActive,
       trialEndsAt: allowance.trialEndsAt,
