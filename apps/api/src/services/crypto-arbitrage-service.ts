@@ -67,7 +67,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'Coinbase Advanced',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.40,
     takerFeePercent: 0.60,
     withdrawalFeeUsd: 2.5,
@@ -79,7 +79,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'Kraken',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.16,
     takerFeePercent: 0.26,
     withdrawalFeeUsd: 2.0,
@@ -91,7 +91,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'KuCoin',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.10,
     takerFeePercent: 0.10,
     withdrawalFeeUsd: 1.5,
@@ -103,7 +103,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'Gate.io',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.15,
     takerFeePercent: 0.20,
     withdrawalFeeUsd: 1.5,
@@ -115,7 +115,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'Bitfinex',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.10,
     takerFeePercent: 0.20,
     withdrawalFeeUsd: 3.0,
@@ -127,7 +127,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'HTX (Huobi)',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.20,
     takerFeePercent: 0.20,
     withdrawalFeeUsd: 2.0,
@@ -151,7 +151,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'MEXC Global',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.00,
     takerFeePercent: 0.10,
     withdrawalFeeUsd: 1.0,
@@ -163,7 +163,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'Bitget',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.10,
     takerFeePercent: 0.10,
     withdrawalFeeUsd: 1.0,
@@ -175,7 +175,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'Crypto.com Exchange',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.15,
     takerFeePercent: 0.25,
     withdrawalFeeUsd: 2.0,
@@ -199,7 +199,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'BingX',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.10,
     takerFeePercent: 0.10,
     withdrawalFeeUsd: 1.0,
@@ -223,7 +223,7 @@ export const EXCHANGES_REGISTRY: Record<string, ExchangeRuntimeState> = {
     name: 'LBank',
     status: 'available',
     isInitialTesting: false,
-    enabled: false,
+    enabled: true,
     makerFeePercent: 0.10,
     takerFeePercent: 0.10,
     withdrawalFeeUsd: 1.0,
@@ -628,10 +628,13 @@ export const TRACKED_PAIRS = [
 
 // Market discovery: every spot X/USDT market that is listed on at least two enabled exchanges is scanned.
 const QUOTE_ASSET = 'USDT';
-const MIN_QUOTE_VOLUME_USD = 50_000; // 24h volume below this is too thin to trade (and often stale quotes)
-const MAX_BOOK_SPREAD_PERCENT = 3; // a bid/ask gap wider than this on ONE exchange means a dead book
+const MIN_QUOTE_VOLUME_USD = 10_000; // 24h volume below this is too thin to trade (and often stale quotes)
+const MAX_BOOK_SPREAD_PERCENT = 5; // a bid/ask gap wider than this on ONE exchange means a dead book
 const MAX_PLAUSIBLE_GROSS_PERCENT = 25; // bigger "spreads" are almost always two different tokens sharing a ticker
-const MAX_OPPORTUNITIES = 300;
+const MAX_OPPORTUNITIES = 600;
+// Every quote currency we match across exchanges (BTC/ETH on Binance vs BTC/ETH elsewhere, not only X/USDT).
+const QUOTE_ASSETS = ['USDT', 'USDC', 'BTC', 'ETH', 'BNB'];
+const STABLE_QUOTES = new Set(['USDT', 'USDC']);
 
 // Latest raw spot tickers per exchange (every quote currency, not only USDT). Triangular scanning reads these,
 // so it costs no extra exchange requests.
@@ -701,6 +704,12 @@ export async function pingExchange(exchangeId: string, pair = 'BTC/USDT'): Promi
 /**
  * Fetch live tickers from an exchange using CCXT or direct REST API
  */
+/** USD price of a quote currency (BTC, ETH, BNB) from this exchange's own X/USDT book. */
+function usdtMid(tickers: Record<string, any>, ccy: string): number {
+  const t = tickers[ccy + '/USDT'];
+  return t && t.bid > 0 && t.ask > 0 ? (t.bid + t.ask) / 2 : 0;
+}
+
 async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQuote[]> {
   const exConfig = EXCHANGES_REGISTRY[exchangeId];
   if (!exConfig || !exConfig.enabled) return [];
@@ -713,7 +722,7 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
     const client = await getClient(exchangeId);
 
     if (client) {
-      const toQuote = (pair: string, ticker: any): (CryptoExchangeQuote & { pair: string }) | null => {
+      const toQuote = (pair: string, ticker: any, quoteUsd = 1): (CryptoExchangeQuote & { pair: string }) | null => {
         if (!ticker || !(ticker.bid > 0) || !(ticker.ask > 0) || ticker.ask < ticker.bid) return null;
         return {
           exchangeId,
@@ -723,7 +732,7 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
           askPrice: ticker.ask,
           bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
           askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-          liquidityUsd: Number(((ticker.quoteVolume || 500000) * 0.05).toFixed(2)),
+          liquidityUsd: Number((((ticker.quoteVolume || 500000) * quoteUsd) * 0.05).toFixed(2)),
           takerFeePercent: exConfig.takerFeePercent,
           makerFeePercent: exConfig.makerFeePercent,
           lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString(),
@@ -741,12 +750,16 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
         }
         rawTickersByExchange.set(exchangeId, { at: Date.now(), tickers: compact });
         for (const [symbol, ticker] of Object.entries(tickers)) {
-          if (!symbol.endsWith('/' + QUOTE_ASSET) || symbol.includes(':')) continue; // spot only, no futures/swaps
+          if (symbol.includes(':') || !symbol.includes('/')) continue; // spot only, no futures/swaps
+          const quoteCcy = symbol.split('/')[1];
+          if (!QUOTE_ASSETS.includes(quoteCcy)) continue;
           const market = client.markets?.[symbol];
           if (market && (market.spot === false || market.active === false)) continue;
-          if (!(ticker?.quoteVolume >= MIN_QUOTE_VOLUME_USD)) continue;
+          const quoteUsd = STABLE_QUOTES.has(quoteCcy) ? 1 : usdtMid(tickers, quoteCcy);
+          if (!quoteUsd) continue;
+          if (!(Number(ticker?.quoteVolume) * quoteUsd >= MIN_QUOTE_VOLUME_USD)) continue;
           if (ticker.bid > 0 && ((ticker.ask - ticker.bid) / ticker.bid) * 100 > MAX_BOOK_SPREAD_PERCENT) continue;
-          const q = toQuote(symbol, ticker);
+          const q = toQuote(symbol, ticker, quoteUsd);
           if (q) quotes.push(q);
         }
       } else {
@@ -807,6 +820,14 @@ async function refreshMarketData(now: number): Promise<void> {
 
       const [baseAsset, quoteAsset] = pair.split('/');
       const quotesList = Array.from(pairQuotes.values());
+      // USD value of one unit of the quote currency, so a BTC- or ETH-quoted pair is sized as $1,000 too.
+      let quoteUsd = 1;
+      if (!STABLE_QUOTES.has(quoteAsset)) {
+        const refs = Array.from(latestQuotes.get(quoteAsset + '/USDT')?.values() ?? []);
+        if (!refs.length) continue;
+        quoteUsd = refs.reduce((sum, r) => sum + (r.bidPrice + r.askPrice) / 2, 0) / refs.length;
+        if (!(quoteUsd > 0)) continue;
+      }
 
       // Compare every exchange A (where we could buy) with every exchange B (where we could sell)
       for (let i = 0; i < quotesList.length; i++) {
@@ -818,20 +839,20 @@ async function refreshMarketData(now: number): Promise<void> {
 
           const priceDiff = sellQuote.bidPrice - buyQuote.askPrice;
           const grossSpreadPercent = Number(((priceDiff / buyQuote.askPrice) * 100).toFixed(3));
-          if (Math.abs(grossSpreadPercent) > MAX_PLAUSIBLE_GROSS_PERCENT) continue; // same ticker, different token
+          if (grossSpreadPercent <= 0 || grossSpreadPercent > MAX_PLAUSIBLE_GROSS_PERCENT) continue; // no edge, or same ticker / different token
 
           // Run detailed crypto arbitrage calculation with real fees
           const standardCapital = 1000; // $1,000 standard position
           const netCalc = calculateCryptoArbitrage({
             pair,
-            capitalUsd: standardCapital,
+            capitalUsd: standardCapital / quoteUsd,
             buyExchange: buyQuote.exchangeName,
             buyAskPrice: buyQuote.askPrice,
             buyTakerFeePercent: buyQuote.takerFeePercent,
             sellExchange: sellQuote.exchangeName,
             sellBidPrice: sellQuote.bidPrice,
             sellTakerFeePercent: sellQuote.takerFeePercent,
-            networkFeeUsd: 1.0, // standard USDT TRC20/BSC fee
+            networkFeeUsd: 1.0 / quoteUsd, // ~$1 withdrawal fee, expressed in the quote currency
             slippagePercent: 0.05,
           });
 
@@ -861,10 +882,10 @@ async function refreshMarketData(now: number): Promise<void> {
               takerFeePercent: sellQuote.takerFeePercent,
               lastUpdated: sellQuote.lastUpdated,
             },
-            priceDifference: Number(priceDiff.toFixed(2)),
+            priceDifference: Number(priceDiff.toPrecision(6)),
             grossSpreadPercent,
             netSpreadPercent: Number(netCalc.netRoiPercent.toFixed(3)),
-            estimatedNetProfitUsd: netCalc.netProfitUsd,
+            estimatedNetProfitUsd: Number((netCalc.netProfitUsd * quoteUsd).toFixed(4)),
             liquidityAvailableUsd: Math.min(buyQuote.liquidityUsd, sellQuote.liquidityUsd),
             networkFeeUsd: 1.0,
             slippagePercent: 0.05,

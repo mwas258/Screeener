@@ -119,7 +119,7 @@ export default function App() {
     (filters.excludedExchanges.length > 0 ? 1 : 0) +
     (filters.minNetPercent !== 0 ? 1 : 0) +
     (filters.profitableOnly ? 1 : 0);
-  const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0.1);
+  const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [exchangesList, setExchangesList] = useState<any[]>([]);
 
@@ -935,7 +935,7 @@ export default function App() {
                     <div className="flex items-center gap-2">
                       <input
                         type="range"
-                        min="0.05"
+                        min="0"
                         max="2.0"
                         step="0.05"
                         value={minSpreadFilter}
@@ -1104,6 +1104,19 @@ export default function App() {
                       </button>
                     </div>
                   )}
+
+                  {(() => {
+                    const live = exchangesList.filter((e: any) => e.enabled);
+                    const down = live.filter((e: any) => e.status === 'error');
+                    if (!live.length) return null;
+                    return (
+                      <div className="text-[11px] text-[#8B93A7] px-1" title={down.map((e: any) => `${e.name}: ${e.errorMessage || 'unreachable'}`).join('\n')}>
+                        {live.length - down.length} of {live.length} exchanges live
+                        {down.length > 0 && ` · unreachable: ${down.map((e: any) => e.name).join(', ')}`}
+                        {` · ${totalFound} opportunities`}
+                      </div>
+                    );
+                  })()}
 
                   {userProfile?.subscription?.tier === 'free' && totalFound > filteredOpportunities.length && (
                     <button
