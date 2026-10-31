@@ -19,6 +19,7 @@ import {
   EXCHANGES_REGISTRY,
   toggleExchangeEnabled,
   pingExchange,
+  scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
 import {
   SUBSCRIPTION_PLANS,
@@ -44,6 +45,7 @@ import {
   verifyPassword,
   toPublicUser,
   findOrCreateSocialUser,
+  deleteAccount,
   createUser,
   saveUser,
   StoredUser,
@@ -102,6 +104,7 @@ import {
 import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
+import { registerStateCodec, hydrateUserState, persistUserState, StateConflictError } from './apps/api/src/services/user-state.js';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types.js';
 
 const app = express();
@@ -142,10 +145,26 @@ app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf;
 const alertRulesStore: Map<string, AlertRule[]> = new Map();
 const notificationsStore: Map<string, InAppNotification[]> = new Map();
 
+registerStateCodec({
+  kind: 'alerts',
+  exportState: userId => alertRulesStore.get(userId),
+  importState: (userId, data) => void alertRulesStore.set(userId, data as AlertRule[]),
+  clearState: userId => void alertRulesStore.delete(userId),
+});
+registerStateCodec({
+  kind: 'notifications',
+  exportState: userId => notificationsStore.get(userId),
+  importState: (userId, data) => void notificationsStore.set(userId, data as InAppNotification[]),
+  clearState: userId => void notificationsStore.delete(userId),
+});
+
 // Map any failure to a safe HTTP response. Database problems are 503 ("try again"), never a silent fallback to
 // memory (that would create accounts that vanish) and never a crash: an unhandled rejection kills Node.
 function sendServerError(res: Response, err: unknown) {
   if (res.headersSent) return;
+  if (err instanceof StateConflictError) {
+    return res.status(409).json({ error: err.message });
+  }
   if (err instanceof DbConflictError) {
     return res.status(409).json({ error: 'That record already exists' });
   }
@@ -207,13 +226,43 @@ async function optionalAuthMiddleware(req: Request, res: Response, next: NextFun
   next();
 }
 
+// Rewards, airdrop tracking, alerts and notifications keep their logic in memory; this loads the signed-in user's saved
+// state before the route runs and saves any change before the response is sent (so it survives serverless restarts).
+async function userStateMiddleware(req: Request, res: Response, next: NextFunction) {
+  const user: StoredUser | undefined = (req as any).user;
+  if (!user || !isDbEnabled()) return next();
+  let snapshot;
+  try {
+    snapshot = await hydrateUserState(user.id);
+  } catch (err) {
+    return sendServerError(res, err);
+  }
+  const originalJson = res.json.bind(res);
+  (res as any).json = (body: unknown) => {
+    persistUserState(user.id, snapshot).then(
+      () => originalJson(body),
+      err => {
+        (res as any).json = originalJson;
+        sendServerError(res, err);
+      }
+    );
+    return res;
+  };
+  next();
+}
+app.use(['/api/rewards', '/api/airdrops', '/api/alerts', '/api/notifications'], optionalAuthMiddleware, userStateMiddleware);
+
 // Sign-in/sign-up need a signing secret and a real database in production. If either is missing, say so clearly
 // (and in /api/health) instead of failing with an opaque error.
 function requireConfigured(req: Request, res: Response, next: NextFunction) {
   const problems = configProblems();
   if (problems.length) {
     console.error('[config] Sign-in disabled until configured:', problems.join('; '));
-    return res.status(503).json({ error: 'Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health).' });
+    // Variable NAMES only (never values): this is what the site administrator needs to fix, and /api/health already shows it.
+    return res.status(503).json({
+      error: 'Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health).',
+      detail: problems.join('; '),
+    });
   }
   next();
 }
@@ -345,6 +394,22 @@ app.post('/api/auth/login', requireConfigured, authRateLimit, wrap(async (req, r
   res.json({ token: generateToken(user), user: toPublicUser(user) });
 }));
 
+// Delete my account (Google Play policy). Password accounts must confirm with their password; social-only accounts
+// confirm by typing DELETE. Failed confirmations count against the same rate limit as sign-in attempts.
+app.delete('/api/auth/account', authMiddleware, authRateLimit, wrap(async (req, res) => {
+  const user: StoredUser = (req as any).user;
+  const { password, confirm } = (req.body || {}) as { password?: unknown; confirm?: unknown };
+  if (user.passwordHash) {
+    if (typeof password !== 'string' || !verifyPassword(user, password)) {
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
+  } else if (confirm !== 'DELETE') {
+    return res.status(400).json({ error: 'Type DELETE to confirm' });
+  }
+  const { anonymised } = await deleteAccount(user);
+  res.json({ success: true, anonymised });
+}));
+
 // Social sign-in: which providers are configured (client IDs are public by design)
 app.get('/api/auth/providers', (req, res) => {
   res.json(getSocialConfig());
@@ -421,6 +486,20 @@ app.get('/api/dex', optionalAuthMiddleware, async (req, res) => {
   });
 });
 
+// Triangular arbitrage: loops inside one exchange. Free accounts see the single best loop; paid plans see all.
+app.get('/api/triangular', optionalAuthMiddleware, async (req, res) => {
+  const user: StoredUser | undefined = (req as any).user;
+  const paid = user?.subscription?.status === 'active' && user.subscription.tier !== 'free';
+  const exchangeId = typeof req.query.exchange === 'string' ? req.query.exchange : 'all';
+  const result = await scanTriangularArbitrage({ exchangeId });
+  res.json({
+    opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+    totalFound: result.opportunities.length,
+    exchangeIds: result.exchangeIds,
+    lastSyncAt: result.lastSyncAt,
+  });
+});
+
 app.get('/api/opportunities/:id', (req, res) => {
   const opp = getOpportunityById(req.params.id);
   if (!opp) {
@@ -444,6 +523,42 @@ app.get('/api/exchanges', (req, res) => {
     totalSupported: Object.keys(EXCHANGES_REGISTRY).length,
     initialTestingExchanges: ['binance', 'bybit', 'okx'],
   });
+});
+
+// Where to open an exchange account. Set EXCHANGE_REFERRAL_LINKS to a JSON object such as
+// {"binance":"https://accounts.binance.com/register?ref=YOURCODE","okx":"https://www.okx.com/join/YOURCODE"}
+// to use your own referral links; exchanges without one fall back to their public website.
+function loadReferralLinks(): Record<string, string> {
+  try {
+    const raw = process.env.EXCHANGE_REFERRAL_LINKS;
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const out: Record<string, string> = {};
+    for (const [id, url] of Object.entries(parsed)) {
+      // https only: this value ends up in an <a href>, so never allow javascript: or other schemes.
+      if (typeof url === 'string' && /^https:\/\//i.test(url)) out[id] = url;
+    }
+    return out;
+  } catch {
+    console.error('[config] EXCHANGE_REFERRAL_LINKS is not valid JSON; ignoring it.');
+    return {};
+  }
+}
+
+app.get('/api/exchanges/links', (req, res) => {
+  const referrals = loadReferralLinks();
+  const links = Object.values(EXCHANGES_REGISTRY)
+    .filter(ex => referrals[ex.id] || /^https:\/\//i.test(ex.websiteUrl || ''))
+    .map(ex => ({
+      id: ex.id,
+      name: ex.name,
+      url: referrals[ex.id] || ex.websiteUrl,
+      isReferral: Boolean(referrals[ex.id]),
+      active: ex.enabled,
+    }))
+    // Exchanges the scanner reads first, then A-Z
+    .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  res.json({ links, hasReferrals: links.some(l => l.isReferral) });
 });
 
 app.post('/api/exchanges/toggle', adminMiddleware, (req, res) => {

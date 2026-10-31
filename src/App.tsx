@@ -43,6 +43,8 @@ import {
   EyeOff,
   ArrowRightLeft,
   Lock,
+  SlidersHorizontal,
+  Link2,
   X,
 } from 'lucide-react';
 
@@ -151,6 +153,9 @@ export default function App() {
   // Navigation Sub-states
   const [profileSubScreen, setProfileSubScreen] = useState<'menu' | 'airdrops' | 'rewards'>('menu');
   const [activeProfileDialog, setActiveProfileDialog] = useState<string | null>(null);
+  const [deleteSecret, setDeleteSecret] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Chat Room State
   const [chatFilter, setChatFilter] = useState<'all' | 'spreads' | 'alpha'>('all');
@@ -427,6 +432,10 @@ export default function App() {
   // Everything the scanner reads today comes from centralised exchanges, so the DEX view is empty until a DEX feed exists.
   const filteredOpportunities = opportunities.filter(opp => {
     if (venueTab === 'dex') return false;
+    if (filters.minLiquidityUsd > 0 && opp.liquidityAvailableUsd < filters.minLiquidityUsd) return false;
+    if (filters.excludedExchanges.includes(opp.buyExchange.id) || filters.excludedExchanges.includes(opp.sellExchange.id)) return false;
+    if (filters.profitableOnly && !(opp.netSpreadPercent > 0)) return false;
+    if (filters.minNetPercent !== 0 && opp.netSpreadPercent < filters.minNetPercent) return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -779,8 +788,56 @@ export default function App() {
             )}
 
             {/* ----------------- TAB: SCANNER ----------------- */}
-            {activeTab === 'scanner' && (
+            {activeTab === 'scanner' && scanMode === 'triangular' && (
+              <TriangularView
+                token={token}
+                isPaid={userProfile?.subscription?.status === 'active' && userProfile?.subscription?.tier !== 'free'}
+                onUpgrade={() => setIsSubscriptionModalOpen(true)}
+                onUnauthorized={handleSignOut}
+                onOpenExchangeLinks={() => setShowExchangeLinks(true)}
+                modeSwitch={
+                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                  {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      role="tab"
+                      aria-selected={scanMode === key}
+                      onClick={() => setScanMode(key)}
+                      className={`py-2 rounded-xl font-bold transition-all ${
+                        scanMode === key ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                }
+              />
+            )}
+            {activeTab === 'scanner' && scanMode === 'cross' && (
               <div className="space-y-3.5">
+                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
+                  {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      role="tab"
+                      aria-selected={scanMode === key}
+                      onClick={() => setScanMode(key)}
+                      className={`py-2 rounded-xl font-bold transition-all ${
+                        scanMode === key ? 'bg-[#F5C542] text-[#0B0E14] shadow-md shadow-[#F5C542]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExchangeLinks(true)}
+                  className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#171E2B] hover:bg-[#1D2635] border border-[#2A3445] text-xs font-bold text-[#F5C542] transition-colors"
+                >
+                  <Link2 className="w-4 h-4" /> Exchange signup links
+                </button>
                 {/* Venue tabs */}
                 <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#111722] border border-[#2A3445] rounded-2xl p-1 text-xs">
                   {([
@@ -851,6 +908,114 @@ export default function App() {
                         +{minSpreadFilter.toFixed(2)}%
                       </span>
                     </div>
+                  </div>
+
+                  {/* More filters */}
+                  <div className="bg-[#171E2B] border border-[#2A3445] rounded-2xl text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setShowFilters(v => !v)}
+                      aria-expanded={showFilters}
+                      className="w-full flex items-center justify-between px-3 py-2"
+                    >
+                      <span className="flex items-center gap-2 text-[#F5F7FA] font-semibold">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#F5C542]" /> Filters
+                        {activeFilterCount > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F5C542] text-[#0B0E14] text-[10px] font-bold flex items-center justify-center">
+                            {activeFilterCount}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight className={`w-4 h-4 text-[#707B8D] transition-transform ${showFilters ? 'rotate-90' : ''}`} />
+                    </button>
+
+                    {showFilters && (
+                      <div className="px-3 pb-3 space-y-3 border-t border-[#2A3445] pt-3">
+                        <div>
+                          <div className="text-[#A4ADBC] mb-1.5">Minimum liquidity</div>
+                          <div className="flex gap-1.5 flex-wrap">
+                            {[0, 1000, 10000, 100000].map(v => (
+                              <button
+                                key={v}
+                                onClick={() => setFilters(f => ({ ...f, minLiquidityUsd: v }))}
+                                className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
+                                  filters.minLiquidityUsd === v
+                                    ? 'bg-[#F5C542] text-[#0B0E14]'
+                                    : 'bg-[#111722] text-[#A4ADBC] border border-[#2A3445] hover:text-[#F5F7FA]'
+                                }`}
+                              >
+                                {v === 0 ? 'Any' : `$${v >= 1000 ? v / 1000 + 'k' : v}+`}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between text-[#A4ADBC] mb-1.5">
+                            <span>Minimum net profit</span>
+                            <span className="font-mono font-bold text-[#F5C542] tabular-nums">
+                              {filters.minNetPercent > 0 ? '+' : ''}
+                              {filters.minNetPercent.toFixed(1)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min="-2"
+                            max="3"
+                            step="0.1"
+                            value={filters.minNetPercent}
+                            onChange={e => setFilters(f => ({ ...f, minNetPercent: parseFloat(e.target.value) }))}
+                            className="w-full accent-[#F5C542]"
+                          />
+                          <label className="flex items-center gap-1.5 mt-1.5 text-[#A4ADBC] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={filters.profitableOnly}
+                              onChange={e => setFilters(f => ({ ...f, profitableOnly: e.target.checked }))}
+                              className="accent-[#F5C542]"
+                            />
+                            Only show spreads that are profitable after fees
+                          </label>
+                        </div>
+
+                        {exchangesList.length > 0 && (
+                          <div>
+                            <div className="text-[#A4ADBC] mb-1.5">Exchanges (tap to hide)</div>
+                            <div className="flex gap-1.5 flex-wrap">
+                              {exchangesList
+                                .filter((ex: any) => ex.enabled)
+                                .map((ex: any) => {
+                                  const hiddenEx = filters.excludedExchanges.includes(ex.id);
+                                  return (
+                                    <button
+                                      key={ex.id}
+                                      onClick={() =>
+                                        setFilters(f => ({
+                                          ...f,
+                                          excludedExchanges: hiddenEx ? f.excludedExchanges.filter(id => id !== ex.id) : [...f.excludedExchanges, ex.id],
+                                        }))
+                                      }
+                                      className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
+                                        hiddenEx
+                                          ? 'bg-[#111722] text-[#707B8D] border border-[#2A3445] line-through'
+                                          : 'bg-[#31C48D]/15 text-[#31C48D] border border-[#31C48D]/30'
+                                      }`}
+                                    >
+                                      {ex.name}
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          </div>
+                        )}
+
+                        {activeFilterCount > 0 && (
+                          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[#F5C542] font-bold">
+                            Reset filters
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1064,6 +1229,11 @@ export default function App() {
                       <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
                         Try lowering your minimum spread threshold or selecting &quot;All Pairs&quot;.
                       </div>
+                      {activeFilterCount > 0 && (
+                        <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs font-bold text-[#F5C542]">
+                          {activeFilterCount} filter{activeFilterCount === 1 ? ' is' : 's are'} on. Reset filters
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1843,6 +2013,21 @@ export default function App() {
                         </div>
                         <ChevronRight className="w-4 h-4 text-[#F16C75]/60" />
                       </button>
+
+                      <button
+                        onClick={() => {
+                          setDeleteSecret('');
+                          setDeleteError(null);
+                          setActiveProfileDialog('delete');
+                        }}
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#1D2635] transition-colors text-left text-[#F16C75]"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Trash2 className="w-4 h-4 text-[#F16C75]" />
+                          <span className="font-semibold">Delete Account</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[#F16C75]/60" />
+                      </button>
                     </div>
                   </div>
                 )}
@@ -2077,6 +2262,7 @@ export default function App() {
           </div>
         </div>
       </main>
+      {showExchangeLinks && <ExchangeLinksModal onClose={() => setShowExchangeLinks(false)} />}
 
       {/* Opportunity Detail Modal */}
       {activeDetailOpp && (
@@ -2269,6 +2455,7 @@ export default function App() {
                   {activeProfileDialog === 'terms' && 'Terms of Use & Risk Disclosure'}
                   {activeProfileDialog === 'privacy' && 'Privacy Policy & Non-Custodial Security'}
                   {activeProfileDialog === 'signout' && 'Sign Out of Account'}
+                  {activeProfileDialog === 'delete' && 'Delete Your Account'}
                 </span>
               </div>
               <button
@@ -2520,6 +2707,70 @@ export default function App() {
                   Authentication tokens and user preferences are hashed and stored using industry standard cryptographic standards.
                 </p>
               </div>
+            )}
+
+            {activeProfileDialog === 'delete' && (
+              <form
+                className="space-y-3 text-xs text-[#A4ADBC]"
+                onSubmit={async e => {
+                  e.preventDefault();
+                  setDeleting(true);
+                  setDeleteError(null);
+                  try {
+                    const res = await fetch('/api/auth/account', {
+                      method: 'DELETE',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                      body: JSON.stringify((userProfile as any)?.hasPassword ? { password: deleteSecret } : { confirm: deleteSecret }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || `Could not delete the account (HTTP ${res.status})`);
+                    handleSignOut();
+                  } catch (err: any) {
+                    setDeleteError(err.message || 'Could not delete the account');
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                <p className="text-[#F5F7FA] font-semibold">This permanently deletes your account.</p>
+                <p>
+                  Your profile, saved opportunities, alerts, airdrop tracking and rewards are removed and cannot be recovered. Payment records are
+                  kept without your personal details for accounting. An active subscription is not refunded.
+                </p>
+                <label className="block">
+                  <span className="block mb-1 text-[#F5F7FA]">
+                    {(userProfile as any)?.hasPassword ? 'Enter your password to confirm' : 'Type DELETE to confirm'}
+                  </span>
+                  <input
+                    type={(userProfile as any)?.hasPassword ? 'password' : 'text'}
+                    autoComplete={(userProfile as any)?.hasPassword ? 'current-password' : 'off'}
+                    value={deleteSecret}
+                    onChange={e => setDeleteSecret(e.target.value)}
+                    className="w-full bg-[#0B0E14] border border-[#2A3445] focus:border-[#F16C75] outline-none rounded-xl px-3 py-2.5 text-sm text-[#F5F7FA]"
+                  />
+                </label>
+                {deleteError && (
+                  <div role="alert" className="text-[#F16C75] bg-[#F16C75]/10 border border-[#F16C75]/30 rounded-xl px-3 py-2">
+                    {deleteError}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={deleting || !deleteSecret}
+                    className="flex-1 py-2.5 bg-[#F16C75] hover:bg-[#F16C75]/90 text-white font-bold rounded-xl disabled:opacity-50"
+                  >
+                    {deleting ? 'Deleting…' : 'Delete my account'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfileDialog(null)}
+                    className="flex-1 py-2.5 bg-[#111722] border border-[#2A3445] text-[#A4ADBC] font-bold rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             )}
 
             {activeProfileDialog === 'signout' && (

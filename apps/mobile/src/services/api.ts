@@ -33,6 +33,22 @@ export async function removeAuthToken(): Promise<void> {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+/** HTTP failure from the API. `status` is 0 when the server could not be reached at all. */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+// AuthContext registers this so any expired or revoked session signs the user out everywhere.
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  onUnauthorized = fn;
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = await getAuthToken();
   const headers: Record<string, string> = {
@@ -44,14 +60,25 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your internet connection and try again.', 0);
+  }
 
   if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error || `Request failed with HTTP ${res.status}`);
+    const errorData = await res.json().catch(() => null);
+    // A rejected token (not a wrong-password response from the sign-in call) means the session is over.
+    if (res.status === 401 && token && onUnauthorized) onUnauthorized();
+    throw new ApiError(
+      errorData?.error ||
+        (res.status >= 500 ? 'The server is not responding properly. Please try again shortly.' : `Request failed (HTTP ${res.status})`),
+      res.status
+    );
   }
 
   return res.json();
@@ -107,6 +134,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password, displayName }),
     }),
+
+  deleteAccount: (secret: { password?: string; confirm?: string }) =>
+    request<{ success: boolean }>('/auth/account', { method: 'DELETE', body: JSON.stringify(secret) }),
 
   // Alerts
   getAlerts: () => request<{ rules: AlertRule[] }>('/alerts'),

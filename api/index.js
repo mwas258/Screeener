@@ -188,6 +188,13 @@ async function fetchExchangeQuotes(exchangeId) {
       };
       if (client.has?.fetchTickers) {
         const tickers = await client.fetchTickers();
+        const compact = {};
+        for (const [symbol, t] of Object.entries(tickers)) {
+          if (symbol.includes(":") || !symbol.includes("/")) continue;
+          if (!(t?.bid > 0) || !(t?.ask > 0) || t.ask < t.bid) continue;
+          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now() };
+        }
+        rawTickersByExchange.set(exchangeId, { at: Date.now(), tickers: compact });
         for (const [symbol, ticker] of Object.entries(tickers)) {
           if (!symbol.endsWith("/" + QUOTE_ASSET) || symbol.includes(":")) continue;
           const market = client.markets?.[symbol];
@@ -311,7 +318,7 @@ async function refreshMarketData(now) {
   cachedCryptoOpportunities = detected.slice(0, MAX_OPPORTUNITIES);
   lastFetchedAt = now;
 }
-async function scanCryptoArbitrage(options) {
+async function ensureMarketDataFresh() {
   const now = Date.now();
   if (now - lastFetchedAt > CACHE_TTL_MS) {
     refreshInFlight ??= refreshMarketData(now).finally(() => {
@@ -319,6 +326,84 @@ async function scanCryptoArbitrage(options) {
     });
     await refreshInFlight;
   }
+}
+function findTriangularOpportunities(exchangeId, exchangeName, tickers, takerFeePercent, now = Date.now()) {
+  const fresh = (t) => !!t && now - t.timestamp <= TRI_MAX_TICKER_AGE_MS;
+  const tight = (t) => (t.ask - t.bid) / t.bid * 100 <= TRI_MAX_BOOK_SPREAD_PERCENT;
+  const usable = (t) => fresh(t) && !!t && tight(t);
+  const usdt = {};
+  for (const [sym, t] of Object.entries(tickers)) {
+    if (sym.endsWith("/USDT") && usable(t) && t.quoteVolume >= MIN_QUOTE_VOLUME_USD) usdt[sym.split("/")[0]] = t;
+  }
+  const feeFactor = Math.pow(1 - takerFeePercent / 100, 3);
+  const out = [];
+  for (const [sym, cross] of Object.entries(tickers)) {
+    const [x, y] = sym.split("/");
+    if (!y || y === "USDT" || x === "USDT" || !usdt[x] || !usdt[y] || !usable(cross)) continue;
+    const xu = usdt[x];
+    const yu = usdt[y];
+    const crossUsd = cross.quoteVolume * ((yu.bid + yu.ask) / 2);
+    if (crossUsd < MIN_QUOTE_VOLUME_USD) continue;
+    const liquidityUsd = Math.min(xu.quoteVolume, yu.quoteVolume, crossUsd) * 0.05;
+    const candidates = [
+      {
+        // buy Y with USDT, buy X with Y, sell X for USDT
+        path: `USDT -> ${y} -> ${x} -> USDT`,
+        mult: 1 / yu.ask * (1 / cross.ask) * xu.bid,
+        legs: [
+          { action: "Buy", symbol: `${y}/USDT`, price: yu.ask },
+          { action: "Buy", symbol: sym, price: cross.ask },
+          { action: "Sell", symbol: `${x}/USDT`, price: xu.bid }
+        ]
+      },
+      {
+        // buy X with USDT, sell X for Y, sell Y for USDT
+        path: `USDT -> ${x} -> ${y} -> USDT`,
+        mult: 1 / xu.ask * cross.bid * yu.bid,
+        legs: [
+          { action: "Buy", symbol: `${x}/USDT`, price: xu.ask },
+          { action: "Sell", symbol: sym, price: cross.bid },
+          { action: "Sell", symbol: `${y}/USDT`, price: yu.bid }
+        ]
+      }
+    ];
+    for (const c of candidates) {
+      const grossPercent = (c.mult - 1) * 100;
+      if (!isFinite(grossPercent) || Math.abs(grossPercent) > TRI_MAX_PLAUSIBLE_GROSS_PERCENT) continue;
+      const netPercent = (c.mult * feeFactor - 1) * 100;
+      out.push({
+        id: `tri_${exchangeId}_${c.path.replace(/[ >-]+/g, "_")}`,
+        exchangeId,
+        exchangeName,
+        path: c.path,
+        legs: c.legs,
+        grossPercent: Number(grossPercent.toFixed(3)),
+        netPercent: Number(netPercent.toFixed(3)),
+        estimatedProfitUsd: Number((netPercent * 10).toFixed(2)),
+        // % of $1,000
+        liquidityUsd: Math.round(liquidityUsd),
+        detectedAt: new Date(now).toISOString()
+      });
+    }
+  }
+  return out;
+}
+async function scanTriangularArbitrage(options) {
+  await ensureMarketDataFresh();
+  const all = [];
+  const exchangeIds = [];
+  for (const [id, entry] of rawTickersByExchange) {
+    const ex = EXCHANGES_REGISTRY[id];
+    if (!ex || !ex.enabled) continue;
+    exchangeIds.push(id);
+    if (options?.exchangeId && options.exchangeId !== "all" && options.exchangeId !== id) continue;
+    all.push(...findTriangularOpportunities(id, ex.name, entry.tickers, ex.takerFeePercent));
+  }
+  all.sort((a, b) => b.netPercent - a.netPercent);
+  return { opportunities: all.slice(0, TRI_MAX_RESULTS), exchangeIds, lastSyncAt: new Date(lastFetchedAt || Date.now()).toISOString() };
+}
+async function scanCryptoArbitrage(options) {
+  await ensureMarketDataFresh();
   let filtered = [...cachedCryptoOpportunities];
   if (options?.pair && options.pair !== "all") {
     filtered = filtered.filter((opp) => opp.pair === options.pair);
@@ -415,7 +500,7 @@ async function verifyCryptoOpportunity(id) {
   }
   return opp;
 }
-var EXCHANGES_REGISTRY, TRACKED_PAIRS, QUOTE_ASSET, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight;
+var EXCHANGES_REGISTRY, TRACKED_PAIRS, QUOTE_ASSET, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, rawTickersByExchange, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight, TRI_MAX_BOOK_SPREAD_PERCENT, TRI_MAX_PLAUSIBLE_GROSS_PERCENT, TRI_MAX_TICKER_AGE_MS, TRI_MAX_RESULTS;
 var init_crypto_arbitrage_service = __esm({
   "apps/api/src/services/crypto-arbitrage-service.ts"() {
     init_arbitrage();
@@ -1024,12 +1109,17 @@ var init_crypto_arbitrage_service = __esm({
     MAX_BOOK_SPREAD_PERCENT = 3;
     MAX_PLAUSIBLE_GROSS_PERCENT = 25;
     MAX_OPPORTUNITIES = 300;
+    rawTickersByExchange = /* @__PURE__ */ new Map();
     latestQuotes = /* @__PURE__ */ new Map();
     cachedCryptoOpportunities = [];
     lastFetchedAt = 0;
     CACHE_TTL_MS = 3e3;
     ccxtClients = {};
     DEFAULT_CCXT_IDS = ["binance", "bybit", "okx"];
+    TRI_MAX_BOOK_SPREAD_PERCENT = 1.5;
+    TRI_MAX_PLAUSIBLE_GROSS_PERCENT = 5;
+    TRI_MAX_TICKER_AGE_MS = 6e4;
+    TRI_MAX_RESULTS = 100;
   }
 });
 
@@ -1265,7 +1355,7 @@ async function failure(res) {
   if (res.status === 409 || body?.code === "23505") {
     return new DbConflictError(body?.message || "Duplicate record");
   }
-  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run supabase/migrations/001_users_and_payments.sql in the SQL editor)" : "";
+  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations (001, then 002) in the SQL editor)" : "";
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
 async function dbSelect(table, filters, limit = 1) {
@@ -1287,6 +1377,25 @@ async function dbUpsert(table, row, onConflict = "id") {
   });
   if (!res.ok) throw await failure(res);
 }
+async function dbDelete(table, filters) {
+  if (Object.keys(filters).length === 0) throw new DbError("Refusing to delete without a filter");
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "DELETE", headers: headers({ Prefer: "return=minimal" }) });
+  if (!res.ok) throw await failure(res);
+}
+async function dbUpdateWhere(table, filters, patch) {
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, {
+    method: "PATCH",
+    headers: headers({ Prefer: "return=representation" }),
+    body: JSON.stringify(patch)
+  });
+  if (!res.ok) throw await failure(res);
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows.length : 0;
+}
 async function getDbStatus(force = false) {
   if (!isDbEnabled()) {
     return { provider: "in-memory", persistent: false, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
@@ -1296,6 +1405,7 @@ async function getDbStatus(force = false) {
   try {
     await dbSelect("app_users", {}, 1);
     await dbSelect("payment_attempts", {}, 1);
+    await dbSelect("user_state", {}, 1);
     value = { provider: "supabase", persistent: true, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
   } catch (err) {
     value = { provider: "supabase", persistent: true, connected: false, error: err?.message || "Unknown error", checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
@@ -1470,13 +1580,13 @@ async function getUserByEmail(email) {
   }
   if (!isDbEnabled()) return void 0;
   const rows = await dbSelect("app_users", { email: wanted });
-  return rows[0] ? cacheUser(rowToUser(rows[0])) : void 0;
+  return rows[0] && !rows[0].deleted_at ? cacheUser(rowToUser(rows[0])) : void 0;
 }
 async function getUserById(id) {
   let user = usersStore.get(id);
   if (isDbEnabled() && (!user || Date.now() - (cachedAt.get(id) || 0) > CACHE_TTL_MS2)) {
     const rows = await dbSelect("app_users", { id });
-    if (rows[0]) {
+    if (rows[0] && !rows[0].deleted_at) {
       user = cacheUser(rowToUser(rows[0]));
     } else {
       usersStore.delete(id);
@@ -1510,6 +1620,34 @@ async function saveUser(user) {
   usersStore.set(user.id, user);
   cachedAt.set(user.id, Date.now());
 }
+async function deleteAccount(user) {
+  let anonymised = false;
+  if (isDbEnabled()) {
+    const payments = await dbSelect("payment_attempts", { user_id: user.id }, 1);
+    if (payments.length > 0) {
+      const anon = {
+        ...user,
+        email: `deleted-${user.id}@deleted.invalid`,
+        displayName: "Deleted user",
+        passwordHash: "",
+        passwordSalt: "",
+        role: "customer",
+        emailVerified: false,
+        authProviders: [],
+        avatarUrl: void 0,
+        savedOpportunities: []
+      };
+      await dbUpsert("app_users", { ...userToRow(anon), deleted_at: (/* @__PURE__ */ new Date()).toISOString() }, "id");
+      await dbDelete("user_state", { user_id: user.id });
+      anonymised = true;
+    } else {
+      await dbDelete("app_users", { id: user.id });
+    }
+  }
+  usersStore.delete(user.id);
+  cachedAt.delete(user.id);
+  return { anonymised };
+}
 async function activateSubscription(userId, plan) {
   const user = await getUserById(userId);
   if (!user) return void 0;
@@ -1537,7 +1675,8 @@ function toPublicUser(user) {
     subscription: user.subscription,
     preferences: user.preferences,
     avatarUrl: user.avatarUrl,
-    authProviders: user.authProviders || []
+    authProviders: user.authProviders || [],
+    hasPassword: Boolean(user.passwordHash)
   };
 }
 async function findOrCreateSocialUser(profile, displayNameHint) {
@@ -2172,6 +2311,63 @@ var init_wise_service = __esm({
   }
 });
 
+// apps/api/src/services/user-state.ts
+function registerStateCodec(codec) {
+  if (!codecs.some((c) => c.kind === codec.kind)) codecs.push(codec);
+}
+async function hydrateUserState(userId) {
+  const snapshot = /* @__PURE__ */ new Map();
+  if (!isDbEnabled()) return snapshot;
+  const rows = await dbSelect("user_state", { user_id: userId }, codecs.length + 4);
+  for (const codec of codecs) {
+    const row = rows.find((r) => r.kind === codec.kind);
+    if (row) codec.importState(userId, row.data);
+    else codec.clearState(userId);
+    const exported = codec.exportState(userId);
+    snapshot.set(codec.kind, { version: row ? row.version : null, json: exported === void 0 ? void 0 : JSON.stringify(exported) });
+  }
+  return snapshot;
+}
+async function persistUserState(userId, snapshot) {
+  if (!isDbEnabled()) return;
+  for (const codec of codecs) {
+    const base = snapshot.get(codec.kind);
+    if (!base) continue;
+    const exported = codec.exportState(userId);
+    if (exported === void 0) continue;
+    const json = JSON.stringify(exported);
+    if (json === base.json) continue;
+    if (base.version === null) {
+      try {
+        await dbInsert("user_state", { user_id: userId, kind: codec.kind, data: exported, version: 1 });
+      } catch (err) {
+        if (err instanceof DbConflictError) throw new StateConflictError();
+        throw err;
+      }
+    } else {
+      const changed = await dbUpdateWhere(
+        "user_state",
+        { user_id: userId, kind: codec.kind, version: String(base.version) },
+        { data: exported, version: base.version + 1, updated_at: (/* @__PURE__ */ new Date()).toISOString() }
+      );
+      if (changed === 0) throw new StateConflictError();
+    }
+  }
+}
+var StateConflictError, codecs;
+var init_user_state = __esm({
+  "apps/api/src/services/user-state.ts"() {
+    init_db();
+    StateConflictError = class extends Error {
+      constructor() {
+        super("Your data was updated on another device at the same moment. Please try again.");
+        this.name = "StateConflictError";
+      }
+    };
+    codecs = [];
+  }
+});
+
 // apps/api/src/services/airdrop-service.ts
 function calculateAirdropScore(params) {
   let credibility = 15;
@@ -2455,9 +2651,10 @@ function getSecurityChecklist() {
     }
   ];
 }
-var VERIFIED_AIRDROPS_STORE, userAirdropTrackingStore;
+var VERIFIED_AIRDROPS_STORE, userAirdropTrackingStore, trackingPrefix;
 var init_airdrop_service = __esm({
   "apps/api/src/services/airdrop-service.ts"() {
+    init_user_state();
     VERIFIED_AIRDROPS_STORE = [
       {
         id: "monad-l1-testnet",
@@ -3181,6 +3378,22 @@ var init_airdrop_service = __esm({
       }
     ];
     userAirdropTrackingStore = /* @__PURE__ */ new Map();
+    trackingPrefix = (userId) => `${userId}::`;
+    registerStateCodec({
+      kind: "airdrops",
+      exportState(userId) {
+        const rows = [];
+        for (const [key, value] of userAirdropTrackingStore) if (key.startsWith(trackingPrefix(userId))) rows.push(value);
+        return rows.length ? rows : void 0;
+      },
+      importState(userId, data) {
+        for (const key of Array.from(userAirdropTrackingStore.keys())) if (key.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key);
+        for (const row of data) userAirdropTrackingStore.set(`${userId}::${row.airdropId}`, row);
+      },
+      clearState(userId) {
+        for (const key of Array.from(userAirdropTrackingStore.keys())) if (key.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key);
+      }
+    });
   }
 });
 
@@ -3448,9 +3661,10 @@ function setTestUserRewardsState(userId, state) {
   if (state.lastCheckInDate !== void 0) record.lastCheckInDate = state.lastCheckInDate;
   return record;
 }
-var userRewardsStore, STREAK_REWARD_TABLE, STANDARD_DAILY_TASKS, DAILY_QUIZ_QUESTION;
+var userRewardsStore, STREAK_REWARD_TABLE, STANDARD_DAILY_TASKS, DAILY_QUIZ_QUESTION, mapOfSetsToJson, jsonToMapOfSets;
 var init_rewards_service = __esm({
   "apps/api/src/services/rewards-service.ts"() {
+    init_user_state();
     userRewardsStore = /* @__PURE__ */ new Map();
     STREAK_REWARD_TABLE = {
       1: { base: 10, bonus: 0, total: 10 },
@@ -3512,6 +3726,33 @@ var init_rewards_service = __esm({
       correctOptionId: "opt_b",
       explanation: "True arbitrage requires net profitability: Gross price difference must exceed all exchange taker fees, blockchain withdrawal fees, and estimated orderbook slippage."
     };
+    mapOfSetsToJson = (m) => Object.fromEntries(Array.from(m.entries()).map(([k, v]) => [k, Array.from(v)]));
+    jsonToMapOfSets = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [k, new Set(v)]));
+    registerStateCodec({
+      kind: "rewards",
+      exportState(userId) {
+        const r = userRewardsStore.get(userId);
+        if (!r) return void 0;
+        const out = {
+          ...r,
+          completedTasksByDate: mapOfSetsToJson(r.completedTasksByDate),
+          claimedTasksByDate: mapOfSetsToJson(r.claimedTasksByDate)
+        };
+        return out;
+      },
+      importState(userId, data) {
+        const d = data;
+        userRewardsStore.set(userId, {
+          ...d,
+          userId,
+          completedTasksByDate: jsonToMapOfSets(d.completedTasksByDate),
+          claimedTasksByDate: jsonToMapOfSets(d.claimedTasksByDate)
+        });
+      },
+      clearState(userId) {
+        userRewardsStore.delete(userId);
+      }
+    });
   }
 });
 
@@ -3729,6 +3970,9 @@ import dotenv from "dotenv";
 import crypto5 from "crypto";
 function sendServerError(res, err) {
   if (res.headersSent) return;
+  if (err instanceof StateConflictError) {
+    return res.status(409).json({ error: err.message });
+  }
   if (err instanceof DbConflictError) {
     return res.status(409).json({ error: "That record already exists" });
   }
@@ -3776,11 +4020,36 @@ async function optionalAuthMiddleware(req, res, next) {
   }
   next();
 }
+async function userStateMiddleware(req, res, next) {
+  const user = req.user;
+  if (!user || !isDbEnabled()) return next();
+  let snapshot;
+  try {
+    snapshot = await hydrateUserState(user.id);
+  } catch (err) {
+    return sendServerError(res, err);
+  }
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    persistUserState(user.id, snapshot).then(
+      () => originalJson(body),
+      (err) => {
+        res.json = originalJson;
+        sendServerError(res, err);
+      }
+    );
+    return res;
+  };
+  next();
+}
 function requireConfigured(req, res, next) {
   const problems = configProblems();
   if (problems.length) {
     console.error("[config] Sign-in disabled until configured:", problems.join("; "));
-    return res.status(503).json({ error: "Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health)." });
+    return res.status(503).json({
+      error: "Server setup is incomplete, so sign-in is unavailable. The site administrator needs to finish configuration (see /api/health).",
+      detail: problems.join("; ")
+    });
   }
   next();
 }
@@ -3805,6 +4074,21 @@ async function handleSocialLogin(provider, req, res) {
     if (err instanceof DbError) return sendServerError(res, err);
     const notConfigured = /not configured/.test(err?.message || "");
     res.status(notConfigured ? 503 : 401).json({ error: err?.message || "Social sign-in failed" });
+  }
+}
+function loadReferralLinks() {
+  try {
+    const raw = process.env.EXCHANGE_REFERRAL_LINKS;
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    const out = {};
+    for (const [id, url] of Object.entries(parsed)) {
+      if (typeof url === "string" && /^https:\/\//i.test(url)) out[id] = url;
+    }
+    return out;
+  } catch {
+    console.error("[config] EXCHANGE_REFERRAL_LINKS is not valid JSON; ignoring it.");
+    return {};
   }
 }
 async function startServer() {
@@ -3853,6 +4137,7 @@ var init_server = __esm({
     init_dex_arbitrage_service();
     init_db();
     init_rate_limit();
+    init_user_state();
     dotenv.config();
     app = express();
     app.set("trust proxy", process.env.TRUST_PROXY === "0" ? false : 1);
@@ -3881,7 +4166,20 @@ var init_server = __esm({
     } }));
     alertRulesStore = /* @__PURE__ */ new Map();
     notificationsStore = /* @__PURE__ */ new Map();
+    registerStateCodec({
+      kind: "alerts",
+      exportState: (userId) => alertRulesStore.get(userId),
+      importState: (userId, data) => void alertRulesStore.set(userId, data),
+      clearState: (userId) => void alertRulesStore.delete(userId)
+    });
+    registerStateCodec({
+      kind: "notifications",
+      exportState: (userId) => notificationsStore.get(userId),
+      importState: (userId, data) => void notificationsStore.set(userId, data),
+      clearState: (userId) => void notificationsStore.delete(userId)
+    });
     wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => sendServerError(res, err));
+    app.use(["/api/rewards", "/api/airdrops", "/api/alerts", "/api/notifications"], optionalAuthMiddleware, userStateMiddleware);
     authRateLimit = createFailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1e3 });
     app.get("/api/health", wrap(async (req, res) => {
       const db = await getDbStatus();
@@ -3978,6 +4276,19 @@ var init_server = __esm({
       }
       res.json({ token: generateToken(user), user: toPublicUser(user) });
     }));
+    app.delete("/api/auth/account", authMiddleware, authRateLimit, wrap(async (req, res) => {
+      const user = req.user;
+      const { password, confirm } = req.body || {};
+      if (user.passwordHash) {
+        if (typeof password !== "string" || !verifyPassword(user, password)) {
+          return res.status(401).json({ error: "Incorrect password" });
+        }
+      } else if (confirm !== "DELETE") {
+        return res.status(400).json({ error: "Type DELETE to confirm" });
+      }
+      const { anonymised } = await deleteAccount(user);
+      res.json({ success: true, anonymised });
+    }));
     app.get("/api/auth/providers", (req, res) => {
       res.json(getSocialConfig());
     });
@@ -4024,6 +4335,18 @@ var init_server = __esm({
         error: result.error
       });
     });
+    app.get("/api/triangular", optionalAuthMiddleware, async (req, res) => {
+      const user = req.user;
+      const paid = user?.subscription?.status === "active" && user.subscription.tier !== "free";
+      const exchangeId = typeof req.query.exchange === "string" ? req.query.exchange : "all";
+      const result = await scanTriangularArbitrage({ exchangeId });
+      res.json({
+        opportunities: paid ? result.opportunities : result.opportunities.slice(0, 1),
+        totalFound: result.opportunities.length,
+        exchangeIds: result.exchangeIds,
+        lastSyncAt: result.lastSyncAt
+      });
+    });
     app.get("/api/opportunities/:id", (req, res) => {
       const opp = getOpportunityById(req.params.id);
       if (!opp) {
@@ -4044,6 +4367,17 @@ var init_server = __esm({
         totalSupported: Object.keys(EXCHANGES_REGISTRY).length,
         initialTestingExchanges: ["binance", "bybit", "okx"]
       });
+    });
+    app.get("/api/exchanges/links", (req, res) => {
+      const referrals = loadReferralLinks();
+      const links = Object.values(EXCHANGES_REGISTRY).filter((ex) => referrals[ex.id] || /^https:\/\//i.test(ex.websiteUrl || "")).map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        url: referrals[ex.id] || ex.websiteUrl,
+        isReferral: Boolean(referrals[ex.id]),
+        active: ex.enabled
+      })).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+      res.json({ links, hasReferrals: links.some((l) => l.isReferral) });
     });
     app.post("/api/exchanges/toggle", adminMiddleware, (req, res) => {
       const { exchangeId, enabled } = req.body;

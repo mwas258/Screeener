@@ -11,6 +11,7 @@ import {
   StreakDayInfo,
   UserRewardsSummary,
 } from '../../../../packages/shared/src/types.js';
+import { registerStateCodec } from './user-state.js';
 
 interface UserRewardRecord {
   userId: string;
@@ -483,3 +484,41 @@ export function setTestUserRewardsState(
   if (state.lastCheckInDate !== undefined) record.lastCheckInDate = state.lastCheckInDate;
   return record;
 }
+
+// ---- durable state (see user-state.ts) ----
+
+type SerializedRewards = Omit<UserRewardRecord, 'completedTasksByDate' | 'claimedTasksByDate'> & {
+  completedTasksByDate: Record<string, DailyTaskId[]>;
+  claimedTasksByDate: Record<string, DailyTaskId[]>;
+};
+
+const mapOfSetsToJson = (m: Map<string, Set<DailyTaskId>>): Record<string, DailyTaskId[]> =>
+  Object.fromEntries(Array.from(m.entries()).map(([k, v]) => [k, Array.from(v)]));
+const jsonToMapOfSets = (o: Record<string, DailyTaskId[]> | undefined): Map<string, Set<DailyTaskId>> =>
+  new Map(Object.entries(o || {}).map(([k, v]) => [k, new Set(v)]));
+
+registerStateCodec({
+  kind: 'rewards',
+  exportState(userId) {
+    const r = userRewardsStore.get(userId);
+    if (!r) return undefined;
+    const out: SerializedRewards = {
+      ...r,
+      completedTasksByDate: mapOfSetsToJson(r.completedTasksByDate),
+      claimedTasksByDate: mapOfSetsToJson(r.claimedTasksByDate),
+    };
+    return out;
+  },
+  importState(userId, data) {
+    const d = data as SerializedRewards;
+    userRewardsStore.set(userId, {
+      ...d,
+      userId,
+      completedTasksByDate: jsonToMapOfSets(d.completedTasksByDate),
+      claimedTasksByDate: jsonToMapOfSets(d.claimedTasksByDate),
+    });
+  },
+  clearState(userId) {
+    userRewardsStore.delete(userId);
+  },
+});
