@@ -3978,7 +3978,7 @@ function sendServerError(res, err) {
   }
   if (err instanceof DbError) {
     console.error("[database]", err.message);
-    return res.status(503).json({ error: "Account service is temporarily unavailable. Please try again shortly." });
+    return res.status(503).json({ error: "Account service is temporarily unavailable. Please try again shortly.", detail: err.message });
   }
   console.error("[server]", err);
   res.status(500).json({ error: "Unexpected server error" });
