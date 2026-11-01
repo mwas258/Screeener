@@ -30,7 +30,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 }) => {
   const [selectedTier, setSelectedTier] = useState<'normal' | 'pro'>('pro');
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('yearly');
-  const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'wise'>('mpesa');
+  const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'wise' | 'crypto'>('mpesa');
+  const [cryptoConfigured, setCryptoConfigured] = useState(false);
+  const [cryptoUrl, setCryptoUrl] = useState<string | null>(null);
   const [phoneNumber, setPhoneNumber] = useState('0712345678');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     setStkMessage(null);
     setIsSimulated(false);
     setWiseInstructions(null);
+    setCryptoUrl(null);
     setSecondsLeft(null);
     setLastChecked(null);
   };
@@ -85,6 +88,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       .then(cfg => {
         setSimulationAvailable(Boolean(cfg?.simulationAvailable));
         setTill(cfg?.till || '');
+        setCryptoConfigured(Boolean(cfg?.cryptoConfigured));
       })
       .catch(() => setSimulationAvailable(false));
   }, [isOpen]);
@@ -188,6 +192,18 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         setActivePaymentAttempt(data.paymentAttempt);
         setIsSimulated(Boolean(data.simulated));
         setStkMessage(data.stkResponse.CustomerMessage);
+      } else if (paymentMethod === 'crypto') {
+        const res = await fetch('/api/payments/crypto/initiate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify({ tier: selectedTier, billingPeriod }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to start crypto payment');
+        finishedRef.current = false;
+        setActivePaymentAttempt(data.paymentAttempt);
+        setCryptoUrl(data.invoiceUrl);
+        window.open(data.invoiceUrl, '_blank', 'noopener,noreferrer'); // if the browser blocks it, the button below does the same
       } else {
         const res = await fetch('/api/payments/wise/initiate', {
           method: 'POST',
@@ -310,6 +326,30 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 </button>
               </div>
 
+              {/* What each plan includes */}
+              <div className="rounded-2xl border border-[#3F3F42] overflow-hidden text-[11px]">
+                <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] bg-[#232325] text-[10px] font-bold uppercase tracking-wider">
+                  <div className="p-2.5 text-[#707B8D]">Feature</div>
+                  <div className="p-2.5 text-center text-[#A4ADBC]">Free</div>
+                  <div className="p-2.5 text-center text-[#63A7F5]">Normal</div>
+                  <div className="p-2.5 text-center text-[#FFC107]">Pro</div>
+                </div>
+                {[
+                  ['Live spreads', '1 (trial: 10/day)', 'Up to 0.8%', 'All'],
+                  ['Triangular & DEX', '1 each', 'All', 'All'],
+                  ['Saved pairs', '2', '15', '100'],
+                  ['Alert rules', '3', '3', '50'],
+                  ['Markets, calculator, chat', '✓', '✓', '✓'],
+                ].map(row => (
+                  <div key={row[0]} className="grid grid-cols-[1.4fr_1fr_1fr_1fr] border-t border-[#3F3F42] bg-[#2C2C2E]">
+                    <div className="p-2.5 text-[#F5F7FA] font-medium">{row[0]}</div>
+                    {row.slice(1).map((c, i) => (
+                      <div key={i} className={`p-2.5 text-center ${i === 2 ? 'text-[#FFC107] font-bold' : 'text-[#A4ADBC]'}`}>{c}</div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
               {/* Tier Cards */}
               <div className="grid grid-cols-2 gap-3">
                 {/* Normal */}
@@ -339,8 +379,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     </div>
                   )}
                   <ul className="mt-3 pt-3 border-t border-[#3F3F42] space-y-1 text-[11px] text-[#A4ADBC]">
-                    <li>• Standard scanner</li>
-                    <li>• 15 saved arbs</li>
+                    <li>• Spreads up to 0.8%</li>
+                    <li>• 15 saved pairs</li>
                     <li>• 3 custom alerts</li>
                   </ul>
                 </div>
@@ -375,10 +415,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     </div>
                   )}
                   <ul className="mt-3 pt-3 border-t border-[#3F3F42] space-y-1 text-[11px] text-[#A4ADBC]">
-                    <li>• 5s real-time feeds</li>
-                    <li>• 100 saved arbs</li>
-                    <li>• Unlimited alerts</li>
-                    <li>• CSV/JSON export</li>
+                    <li>• Every spread, no cap</li>
+                    <li>• 100 saved pairs</li>
+                    <li>• 50 alert rules</li>
+                    <li>• Triangular & DEX in full</li>
                   </ul>
                 </div>
               </div>
@@ -388,7 +428,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 <label className="text-xs font-semibold text-[#A4ADBC] uppercase tracking-wider">
                   Payment Method
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('mpesa')}
@@ -418,6 +458,22 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     <div>
                       <div className="text-xs font-bold">Wise Transfer</div>
                       <div className="text-[10px] text-[#A4ADBC]">Bank / Card (USD)</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('crypto')}
+                    className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left transition-all ${
+                      paymentMethod === 'crypto'
+                        ? 'bg-[#FFC107]/10 border-[#FFC107] text-[#F5F7FA]'
+                        : 'bg-[#232325] border-[#3F3F42] text-[#A4ADBC] hover:text-[#F5F7FA]'
+                    }`}
+                  >
+                    <span className="text-base font-bold text-[#FFC107] shrink-0">₿</span>
+                    <div>
+                      <div className="text-xs font-bold">Crypto</div>
+                      <div className="text-[10px] text-[#A4ADBC]">USDT, BTC, ETH…</div>
                     </div>
                   </button>
                 </div>
@@ -509,6 +565,34 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 </div>
               )}
 
+              {/* Crypto details */}
+              {paymentMethod === 'crypto' && !activePaymentAttempt && (
+                <div className="bg-[#232325] p-3.5 rounded-2xl border border-[#3F3F42] text-xs text-[#A4ADBC] space-y-1.5">
+                  {cryptoConfigured ? (
+                    <>
+                      <p>You will pick your coin (USDT, USDC, BTC, ETH and more) on a secure payment page. Your plan activates automatically as soon as the network confirms the payment, usually within minutes.</p>
+                      <p>Send the exact amount shown, on the network shown. We never ask for your wallet keys.</p>
+                    </>
+                  ) : (
+                    <p className="text-[#F0A83E]">Crypto payments are not switched on yet. Please use M-Pesa or Wise for now.</p>
+                  )}
+                </div>
+              )}
+
+              {activePaymentAttempt && paymentMethod === 'crypto' && (
+                <div className="bg-[#232325] p-4 rounded-2xl border border-[#FFC107]/40 space-y-3 text-xs">
+                  <div className="font-bold text-[#FFC107] uppercase">Waiting for your crypto payment</div>
+                  <p className="text-[#A4ADBC]">Finish the payment on the page that opened. This screen updates by itself once it is confirmed. Reference: <span className="font-mono text-[#F5F7FA]">{activePaymentAttempt.merchantTransactionId}</span></p>
+                  {cryptoUrl && (
+                    <a href={cryptoUrl} target="_blank" rel="noopener noreferrer" className="block w-full text-center py-2.5 bg-[#FFC107] text-[#1A1A1A] font-bold rounded-xl">
+                      Open payment page
+                    </a>
+                  )}
+                  {secondsLeft !== null && <div className="text-[#707B8D]">Window closes in {Math.floor(secondsLeft / 60)}m {secondsLeft % 60}s</div>}
+                  <button type="button" onClick={resetPayment} className="text-[#A4ADBC] underline">Start over</button>
+                </div>
+              )}
+
               {/* Active Wise Instructions */}
               {activePaymentAttempt && paymentMethod === 'wise' && (
                 <div className="bg-[#232325] p-4 rounded-2xl border border-[#3F3F42] space-y-3">
@@ -574,8 +658,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 <button
                   type="button"
                   onClick={handleInitiate}
-                  disabled={isLoading}
-                  className="w-full py-3 bg-[#FFC107] hover:bg-[#E5AC00] active:scale-[0.99] transition-all text-[#1A1A1A] font-bold text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#FFC107]/20"
+                  disabled={isLoading || (paymentMethod === 'crypto' && !cryptoConfigured)}
+                  className="w-full py-3 bg-[#FFC107] disabled:opacity-50 hover:bg-[#E5AC00] active:scale-[0.99] transition-all text-[#1A1A1A] font-bold text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#FFC107]/20"
                 >
                   {isLoading ? (
                     <SpinnerIcon className="w-4 h-4 animate-spin text-[#1A1A1A]" />

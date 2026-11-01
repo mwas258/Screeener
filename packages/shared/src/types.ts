@@ -138,7 +138,7 @@ export interface SubscriptionPlan {
   };
 }
 
-export type PaymentMethod = 'mpesa' | 'wise';
+export type PaymentMethod = 'mpesa' | 'wise' | 'crypto';
 
 export type PaymentStatus =
   | 'initiated'

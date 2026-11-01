@@ -1322,7 +1322,7 @@ function normalizeMpesaPhone(phone) {
   }
   return `254${match[1]}`;
 }
-var registerSchema, loginSchema, socialLoginSchema, forgotPasswordSchema, resetPasswordSchema, calculationInputSchema, mpesaPhoneRegex, mpesaInitiateSchema, wiseInitiateSchema, alertRuleSchema;
+var registerSchema, loginSchema, socialLoginSchema, forgotPasswordSchema, resetPasswordSchema, calculationInputSchema, mpesaPhoneRegex, mpesaInitiateSchema, wiseInitiateSchema, cryptoInitiateSchema, alertRuleSchema;
 var init_validation = __esm({
   "packages/shared/src/validation.ts"() {
     registerSchema = z.object({
@@ -1373,6 +1373,10 @@ var init_validation = __esm({
       tier: z.enum(["normal", "pro"]),
       billingPeriod: z.enum(["monthly", "yearly"]),
       currency: z.enum(["USD", "EUR", "GBP"]).default("USD")
+    });
+    cryptoInitiateSchema = z.object({
+      tier: z.enum(["normal", "pro"]),
+      billingPeriod: z.enum(["monthly", "yearly"])
     });
     alertRuleSchema = z.object({
       name: z.string().min(1, "Name is required").max(50),
@@ -4074,6 +4078,129 @@ var init_chat_service = __esm({
   }
 });
 
+// apps/api/src/services/crypto-pay-service.ts
+import crypto6 from "crypto";
+function sortKeys(value) {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value && typeof value === "object") {
+    return Object.keys(value).sort().reduce((acc, k) => {
+      acc[k] = sortKeys(value[k]);
+      return acc;
+    }, {});
+  }
+  return value;
+}
+function verifyIpnSignature(body, signature) {
+  const secret = cryptoConfig.ipnSecret;
+  if (!secret || !signature || !body || typeof body !== "object") return false;
+  const expected = crypto6.createHmac("sha512", secret).update(JSON.stringify(sortKeys(body))).digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(String(signature).toLowerCase(), "utf8");
+  return a.length === b.length && crypto6.timingSafeEqual(a, b);
+}
+async function initiateCryptoPayment(params) {
+  if (!cryptoConfig.isConfigured) throw new Error("Crypto payments are not set up yet. Please use M-Pesa or Wise.");
+  const { userId, tier, billingPeriod, baseUrl: baseUrl2 } = params;
+  const plan = getAuthoritativePlanPrice(tier, billingPeriod);
+  const orderId = `AFP-CRYPTO-${Date.now()}-${crypto6.randomBytes(3).toString("hex").toUpperCase()}`;
+  const res = await fetch(`${cryptoConfig.apiBase}/invoice`, {
+    method: "POST",
+    headers: { "x-api-key": cryptoConfig.apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      price_amount: plan.priceUsd,
+      price_currency: "usd",
+      order_id: orderId,
+      order_description: `Arbitrage Finder Pro ${tier} (${billingPeriod})`,
+      ipn_callback_url: `${baseUrl2}/api/payments/crypto/webhook`,
+      success_url: baseUrl2,
+      cancel_url: baseUrl2
+    }),
+    signal: AbortSignal.timeout(1e4)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.invoice_url) {
+    console.error("[crypto-pay] invoice failed", res.status, data?.message || data?.code || "");
+    throw new Error("Could not create the crypto payment. Please try again or use another method.");
+  }
+  const attempt = {
+    id: `pay_crypto_${Date.now()}`,
+    userId,
+    planId: plan.planId,
+    tier,
+    billingPeriod,
+    amountUsd: plan.priceUsd,
+    currency: "USD",
+    chargedAmount: plan.priceUsd,
+    paymentMethod: "crypto",
+    merchantTransactionId: orderId,
+    providerReference: String(data.id ?? orderId),
+    status: "pending",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1e3).toISOString()
+  };
+  await savePayment(attempt);
+  return { paymentAttempt: attempt, invoiceUrl: String(data.invoice_url) };
+}
+async function handleCryptoIpn(body) {
+  const orderId = typeof body?.order_id === "string" ? body.order_id : "";
+  if (!orderId) return { success: false, message: "Missing order id" };
+  const attempt = await findPayment(orderId, { fresh: true });
+  if (!attempt || attempt.paymentMethod !== "crypto") return { success: false, message: "Unknown order" };
+  if (attempt.status === "confirmed") return { success: true, message: "Already processed" };
+  const status = String(body.payment_status || "");
+  if (status === "finished") {
+    const paidUsd = Number(body.price_amount);
+    if (String(body.price_currency).toLowerCase() !== "usd" || !(paidUsd >= attempt.chargedAmount - 5e-3)) {
+      attempt.status = "under_review";
+      attempt.statusReason = `Amount mismatch: expected ${attempt.chargedAmount} USD, callback said ${body.price_amount} ${body.price_currency}`;
+      await savePayment(attempt);
+      return { success: false, message: attempt.statusReason };
+    }
+    await activateSubscription(attempt.userId, { tier: attempt.tier, billingPeriod: attempt.billingPeriod, paymentId: attempt.id });
+    attempt.status = "confirmed";
+    attempt.confirmedAt = (/* @__PURE__ */ new Date()).toISOString();
+    attempt.providerReceiptNumber = body.payment_id != null ? `crypto-${body.payment_id}` : void 0;
+    attempt.statusReason = `Paid in ${String(body.pay_currency || "crypto").toUpperCase()}`;
+    await savePayment(attempt);
+    return { success: true, message: `Activated ${attempt.tier}` };
+  }
+  if (status === "partially_paid") {
+    attempt.status = "under_review";
+    attempt.statusReason = "Partial payment received. Contact support with your order reference; do not pay again.";
+    await savePayment(attempt);
+    return { success: true, message: "Partial payment recorded" };
+  }
+  if (status === "failed" || status === "expired" || status === "refunded") {
+    attempt.status = status === "expired" ? "expired" : "failed";
+    attempt.statusReason = `Crypto payment ${status}`;
+    await savePayment(attempt);
+  }
+  return { success: true, message: `Acknowledged ${status}` };
+}
+var cryptoConfig;
+var init_crypto_pay_service = __esm({
+  "apps/api/src/services/crypto-pay-service.ts"() {
+    init_pricing();
+    init_auth_service();
+    init_mpesa_service();
+    cryptoConfig = {
+      get apiKey() {
+        return process.env.NOWPAYMENTS_API_KEY || "";
+      },
+      get ipnSecret() {
+        return process.env.NOWPAYMENTS_IPN_SECRET || "";
+      },
+      get apiBase() {
+        return process.env.NOWPAYMENTS_API_BASE || "https://api.nowpayments.io/v1";
+      },
+      get isConfigured() {
+        return Boolean(process.env.NOWPAYMENTS_API_KEY && process.env.NOWPAYMENTS_IPN_SECRET);
+      }
+    };
+  }
+});
+
 // apps/api/src/services/market-data-service.ts
 async function coingeckoTop() {
   if (cgTop && Date.now() - cgTop.at < 5 * 6e4) return cgTop.bySymbol;
@@ -4349,7 +4476,7 @@ __export(server_exports, {
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import crypto6 from "crypto";
+import crypto7 from "crypto";
 function sendServerError(res, err) {
   if (res.headersSent) return;
   if (err instanceof StateConflictError) {
@@ -4552,6 +4679,7 @@ var init_server = __esm({
     init_rewards_service();
     init_dex_arbitrage_service();
     init_chat_service();
+    init_crypto_pay_service();
     init_market_data_service();
     init_db();
     init_rate_limit();
@@ -4632,10 +4760,10 @@ var init_server = __esm({
       if (await getUserByEmail(email)) {
         return res.status(409).json({ error: "An account with this email already exists" });
       }
-      const salt = crypto6.randomBytes(16).toString("hex");
+      const salt = crypto7.randomBytes(16).toString("hex");
       const passwordHash = hashPassword(password, salt);
       const newUser = {
-        id: `usr_${Date.now()}_${crypto6.randomBytes(3).toString("hex")}`,
+        id: `usr_${Date.now()}_${crypto7.randomBytes(3).toString("hex")}`,
         email: email.toLowerCase(),
         passwordSalt: salt,
         passwordHash,
@@ -4959,6 +5087,7 @@ var init_server = __esm({
         mpesaLive: isMpesaLive(),
         simulationAvailable: isPaymentSimulationAllowed(),
         wiseConfigured: Boolean(wiseConfig.merchantIban),
+        cryptoConfigured: cryptoConfig.isConfigured,
         till: darajaConfig.shortCodeOrTill
       });
     });
@@ -4973,7 +5102,7 @@ var init_server = __esm({
       const given = typeof req.query.secret === "string" ? req.query.secret : "";
       const a = Buffer.from(given);
       const b = Buffer.from(expected);
-      const secretOk = expected ? a.length === b.length && crypto6.timingSafeEqual(a, b) : process.env.NODE_ENV !== "production";
+      const secretOk = expected ? a.length === b.length && crypto7.timingSafeEqual(a, b) : process.env.NODE_ENV !== "production";
       if (!secretOk) {
         return res.status(403).json({ ResultCode: 1, ResultDesc: "Forbidden" });
       }
@@ -5022,6 +5151,25 @@ var init_server = __esm({
       }
       const result = await handleWiseWebhook(req.body);
       res.json(result);
+    }));
+    app.post("/api/payments/crypto/initiate", authMiddleware, async (req, res) => {
+      const user = req.user;
+      const parsed = cryptoInitiateSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues?.[0]?.message || "Invalid plan" });
+      try {
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "");
+        const baseUrl2 = (process.env.PUBLIC_BASE_URL || `https://${host}`).replace(/\/$/, "");
+        res.json(await initiateCryptoPayment({ userId: user.id, tier: parsed.data.tier, billingPeriod: parsed.data.billingPeriod, baseUrl: baseUrl2 }));
+      } catch (err) {
+        if (err instanceof DbError) return sendServerError(res, err);
+        res.status(502).json({ error: err.message || "Failed to start crypto payment" });
+      }
+    });
+    app.post("/api/payments/crypto/webhook", wrap(async (req, res) => {
+      if (!verifyIpnSignature(req.body, req.header("x-nowpayments-sig"))) {
+        return res.status(401).json({ success: false, message: "Invalid signature" });
+      }
+      res.json(await handleCryptoIpn(req.body));
     }));
     app.get("/api/alerts", authMiddleware, (req, res) => {
       const user = req.user;
