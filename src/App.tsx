@@ -2036,6 +2036,32 @@ export default function App() {
                     </div>
 
                     <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
+                      <a
+                        href="/help.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                      >
+                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
+                          <FileText className="w-4 h-4 text-[#A4ADBC]" />
+                          <span>Help Centre &amp; Guides</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                      </a>
+
+                      <a
+                        href="/community-guidelines.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                      >
+                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
+                          <Shield className="w-4 h-4 text-[#A4ADBC]" />
+                          <span>Community Guidelines</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                      </a>
+
                       <button
                         onClick={() => setActiveProfileDialog('terms')}
                         className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
@@ -2108,6 +2134,13 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+
+                <p className="text-[11px] text-[#707B8D] px-1">
+                  No links, no advice-giving, never share keys or codes.{' '}
+                  <a href="/community-guidelines.html" target="_blank" rel="noopener noreferrer" className="text-[#FFC107] underline">
+                    Community guidelines
+                  </a>
+                </p>
 
                 {chatError && (
                   <div role="alert" className="text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
