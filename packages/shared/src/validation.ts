@@ -70,22 +70,22 @@ export function normalizeMpesaPhone(phone: string): string {
 }
 
 export const mpesaInitiateSchema = z.object({
-  tier: z.enum(['normal', 'pro']),
-  billingPeriod: z.enum(['monthly', 'yearly']),
+  tier: z.enum(['pro']), // Normal is no longer sold; existing Normal subscriptions keep running until they expire
+  billingPeriod: z.enum(['weekly', 'monthly', 'yearly']),
   phoneNumber: z.string().refine(val => mpesaPhoneRegex.test(val.replace(/[\s\-\+]/g, '')), {
     message: 'Invalid Safaricom phone number. Provide valid Kenyan mobile format.',
   }),
 });
 
 export const wiseInitiateSchema = z.object({
-  tier: z.enum(['normal', 'pro']),
-  billingPeriod: z.enum(['monthly', 'yearly']),
+  tier: z.enum(['pro']), // Normal is no longer sold; existing Normal subscriptions keep running until they expire
+  billingPeriod: z.enum(['weekly', 'monthly', 'yearly']),
   currency: z.enum(['USD', 'EUR', 'GBP']).default('USD'),
 });
 
 export const cryptoInitiateSchema = z.object({
-  tier: z.enum(['normal', 'pro']),
-  billingPeriod: z.enum(['monthly', 'yearly']),
+  tier: z.enum(['pro']), // Normal is no longer sold; existing Normal subscriptions keep running until they expire
+  billingPeriod: z.enum(['weekly', 'monthly', 'yearly']),
 });
 
 export const alertRuleSchema = z.object({

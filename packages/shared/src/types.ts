@@ -116,7 +116,7 @@ export interface CryptoCalculationResult {
 export type ArbitrageCalculationResult = CryptoCalculationResult;
 
 export type SubscriptionTier = 'free' | 'normal' | 'pro';
-export type BillingPeriod = 'monthly' | 'yearly';
+export type BillingPeriod = 'weekly' | 'monthly' | 'yearly';
 
 export interface SubscriptionPlan {
   id: string;

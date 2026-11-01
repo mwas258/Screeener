@@ -304,11 +304,11 @@ export async function deleteAccount(user: StoredUser): Promise<{ anonymised: boo
 /** Activate a paid plan on an account. Shared by M-Pesa and Wise so both behave identically. */
 export async function activateSubscription(
   userId: string,
-  plan: { tier: SubscriptionTier; billingPeriod: 'monthly' | 'yearly'; paymentId: string }
+  plan: { tier: SubscriptionTier; billingPeriod: 'weekly' | 'monthly' | 'yearly'; paymentId: string }
 ): Promise<StoredUser | undefined> {
   const user = await getUserById(userId);
   if (!user) return undefined;
-  const durationDays = plan.billingPeriod === 'yearly' ? 365 : 30;
+  const durationDays = plan.billingPeriod === 'yearly' ? 365 : plan.billingPeriod === 'weekly' ? 7 : 30;
   user.subscription = {
     id: `sub_${Date.now()}`,
     userId: user.id,
