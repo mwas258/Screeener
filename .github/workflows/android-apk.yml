@@ -1,0 +1,108 @@
+# Builds an Android APK that people install directly from the website (no Play Store).
+# Runs automatically when the mobile app code changes on main, or from the Actions tab ("Run workflow").
+# With the ANDROID_KEYSTORE_PASSWORD secret set it produces a properly signed APK and publishes it to
+# public/downloads/ (Vercel serves it at /downloads/arbitrage-finder.apk). Without the secret it only test-builds.
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KS_ALIAS: arbitragefinder
+      EXPO_PUBLIC_API_URL: https://arbitragefinderpro.vercel.app/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install app dependencies
+        working-directory: apps/mobile
+        run: npm install --legacy-peer-deps --no-audit --no-fund 2>&1 | tee ../../build.log
+
+      - name: Set version code
+        working-directory: apps/mobile
+        run: |
+          node -e "
+          const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));
+          a.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);
+          a.expo.version='1.0.'+process.env.GITHUB_RUN_NUMBER;
+          fs.writeFileSync('app.json',JSON.stringify(a,null,2));"
+
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install 2>&1 | tee -a ../../build.log
+
+      - name: Release signing key
+        id: sign
+        run: |
+          if [ -z "$KS_PASS" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No ANDROID_KEYSTORE_PASSWORD secret: test build only, nothing will be published."
+            exit 0
+          fi
+          mkdir -p android-signing
+          if [ ! -f android-signing/release.keystore ]; then
+            keytool -genkeypair -keystore android-signing/release.keystore -storetype PKCS12 -alias "$KS_ALIAS"               -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS"               -dname "CN=Arbitrage Finder, O=Arbitrage Finder, C=KE"
+            echo "newkey=true" >> "$GITHUB_OUTPUT"
+          fi
+          cp android-signing/release.keystore apps/mobile/android/app/release.keystore
+          python3 apps/mobile/scripts/patch-signing.py apps/mobile/android/app/build.gradle
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a 2>&1 | tee -a ../../../build.log
+
+      - name: Publish APK to the website folder
+        if: steps.sign.outputs.signed == 'true'
+        run: |
+          mkdir -p public/downloads
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk public/downloads/arbitrage-finder.apk
+          SIZE=$(stat -c %s public/downloads/arbitrage-finder.apk)
+          SHA=$(sha256sum public/downloads/arbitrage-finder.apk | cut -d' ' -f1)
+          printf '{"versionCode":%s,"builtAt":"%s","sizeBytes":%s,"sha256":"%s"}\n' "$GITHUB_RUN_NUMBER" "$(date -u +%FT%TZ)" "$SIZE" "$SHA" > public/downloads/version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/downloads android-signing
+          git commit -m "Publish Android APK build $GITHUB_RUN_NUMBER [skip ci]"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
+
+      - name: Save a build report (readable without opening Actions)
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/report
+          { echo "run: $GITHUB_RUN_NUMBER  job-status: ${{ job.status }}  signed: ${{ steps.sign.outputs.signed }}"; tail -n 200 build.log 2>/dev/null; } > /tmp/report/android-build.log
+          git checkout --orphan ci-logs
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/report/android-build.log .
+          git add android-build.log
+          git commit -m "build report $GITHUB_RUN_NUMBER" >/dev/null
+          git push -f origin ci-logs

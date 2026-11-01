@@ -13,7 +13,7 @@ import {
 } from '../../../packages/shared/src/types';
 
 // Configurable backend URL (can point to local network IP or Cloud Run production URL)
-export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:3000/api';
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://arbitragefinderpro.vercel.app/api';
 
 const TOKEN_KEY = 'afp_auth_token';
 
