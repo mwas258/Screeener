@@ -42,6 +42,7 @@ import {
   FileText,
   Shield,
   Crown,
+  Rocket,
   Send,
   CalendarCheck,
   EyeOff,
@@ -557,26 +558,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#1A1A1A] text-[#F5F7FA] flex flex-col font-sans selection:bg-[#FFC107]/20 selection:text-[#FFC107]">
-      {/* Top bar: brand + diamonds only */}
-      <header className="sticky top-0 z-40 bg-[#FFC107] text-[#1A1A1A] rounded-b-[28px] px-4 md:px-8 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#1A1A1A] flex items-center justify-center text-[#FFC107] shrink-0">
-            <Coins className="w-5 h-5" />
-          </div>
-          <span className="font-extrabold text-lg tracking-tight truncate">Arbitrage Finder Pro</span>
-        </div>
-
-        <button
-          onClick={() => setIsRewardsModalOpen(true)}
-          className="px-3 py-1.5 bg-[#1A1A1A] active:scale-95 text-[#FFC107] text-xs font-bold rounded-full flex items-center gap-1.5 transition-all shrink-0"
-          title="Daily Rewards &amp; Diamonds Wallet"
-        >
-          <span className="font-mono tabular-nums">{rewardsQuickStatus?.diamondBalance ?? 150}</span>
-          <span className="text-[11px]">💎</span>
-          {rewardsQuickStatus && !rewardsQuickStatus.todayClaimed && (
-            <span className="w-2 h-2 rounded-full bg-[#31C48D] animate-ping" />
-          )}
-        </button>
+      {/* Top bar: centered brand */}
+      <header className="sticky top-0 z-40 bg-[#FFC107] text-[#1A1A1A] rounded-b-[28px] px-4 md:px-8 py-3.5 flex items-center justify-center gap-2.5">
+        <Rocket className="w-6 h-6 shrink-0" strokeWidth={2.4} />
+        <span className="font-extrabold text-xl tracking-tight">Arbitrage Finder</span>
       </header>
 
       {/* Alert Banner */}
@@ -760,7 +745,7 @@ export default function App() {
                       <span className="text-right shrink-0">
                         <span className="block text-sm font-bold text-[#31C48D] font-mono tabular-nums">+{opp.grossSpreadPercent}%</span>
                         <span className="block text-[11px] text-[#A4ADBC] font-mono tabular-nums">
-                          net {opp.netSpreadPercent >= 0 ? '+' : ''}{opp.netSpreadPercent}%
+                          net {opp.netSpreadPercent >= 0 ? '+' : ''}{Number(opp.netSpreadPercent).toFixed(2)}%
                         </span>
                       </span>
                     </button>
