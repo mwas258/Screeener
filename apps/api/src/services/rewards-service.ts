@@ -1,5 +1,5 @@
 /**
- * Arbitrage Finder Pro - Daily Rewards & Diamonds Service
+ * Arbitrage Finder - Daily Rewards & Diamonds Service
  * Authoritative Server-Side Streak Calculation, Wallet Ledger & Task Verification.
  * Diamonds are virtual in-app points with NO cash or cryptocurrency value.
  */
@@ -126,7 +126,7 @@ export function getOrCreateUserRewardRecord(userId: string): UserRewardRecord {
           userId,
           amount: 150,
           type: 'promotional_bonus',
-          description: 'Welcome to Arbitrage Finder Pro Rewards Wallet',
+          description: 'Welcome to Arbitrage Finder Rewards Wallet',
           timestamp: new Date().toISOString(),
           metadata: { welcomeBonus: true },
         },
@@ -226,7 +226,7 @@ export function getUserRewardsSummary(userId: string, customDate?: Date): UserRe
     tasks,
     recentTransactions: [...record.transactions].reverse().slice(0, 20),
     disclaimer:
-      'Virtual App Points: Diamonds are non-transferable reward tokens inside Arbitrage Finder Pro. They do not constitute cryptocurrency, money, or digital cash, and have no monetary value.',
+      'Virtual App Points: Diamonds are non-transferable reward tokens inside Arbitrage Finder. They do not constitute cryptocurrency, money, or digital cash, and have no monetary value.',
   };
 }
 

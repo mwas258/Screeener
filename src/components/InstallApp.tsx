@@ -80,13 +80,13 @@ export default function InstallApp() {
   return (
     <div
       role="dialog"
-      aria-label="Install Arbitrage Finder Pro"
+      aria-label="Install Arbitrage Finder"
       className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-md rounded-2xl border border-[#FFC107]/35 bg-[#232325]/90 backdrop-blur-xl shadow-2xl shadow-black/50 p-3.5 flex items-center gap-3"
       style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
     >
       <img src="/icons/icon-192.png" alt="" className="w-11 h-11 rounded-xl shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-[#F5F7FA] leading-tight">Get the Arbitrage Finder Pro app</p>
+        <p className="text-sm font-bold text-[#F5F7FA] leading-tight">Get the Arbitrage Finder app</p>
         {deferred ? (
           <p className="text-xs text-[#A4ADBC] mt-0.5">Install it on your phone for one-tap access, full screen.</p>
         ) : (

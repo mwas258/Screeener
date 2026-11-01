@@ -1,5 +1,5 @@
 /**
- * Arbitrage Finder Pro - Authentication Page
+ * Arbitrage Finder - Authentication Page
  * Sign in / Sign up with email + password, Google and Apple.
  * Design System: Dark Gold Glassmorphism
  *
@@ -306,7 +306,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
           <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/35 flex items-center justify-center text-[#FFC107]">
             <TrendingUp className="w-5 h-5" />
           </div>
-          <span className="font-extrabold tracking-tight text-lg">Arbitrage Finder Pro</span>
+          <span className="font-extrabold tracking-tight text-lg">Arbitrage Finder</span>
         </div>
 
         <div className="relative space-y-8 max-w-md">
@@ -353,7 +353,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
             <div className="w-9 h-9 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/35 flex items-center justify-center text-[#FFC107]">
               <TrendingUp className="w-[18px] h-[18px]" />
             </div>
-            <span className="font-extrabold tracking-tight">Arbitrage Finder Pro</span>
+            <span className="font-extrabold tracking-tight">Arbitrage Finder</span>
           </div>
 
           <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-6 sm:p-7 shadow-2xl shadow-black/30 space-y-5">

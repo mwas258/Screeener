@@ -57,7 +57,7 @@ export async function initiateCryptoPayment(params: {
       price_amount: plan.priceUsd,
       price_currency: 'usd',
       order_id: orderId,
-      order_description: `Arbitrage Finder Pro ${tier} (${billingPeriod})`,
+      order_description: `Arbitrage Finder ${tier} (${billingPeriod})`,
       ipn_callback_url: `${baseUrl}/api/payments/crypto/webhook`,
       success_url: baseUrl,
       cancel_url: baseUrl,

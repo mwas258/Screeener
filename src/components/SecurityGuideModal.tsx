@@ -93,7 +93,7 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
           </div>
 
           <div className="p-3 rounded-2xl bg-[#363639] border border-[#3F3F42] text-xs text-[#A4ADBC]">
-            <span className="font-semibold text-[#F5F7FA]">Disclaimer:</span> Arbitrage Finder Pro provides curated research and verified project links. Airdrops are speculative and never guaranteed. Never risk funds you cannot afford to lose.
+            <span className="font-semibold text-[#F5F7FA]">Disclaimer:</span> Arbitrage Finder provides curated research and verified project links. Airdrops are speculative and never guaranteed. Never risk funds you cannot afford to lose.
           </div>
         </div>
 

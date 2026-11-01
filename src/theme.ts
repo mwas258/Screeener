@@ -1,5 +1,5 @@
 /**
- * Arbitrage Finder Pro - Central Theme Design System
+ * Arbitrage Finder - Central Theme Design System
  * "Dark Gold Glassmorphism" Specification
  */
 

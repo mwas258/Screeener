@@ -1,5 +1,5 @@
 /**
- * Zod Validation Schemas for Arbitrage Finder Pro
+ * Zod Validation Schemas for Arbitrage Finder
  */
 
 import { z } from 'zod';

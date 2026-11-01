@@ -1,4 +1,4 @@
-# Arbitrage Finder Pro - Cryptocurrency Arbitrage Platform
+# Arbitrage Finder - Cryptocurrency Arbitrage Platform
 
 A high-performance real-time cryptocurrency cross-exchange arbitrage analysis application and REST API supporting 50+ cryptocurrency exchanges, with live initial testing on Binance, Bybit, and OKX.
 
@@ -6,7 +6,7 @@ A high-performance real-time cryptocurrency cross-exchange arbitrage analysis ap
 
 ## 1. Supported Exchanges & Integration Status
 
-Arbitrage Finder Pro connects directly to official public REST APIs and CCXT:
+Arbitrage Finder connects directly to official public REST APIs and CCXT:
 
 ### Initial Testing Exchanges (Enabled & Live):
 * **Binance**: Spot orderbook tickers for BTC/USDT, ETH/USDT, SOL/USDT, XRP/USDT, BNB/USDT, DOGE/USDT (`CONNECTED`).

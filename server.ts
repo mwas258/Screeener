@@ -1,5 +1,5 @@
 /**
- * Arbitrage Finder Pro - Full-Stack Express Server
+ * Arbitrage Finder - Full-Stack Express Server
  * Serves typed REST API endpoints + Vite middlewares on Port 3000.
  */
 
@@ -295,7 +295,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.status(db.connected && problems.length === 0 ? 200 : 503).json({
     status: db.connected && problems.length === 0 ? 'healthy' : 'degraded',
     configProblems: problems,
-    name: 'Arbitrage Finder Pro API',
+    name: 'Arbitrage Finder API',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
@@ -1526,7 +1526,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Arbitrage Finder Pro full-stack engine running on http://0.0.0.0:${PORT}`);
+    console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
 

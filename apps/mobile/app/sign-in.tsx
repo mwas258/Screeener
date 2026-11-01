@@ -72,7 +72,7 @@ export default function SignInScreen() {
           >
             <Text style={{ color: GOLD }} className="text-2xl font-black">⇄</Text>
           </View>
-          <Text className="text-white text-2xl font-extrabold">Arbitrage Finder Pro</Text>
+          <Text className="text-white text-2xl font-extrabold">Arbitrage Finder</Text>
           <Text className="text-slate-400 text-sm mt-1 text-center">
             {isSignUp ? 'Create your account' : 'Sign in to see live spreads'}
           </Text>
