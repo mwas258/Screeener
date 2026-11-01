@@ -83,6 +83,11 @@ export const wiseInitiateSchema = z.object({
   currency: z.enum(['USD', 'EUR', 'GBP']).default('USD'),
 });
 
+export const cryptoInitiateSchema = z.object({
+  tier: z.enum(['normal', 'pro']),
+  billingPeriod: z.enum(['monthly', 'yearly']),
+});
+
 export const alertRuleSchema = z.object({
   name: z.string().min(1, 'Name is required').max(50),
   sport: z.enum(['all', 'football', 'basketball', 'tennis', 'baseball', 'icehockey', 'mma', 'cricket']).default('all'),

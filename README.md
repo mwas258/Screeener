@@ -124,3 +124,12 @@ curl http://localhost:3000/api/opportunities
 
 ## Android / Play Store
 App icons and splash are in `apps/mobile/assets`, build profiles in `apps/mobile/eas.json`, and listing text plus the pre-launch checklist in `docs/play-store/LISTING.md`. The website also installs as an app (PWA) with no store account needed.
+
+### Crypto payments (NOWPayments)
+
+1. Create a merchant account at nowpayments.io and set your payout wallet.
+2. In its dashboard create an **API key** and an **IPN secret key**.
+3. In Vercel add `NOWPAYMENTS_API_KEY` and `NOWPAYMENTS_IPN_SECRET` (never in GitHub), then redeploy.
+4. Optional: `PUBLIC_BASE_URL` (your site URL, no trailing slash). The callback URL is `<site>/api/payments/crypto/webhook`; it is sent with every invoice, so nothing else needs configuring.
+
+Plans are only activated by the signed callback (status `finished` and the full amount), never from the browser.

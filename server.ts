@@ -33,6 +33,7 @@ import {
   calculationInputSchema,
   mpesaInitiateSchema,
   wiseInitiateSchema,
+  cryptoInitiateSchema,
   alertRuleSchema,
 } from './packages/shared/src/validation.js';
 import {
@@ -103,6 +104,7 @@ import {
 } from './apps/api/src/services/rewards-service.js';
 import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
 import { listMessages as listChatMessages, postMessage as postChatMessage, toggleLike as toggleChatLike, deleteMessage as deleteChatMessage, ChatError } from './apps/api/src/services/chat-service.js';
+import { initiateCryptoPayment, handleCryptoIpn, verifyIpnSignature, cryptoConfig } from './apps/api/src/services/crypto-pay-service.js';
 import { listCoins, coinDetail } from './apps/api/src/services/market-data-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
@@ -801,6 +803,7 @@ app.get('/api/payments/config', (req, res) => {
     mpesaLive: isMpesaLive(),
     simulationAvailable: isPaymentSimulationAllowed(),
     wiseConfigured: Boolean(wiseConfig.merchantIban),
+    cryptoConfigured: cryptoConfig.isConfigured,
     till: darajaConfig.shortCodeOrTill,
   });
 });
@@ -880,6 +883,30 @@ app.post('/api/payments/wise/webhook', wrap(async (req, res) => {
   }
   const result = await handleWiseWebhook(req.body);
   res.json(result);
+}));
+
+// -------------------------------------------------------------
+// 8b. Crypto payments (NOWPayments hosted invoice)
+// -------------------------------------------------------------
+app.post('/api/payments/crypto/initiate', authMiddleware, async (req, res) => {
+  const user: StoredUser = (req as any).user;
+  const parsed = cryptoInitiateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: (parsed.error as any).issues?.[0]?.message || 'Invalid plan' });
+  try {
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    const baseUrl = (process.env.PUBLIC_BASE_URL || `https://${host}`).replace(/\/$/, '');
+    res.json(await initiateCryptoPayment({ userId: user.id, tier: parsed.data.tier, billingPeriod: parsed.data.billingPeriod, baseUrl }));
+  } catch (err: any) {
+    if (err instanceof DbError) return sendServerError(res, err);
+    res.status(502).json({ error: err.message || 'Failed to start crypto payment' });
+  }
+});
+
+app.post('/api/payments/crypto/webhook', wrap(async (req, res) => {
+  if (!verifyIpnSignature(req.body, req.header('x-nowpayments-sig'))) {
+    return res.status(401).json({ success: false, message: 'Invalid signature' });
+  }
+  res.json(await handleCryptoIpn(req.body));
 }));
 
 // -------------------------------------------------------------
