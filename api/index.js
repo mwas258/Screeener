@@ -1259,6 +1259,22 @@ var init_pricing = __esm({
           exportEnabled: false
         }
       },
+      "pro-weekly": {
+        id: "pro-weekly",
+        tier: "pro",
+        title: "Pro Weekly",
+        billingPeriod: "weekly",
+        priceUsd: 9,
+        features: ["Every spread, triangular and DEX scan in full", "7 days of Pro access"],
+        entitlements: {
+          maxSavedOpportunities: 100,
+          maxAlertRules: 50,
+          accessAdvancedFilters: true,
+          accessExtendedHistory: true,
+          refreshRateSeconds: 5,
+          exportEnabled: true
+        }
+      },
       "pro-monthly": {
         id: "pro-monthly",
         tier: "pro",
@@ -1363,20 +1379,23 @@ var init_validation = __esm({
     });
     mpesaPhoneRegex = /^(?:254|\+254|0)?([17]\d{8})$/;
     mpesaInitiateSchema = z.object({
-      tier: z.enum(["normal", "pro"]),
-      billingPeriod: z.enum(["monthly", "yearly"]),
+      tier: z.enum(["pro"]),
+      // Normal is no longer sold; existing Normal subscriptions keep running until they expire
+      billingPeriod: z.enum(["weekly", "monthly", "yearly"]),
       phoneNumber: z.string().refine((val) => mpesaPhoneRegex.test(val.replace(/[\s\-\+]/g, "")), {
         message: "Invalid Safaricom phone number. Provide valid Kenyan mobile format."
       })
     });
     wiseInitiateSchema = z.object({
-      tier: z.enum(["normal", "pro"]),
-      billingPeriod: z.enum(["monthly", "yearly"]),
+      tier: z.enum(["pro"]),
+      // Normal is no longer sold; existing Normal subscriptions keep running until they expire
+      billingPeriod: z.enum(["weekly", "monthly", "yearly"]),
       currency: z.enum(["USD", "EUR", "GBP"]).default("USD")
     });
     cryptoInitiateSchema = z.object({
-      tier: z.enum(["normal", "pro"]),
-      billingPeriod: z.enum(["monthly", "yearly"])
+      tier: z.enum(["pro"]),
+      // Normal is no longer sold; existing Normal subscriptions keep running until they expire
+      billingPeriod: z.enum(["weekly", "monthly", "yearly"])
     });
     alertRuleSchema = z.object({
       name: z.string().min(1, "Name is required").max(50),
@@ -1715,7 +1734,7 @@ async function deleteAccount(user) {
 async function activateSubscription(userId, plan) {
   const user = await getUserById(userId);
   if (!user) return void 0;
-  const durationDays = plan.billingPeriod === "yearly" ? 365 : 30;
+  const durationDays = plan.billingPeriod === "yearly" ? 365 : plan.billingPeriod === "weekly" ? 7 : 30;
   user.subscription = {
     id: `sub_${Date.now()}`,
     userId: user.id,

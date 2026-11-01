@@ -352,7 +352,7 @@ export default function App() {
   const refreshIntervalSec = (() => {
     const sub = userProfile?.subscription;
     if (!sub || sub.status !== 'active') return 30;
-    if (sub.tier === 'pro') return sub.billingPeriod === 'yearly' ? 3 : 5;
+    if (sub.tier === 'pro') return sub.billingPeriod === 'yearly' ? 3 : 5; // weekly and monthly share the 5s rate
     if (sub.tier === 'normal') return sub.billingPeriod === 'yearly' ? 20 : 30;
     return 30;
   })();

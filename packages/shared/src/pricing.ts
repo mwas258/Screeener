@@ -69,6 +69,22 @@ export const SUBSCRIPTION_PLANS: Record<string, SubscriptionPlan> = {
       exportEnabled: false,
     },
   },
+  'pro-weekly': {
+    id: 'pro-weekly',
+    tier: 'pro',
+    title: 'Pro Weekly',
+    billingPeriod: 'weekly',
+    priceUsd: 9,
+    features: ['Every spread, triangular and DEX scan in full', '7 days of Pro access'],
+    entitlements: {
+      maxSavedOpportunities: 100,
+      maxAlertRules: 50,
+      accessAdvancedFilters: true,
+      accessExtendedHistory: true,
+      refreshRateSeconds: 5,
+      exportEnabled: true,
+    },
+  },
   'pro-monthly': {
     id: 'pro-monthly',
     tier: 'pro',

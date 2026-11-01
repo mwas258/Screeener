@@ -28,7 +28,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   token,
   onSuccess,
 }) => {
-  const [selectedTier, setSelectedTier] = useState<'normal' | 'pro'>('pro');
+  const [selectedTier] = useState<'pro'>('pro'); // Free and Pro only; Normal is no longer sold
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('yearly');
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'wise' | 'crypto'>('mpesa');
   const [cryptoConfigured, setCryptoConfigured] = useState(false);
@@ -147,11 +147,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   // Authoritative prices
   const plans = {
-    normal: {
-      monthly: { usd: 15, kes: 1950 },
-      yearly: { usd: 162, originalUsd: 180, discountUsd: 18, kes: 21060 },
-    },
     pro: {
+      weekly: { usd: 9, kes: 1170 },
       monthly: { usd: 35, kes: 4550 },
       yearly: { usd: 378, originalUsd: 420, discountUsd: 42, kes: 49140 },
     },
@@ -297,131 +294,57 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             </div>
           ) : (
             <>
-              {/* Billing Period Switch */}
-              <div className="flex items-center bg-[#1A1A1A] p-1 rounded-2xl border border-[#3F3F42]">
-                <button
-                  type="button"
-                  onClick={() => setBillingPeriod('monthly')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all ${
-                    billingPeriod === 'monthly'
-                      ? 'bg-[#363639] text-[#F5F7FA] shadow'
-                      : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
-                  }`}
-                >
-                  Monthly Billing
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBillingPeriod('yearly')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                    billingPeriod === 'yearly'
-                      ? 'bg-[#FFC107]/15 text-[#FFC107] border border-[#FFC107]/40 shadow'
-                      : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
-                  }`}
-                >
-                  <span>Yearly Billing</span>
-                  <span className="text-[10px] font-bold bg-[#31C48D] text-[#1A1A1A] px-1.5 py-0.5 rounded-full">
-                    SAVE 10%
-                  </span>
-                </button>
-              </div>
-
               {/* What each plan includes */}
               <div className="rounded-2xl border border-[#3F3F42] overflow-hidden text-[11px]">
-                <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] bg-[#232325] text-[10px] font-bold uppercase tracking-wider">
-                  <div className="p-2.5 text-[#707B8D]">Feature</div>
+                <div className="grid grid-cols-[1.5fr_1fr_1fr] bg-[#232325] text-[10px] font-bold uppercase tracking-wider">
+                  <div className="p-2.5 text-[#707B8D]">What you get</div>
                   <div className="p-2.5 text-center text-[#A4ADBC]">Free</div>
-                  <div className="p-2.5 text-center text-[#63A7F5]">Normal</div>
                   <div className="p-2.5 text-center text-[#FFC107]">Pro</div>
                 </div>
                 {[
-                  ['Live spreads', '1 (trial: 10/day)', 'Up to 0.8%', 'All'],
-                  ['Triangular & DEX', '1 each', 'All', 'All'],
-                  ['Saved pairs', '2', '15', '100'],
-                  ['Alert rules', '3', '3', '50'],
-                  ['Markets, calculator, chat', '✓', '✓', '✓'],
+                  ['Live spreads, all exchanges', '1 (trial: 10/day)', 'Every spread'],
+                  ['Triangular loops', '1', 'All'],
+                  ['DEX gaps', '1', 'All'],
+                  ['Saved pairs', '2', '100'],
+                  ['Alert rules', '3', '50'],
+                  ['Markets, calculator, chat', '✓', '✓'],
                 ].map(row => (
-                  <div key={row[0]} className="grid grid-cols-[1.4fr_1fr_1fr_1fr] border-t border-[#3F3F42] bg-[#2C2C2E]">
+                  <div key={row[0]} className="grid grid-cols-[1.5fr_1fr_1fr] border-t border-[#3F3F42] bg-[#2C2C2E]">
                     <div className="p-2.5 text-[#F5F7FA] font-medium">{row[0]}</div>
-                    {row.slice(1).map((c, i) => (
-                      <div key={i} className={`p-2.5 text-center ${i === 2 ? 'text-[#FFC107] font-bold' : 'text-[#A4ADBC]'}`}>{c}</div>
-                    ))}
+                    <div className="p-2.5 text-center text-[#A4ADBC]">{row[1]}</div>
+                    <div className="p-2.5 text-center text-[#FFC107] font-bold">{row[2]}</div>
                   </div>
                 ))}
               </div>
 
-              {/* Tier Cards */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* Normal */}
-                <div
-                  onClick={() => setSelectedTier('normal')}
-                  className={`cursor-pointer rounded-2xl p-4 border transition-all ${
-                    selectedTier === 'normal'
-                      ? 'bg-[#363639] border-[#FFC107] shadow-md ring-1 ring-[#FFC107]/40'
-                      : 'bg-[#232325] border-[#3F3F42] hover:border-[#3F3F42]/80'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#F5F7FA]">Normal</span>
-                    {selectedTier === 'normal' && <CheckCircle2 className="w-3.5 h-3.5 text-[#FFC107]" />}
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-xl font-bold font-mono text-[#F5F7FA] tabular-nums">
-                      ${billingPeriod === 'yearly' ? '162' : '15'}
-                    </span>
-                    <span className="text-[11px] text-[#A4ADBC] font-normal">
-                      /{billingPeriod === 'yearly' ? 'yr' : 'mo'}
-                    </span>
-                  </div>
-                  {billingPeriod === 'yearly' && (
-                    <div className="text-[10px] text-[#707B8D] line-through mt-0.5">
-                      $180/yr (Save $18)
-                    </div>
-                  )}
-                  <ul className="mt-3 pt-3 border-t border-[#3F3F42] space-y-1 text-[11px] text-[#A4ADBC]">
-                    <li>• Spreads up to 0.8%</li>
-                    <li>• 15 saved pairs</li>
-                    <li>• 3 custom alerts</li>
-                  </ul>
-                </div>
-
-                {/* Pro */}
-                <div
-                  onClick={() => setSelectedTier('pro')}
-                  className={`cursor-pointer rounded-2xl p-4 border transition-all ${
-                    selectedTier === 'pro'
-                      ? 'bg-[#363639] border-[#FFC107] shadow-md ring-1 ring-[#FFC107]/40'
-                      : 'bg-[#232325] border-[#3F3F42] hover:border-[#3F3F42]/80'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-[#F5F7FA]">Pro VIP</span>
-                      <Crown className="w-3.5 h-3.5 text-[#FFC107]" />
-                    </div>
-                    {selectedTier === 'pro' && <CheckCircle2 className="w-3.5 h-3.5 text-[#FFC107]" />}
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-xl font-bold font-mono text-[#FFC107] tabular-nums">
-                      ${billingPeriod === 'yearly' ? '378' : '35'}
-                    </span>
-                    <span className="text-[11px] text-[#A4ADBC] font-normal">
-                      /{billingPeriod === 'yearly' ? 'yr' : 'mo'}
-                    </span>
-                  </div>
-                  {billingPeriod === 'yearly' && (
-                    <div className="text-[10px] text-[#707B8D] line-through mt-0.5">
-                      $420/yr (Save $42)
-                    </div>
-                  )}
-                  <ul className="mt-3 pt-3 border-t border-[#3F3F42] space-y-1 text-[11px] text-[#A4ADBC]">
-                    <li>• Every spread, no cap</li>
-                    <li>• 100 saved pairs</li>
-                    <li>• 50 alert rules</li>
-                    <li>• Triangular & DEX in full</li>
-                  </ul>
-                </div>
+              {/* Pro plan length */}
+              <div className="grid grid-cols-3 gap-2">
+                {(['weekly', 'monthly', 'yearly'] as const).map(period => {
+                  const price = plans.pro[period];
+                  const active = billingPeriod === period;
+                  const perWeek = period === 'weekly' ? null : period === 'monthly' ? price.usd / 4.33 : price.usd / 52;
+                  return (
+                    <button
+                      key={period}
+                      type="button"
+                      onClick={() => setBillingPeriod(period)}
+                      className={`relative rounded-2xl p-3 pt-4 text-center border transition-all ${
+                        active ? 'bg-[#FFC107] text-[#1A1A1A] border-[#FFC107] shadow-lg' : 'bg-[#232325] text-[#F5F7FA] border-[#3F3F42]'
+                      }`}
+                    >
+                      {period === 'yearly' && (
+                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] font-extrabold bg-[#1A1A1A] text-[#FFC107] border border-[#FFC107] px-2 py-0.5 rounded-full whitespace-nowrap">
+                          BEST VALUE
+                        </span>
+                      )}
+                      <div className="text-[11px] font-semibold opacity-80">{period === 'weekly' ? '1 Week' : period === 'monthly' ? '1 Month' : '1 Year'}</div>
+                      <div className="text-lg font-extrabold font-mono tabular-nums mt-0.5">${price.usd}</div>
+                      <div className="text-[10px] opacity-70 min-h-[14px]">{perWeek ? `≈ $${perWeek.toFixed(2)} / week` : ' '}</div>
+                    </button>
+                  );
+                })}
               </div>
+              {billingPeriod === 'yearly' && <div className="text-[11px] text-center text-[#31C48D]">You save $42 compared with paying monthly.</div>}
 
               {/* Payment Method Selector */}
               <div className="space-y-2">
