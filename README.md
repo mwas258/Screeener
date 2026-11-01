@@ -133,3 +133,12 @@ App icons and splash are in `apps/mobile/assets`, build profiles in `apps/mobile
 4. Optional: `PUBLIC_BASE_URL` (your site URL, no trailing slash). The callback URL is `<site>/api/payments/crypto/webhook`; it is sent with every invoice, so nothing else needs configuring.
 
 Plans are only activated by the signed callback (status `finished` and the full amount), never from the browser.
+
+### Android APK (direct download, outside the Play Store)
+
+The workflow `.github/workflows/android-apk.yml` builds the Expo app into an APK and publishes it to `public/downloads/`, so the website serves it at `/downloads/arbitrage-finder.apk` and shows a **Download** banner to Android visitors.
+
+One-time setup (GitHub web, works from a phone): repo **Settings > Secrets and variables > Actions > New repository secret**, name `ANDROID_KEYSTORE_PASSWORD`, value a long random password (20+ characters) that you keep in a safe place. The first run creates the signing key (stored password-protected in `android-signing/`); every later build is signed with the same key, so phones can update over older installs. If you lose the password you can no longer publish updates that install over the old app.
+
+Run it from **Actions > Build Android APK > Run workflow**, or it runs when `apps/mobile` changes on `main`. A short report of the last build is on the `ci-logs` branch (`android-build.log`).
+
