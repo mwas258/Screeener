@@ -1,5 +1,5 @@
 {
-  "name": "Arbitrage Finder Pro",
+  "name": "Arbitrage Finder",
   "description": "Real-time cryptocurrency cross-exchange arbitrage scanner, profit calculator (Binance, Bybit, OKX live), and verified Airdrops & Waves tracking platform.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

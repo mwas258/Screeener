@@ -1,14 +1,14 @@
-# Google Play listing: Arbitrage Finder Pro
+# Google Play listing: Arbitrage Finder
 
 Copy-paste text for Play Console. Character limits are Google's.
 
 ## Store listing
-**App name (max 30):** Arbitrage Finder Pro
+**App name (max 30):** Arbitrage Finder
 **Short description (max 80):** Live crypto price gaps across exchanges, with fee-aware profit estimates.
 **Category:** Finance  (Tags: Cryptocurrency, Investing)
 
 **Full description (max 4000):**
-Arbitrage Finder Pro scans cryptocurrency exchanges for price differences and shows what is left after fees.
+Arbitrage Finder scans cryptocurrency exchanges for price differences and shows what is left after fees.
 
 WHAT YOU GET
 - Cross-exchange scanner: the same coin priced differently on two exchanges, with liquidity and estimated profit.
@@ -19,7 +19,7 @@ WHAT YOU GET
 - Bookmarks, alerts, airdrop tracker and daily rewards.
 
 IMPORTANT
-Arbitrage Finder Pro is an information tool. It does not trade for you and never asks for exchange API keys with withdrawal permission or for your wallet keys. Profits shown are estimates; prices change within seconds and transfers take time. Cryptocurrency trading carries a risk of loss.
+Arbitrage Finder is an information tool. It does not trade for you and never asks for exchange API keys with withdrawal permission or for your wallet keys. Profits shown are estimates; prices change within seconds and transfers take time. Cryptocurrency trading carries a risk of loss.
 
 **Privacy policy URL:** https://arbitragefinderpro.vercel.app/privacy.html  (edit the support email in `public/privacy.html` first)
 

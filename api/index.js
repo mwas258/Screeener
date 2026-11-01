@@ -3516,7 +3516,7 @@ function getOrCreateUserRewardRecord(userId) {
           userId,
           amount: 150,
           type: "promotional_bonus",
-          description: "Welcome to Arbitrage Finder Pro Rewards Wallet",
+          description: "Welcome to Arbitrage Finder Rewards Wallet",
           timestamp: (/* @__PURE__ */ new Date()).toISOString(),
           metadata: { welcomeBonus: true }
         }
@@ -3591,7 +3591,7 @@ function getUserRewardsSummary(userId, customDate) {
     streakCalendar,
     tasks,
     recentTransactions: [...record.transactions].reverse().slice(0, 20),
-    disclaimer: "Virtual App Points: Diamonds are non-transferable reward tokens inside Arbitrage Finder Pro. They do not constitute cryptocurrency, money, or digital cash, and have no monetary value."
+    disclaimer: "Virtual App Points: Diamonds are non-transferable reward tokens inside Arbitrage Finder. They do not constitute cryptocurrency, money, or digital cash, and have no monetary value."
   };
 }
 function claimDailyCheckIn(userId, customDate) {
@@ -4129,7 +4129,7 @@ async function initiateCryptoPayment(params) {
       price_amount: plan.priceUsd,
       price_currency: "usd",
       order_id: orderId,
-      order_description: `Arbitrage Finder Pro ${tier} (${billingPeriod})`,
+      order_description: `Arbitrage Finder ${tier} (${billingPeriod})`,
       ipn_callback_url: `${baseUrl2}/api/payments/crypto/webhook`,
       success_url: baseUrl2,
       cancel_url: baseUrl2
@@ -4679,7 +4679,7 @@ async function startServer() {
     console.log("[storage] Supabase Postgres connected (accounts and payments are persistent).");
   }
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Arbitrage Finder Pro full-stack engine running on http://0.0.0.0:${PORT}`);
+    console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
 var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, server_default;
@@ -4752,7 +4752,7 @@ var init_server = __esm({
       res.status(db.connected && problems.length === 0 ? 200 : 503).json({
         status: db.connected && problems.length === 0 ? "healthy" : "degraded",
         configProblems: problems,
-        name: "Arbitrage Finder Pro API",
+        name: "Arbitrage Finder API",
         version: "1.0.0",
         timestamp: (/* @__PURE__ */ new Date()).toISOString(),
         environment: process.env.NODE_ENV || "development",

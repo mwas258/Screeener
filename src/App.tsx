@@ -1,5 +1,5 @@
 /**
- * Arbitrage Finder Pro - Cryptocurrency Arbitrage Platform
+ * Arbitrage Finder - Cryptocurrency Arbitrage Platform
  * Exclusively for Crypto Spot & Cross-Exchange Arbitrage (50+ Exchanges)
  * Design System: Dark Gold Glassmorphism
  */
@@ -2443,7 +2443,7 @@ export default function App() {
                   {activeProfileDialog === 'language' && 'Select App Language'}
                   {activeProfileDialog === 'hidden' && 'Manage Hidden Pairs'}
                   {activeProfileDialog === 'transfer' && 'Token Transfer Gas & Fee Lookup'}
-                  {activeProfileDialog === 'dashboard' && 'Arbitrage Finder Pro Web'}
+                  {activeProfileDialog === 'dashboard' && 'Arbitrage Finder Web'}
                   {activeProfileDialog === 'terms' && 'Terms of Use & Risk Disclosure'}
                   {activeProfileDialog === 'privacy' && 'Privacy Policy & Non-Custodial Security'}
                   {activeProfileDialog === 'signout' && 'Sign Out of Account'}
@@ -2654,7 +2654,7 @@ export default function App() {
             {activeProfileDialog === 'dashboard' && (
               <div className="space-y-3 text-xs text-[#A4ADBC]">
                 <p>
-                  Arbitrage Finder Pro runs seamlessly across mobile and desktop. Access the multi-column desktop terminal by visiting:
+                  Arbitrage Finder runs seamlessly across mobile and desktop. Access the multi-column desktop terminal by visiting:
                 </p>
                 <div className="p-3 bg-[#232325] rounded-xl border border-[#3F3F42] font-mono text-[#FFC107] text-center select-all">
                   https://app.arbitragefinder.pro
@@ -2675,7 +2675,7 @@ export default function App() {
               <div className="space-y-2 text-xs text-[#A4ADBC] max-h-60 overflow-y-auto pr-1">
                 <p className="font-bold text-[#F5F7FA]">1. Real-Time Spot Arbitrage &amp; Risk Disclosure</p>
                 <p>
-                  Arbitrage Finder Pro calculates mathematical price differentials (spreads) between cryptocurrency spot exchanges. Market prices fluctuate continuously. Slippage, blockchain congestion, deposit confirmation times, and trading fees directly impact net returns.
+                  Arbitrage Finder calculates mathematical price differentials (spreads) between cryptocurrency spot exchanges. Market prices fluctuate continuously. Slippage, blockchain congestion, deposit confirmation times, and trading fees directly impact net returns.
                 </p>
                 <p className="font-bold text-[#F5F7FA]">2. Read-Only API Integration</p>
                 <p>
@@ -2692,7 +2692,7 @@ export default function App() {
               <div className="space-y-2 text-xs text-[#A4ADBC] max-h-60 overflow-y-auto pr-1">
                 <p className="font-bold text-[#F5F7FA]">Non-Custodial Architecture</p>
                 <p>
-                  Arbitrage Finder Pro never stores private wallet keys, recovery seed phrases, or exchange withdrawal credentials. All user credentials and subscriptions are verified securely through authorized payment channels.
+                  Arbitrage Finder never stores private wallet keys, recovery seed phrases, or exchange withdrawal credentials. All user credentials and subscriptions are verified securely through authorized payment channels.
                 </p>
                 <p className="font-bold text-[#F5F7FA]">Encrypted Sessions</p>
                 <p>

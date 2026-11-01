@@ -1,5 +1,5 @@
 /**
- * Arbitrage Finder Pro - Shared Types for Cryptocurrency Arbitrage
+ * Arbitrage Finder - Shared Types for Cryptocurrency Arbitrage
  * Exclusively for Crypto Spot & Cross-Exchange Arbitrage (50+ Exchanges)
  */
 

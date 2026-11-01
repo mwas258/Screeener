@@ -1,5 +1,5 @@
 /**
- * Mobile API Client for Arbitrage Finder Pro
+ * Mobile API Client for Arbitrage Finder
  */
 
 import * as SecureStore from 'expo-secure-store';
