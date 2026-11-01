@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#FFC107" />
+<meta name="description" content="How crypto arbitrage works, how to read the scanner, fees, risks and account help." />
+<title>Help Centre - Arbitrage Finder Pro</title>
+<style>
+  :root{--bg:#1A1A1A;--card:#2C2C2E;--line:#3F3F42;--gold:#FFC107;--text:#F5F7FA;--sub:#C7C7CC}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,Segoe UI,Roboto,Inter,sans-serif}
+  header{background:var(--gold);color:#1A1A1A;padding:14px 16px;border-radius:0 0 26px 26px;font-weight:800;font-size:18px}
+  header a{color:#1A1A1A;text-decoration:none}
+  main{max-width:720px;margin:0 auto;padding:20px 16px 72px}
+  h1{font-size:26px;margin:.4em 0 .2em}h2{font-size:18px;color:var(--gold);margin:1.8em 0 .6em}h3{font-size:16px;margin:1.2em 0 .3em}
+  a{color:var(--gold)}p,li{color:var(--sub)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:10px 0}
+  .note{border-left:4px solid var(--gold);background:var(--card);border-radius:8px;padding:10px 14px;margin:14px 0}
+  .warn{border-left-color:#F16C75}
+  details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:8px 0;padding:0 14px}
+  summary{cursor:pointer;padding:12px 0;font-weight:700;color:var(--text)}
+  details[open] summary{color:var(--gold)}
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  nav.toc a{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;text-decoration:none}
+  input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--text);font-size:16px}
+  table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;color:var(--sub)}th{color:var(--text)}
+  code{background:#232325;border-radius:6px;padding:1px 6px;color:var(--text)}
+  footer{margin-top:40px;font-size:13px;color:#8E8E93}
+</style>
+</head>
+<body>
+<header><a href="/">&larr; Arbitrage Finder Pro</a></header>
+<main>
+
+<h1>Help Centre</h1>
+<p>Plain-language guides to finding and judging price gaps between crypto exchanges. Nothing here is financial advice.</p>
+<input type="search" id="q" placeholder="Search guides (fees, spread, withdrawal, trial...)" aria-label="Search guides" />
+<nav class="toc">
+  <a href="#start">Start here</a><a href="#basics">Basics</a><a href="#fees">Fees &amp; networks</a><a href="#app">Using the app</a><a href="#risks">Risks</a><a href="#faq">FAQ</a>
+</nav>
+
+<div class="note"><b>The one-minute version.</b> A coin can cost slightly more on one exchange than another. If you buy on the cheaper one and sell on the dearer one, the difference is your <i>gross spread</i>. Fees, transfer costs and price movement eat into it. What is left is your <i>net profit</i>, and often it is zero or negative. The app does the sums so you can see which gaps are worth a closer look.</div>
+
+<section id="start"><h2>Start here</h2>
+<div data-a><details open><summary>What is crypto arbitrage?</summary>
+<p>The same coin trades on many exchanges at the same time, and each exchange has its own buyers and sellers, so prices drift apart for short moments. Arbitrage means buying where it is cheaper and selling where it is dearer. Other traders and bots do the same, which pushes the prices back together, so most gaps last seconds to minutes.</p></details></div>
+<div data-a><details><summary>Spread vs. net profit</summary>
+<p><b>Gross spread</b> = (sell price &minus; buy price) &divide; buy price. It ignores every cost.</p>
+<p><b>Net profit</b> = what you keep after the buy fee, the sell fee, the withdrawal (network) fee and expected slippage. The scanner shows both. Only the net figure tells you whether a trade is worth doing.</p>
+<table><tr><th>Example ($1,000 trade)</th><th></th></tr>
+<tr><td>Gross spread 0.80%</td><td>+$8.00</td></tr><tr><td>Buy fee 0.10% + sell fee 0.10%</td><td>&minus;$2.00</td></tr>
+<tr><td>Withdrawal fee</td><td>&minus;$1.00</td></tr><tr><td>Slippage 0.05%</td><td>&minus;$0.50</td></tr>
+<tr><td><b>Net profit</b></td><td><b>+$4.50</b></td></tr></table>
+<p>The same gap on a $50 trade would lose money, because the flat withdrawal fee takes a far bigger share.</p></details></div>
+<div data-a><details><summary>Why small trades often lose money</summary>
+<p>Some costs are a fixed amount, not a percentage: mainly the network fee to move coins between exchanges. On a small trade that fixed cost can be larger than the whole spread. Use the Calculator with your own trade size before you act on any row.</p></details></div>
+</section>
+
+<section id="basics"><h2>Arbitrage basics</h2>
+<div data-a><details><summary>Types of arbitrage in the app</summary>
+<ul><li><b>Cross-exchange:</b> buy on one exchange, sell the same pair on another. Needs coins or funds on both, or a transfer between them.</li>
+<li><b>Triangular:</b> three trades inside one exchange (for example USDT &rarr; ETH &rarr; BTC &rarr; USDT). No transfer, so no withdrawal fee, but the gaps are tiny and fees are charged three times.</li>
+<li><b>DEX / CEX:</b> a token is cheaper on a decentralised exchange (a pool on a blockchain) than on a centralised one, or between two pools. Involves a wallet, gas fees and extra risk.</li></ul></details></div>
+<div data-a><details><summary>Is arbitrage really profitable?</summary>
+<p>It can be, but it is not free money. Gaps are small, competition is fierce, and every step has a cost and a delay. People who do well usually trade larger sizes, keep funds pre-positioned on several exchanges so they do not wait for transfers, and act within seconds. Treat the scanner as a research tool, not a promise.</p></details></div>
+<div data-a><details><summary>Reading an order book (why the price may not fill)</summary>
+<p>The price you see is the best bid (what buyers pay) or best ask (what sellers want) at that moment. It is only good for the small amount sitting at that price. A bigger order walks further into the book and gets a worse average price. That is why each row shows liquidity and depth: if the depth is smaller than your trade, expect less than the quoted profit.</p></details></div>
+</section>
+
+<section id="fees"><h2>Fees &amp; networks</h2>
+<div data-a><details><summary>Maker vs. taker fees</summary>
+<p>A <b>taker</b> order matches an existing order immediately and pays the taker fee. A <b>maker</b> order waits in the book and usually pays less. The scanner assumes taker fees on both sides because that is what a fast arbitrage trade normally pays, and you can see each exchange's rate in its details.</p></details></div>
+<div data-a><details><summary>Withdrawal (network) fees</summary>
+<p>Moving a coin between exchanges costs a fee set by the sending exchange and the network you choose. The scanner uses a flat estimate of about $1 per transfer. Real fees vary from a few cents to well over $10 depending on the coin and network, so always check the withdrawal screen on the exchange before you send.</p></details></div>
+<div data-a><details><summary>Choosing a network</summary>
+<p>Both exchanges must support the same network for that coin, and the deposit address must be on that same network. Sending on the wrong network can lose the funds permanently. Cheaper networks (such as BSC, Arbitrum or Solana) usually cost cents; Ethereum mainnet can cost several dollars. Send a small test amount first.</p></details></div>
+<div data-a><details><summary>How long do transfers take?</summary>
+<p>From under a minute on fast networks to 30 minutes or more when the chain is busy or the exchange needs several confirmations. Prices can close the gap while you wait, which is the biggest hidden risk of cross-exchange arbitrage.</p></details></div>
+</section>
+
+<section id="app"><h2>Using the app</h2>
+<div data-a><details><summary>Reading the scanner</summary>
+<ul><li><b>Pair</b> &ndash; the market, for example ETH/USDT or ETH/BTC.</li>
+<li><b>Buy / Sell</b> &ndash; the exchange to buy on (lowest ask) and sell on (highest bid).</li>
+<li><b>Gross %</b> &ndash; the raw price gap. <b>Net %</b> &ndash; after fees and slippage.</li>
+<li><b>Liquidity</b> &ndash; how much can trade near that price. <b>Verified</b> &ndash; how fresh the quote is. Old quotes are flagged.</li></ul>
+<p>The scanner matches every quote currency (USDT, USDC, BTC, ETH, BNB) across all connected exchanges and shows one best route per coin.</p></details></div>
+<div data-a><details><summary>Markets tab: prices on every exchange</summary>
+<p>Search any coin or use the Memes and Top cap filters. Coins are listed by market cap, highest first. Tap a coin to see every exchange and DEX pool that lists it, with price, 24h volume and order-book depth, plus market stats such as rank, market cap and supply. Green is the cheapest venue and yellow the most expensive.</p></details></div>
+<div data-a><details><summary>Triangular and DEX tabs</summary>
+<p>Triangular shows loops inside one exchange. DEX shows gaps between on-chain pools, or between a pool and an exchange. New or tiny pools can be fake or impossible to sell (honeypots), so check the liquidity and the contract before you buy anything.</p></details></div>
+<div data-a><details><summary>Doing a cross-exchange trade, step by step</summary>
+<ol><li>Open the row and check Net %, liquidity and how fresh the quote is.</li>
+<li>Run your trade size through the Calculator.</li>
+<li>On the buy exchange, place the order and confirm the real price and fee.</li>
+<li>Check that the other exchange accepts the same network, then withdraw. Send a small test first.</li>
+<li>When the coins arrive, re-check the price before selling. If the gap has closed, you may be better off waiting or selling elsewhere.</li></ol>
+<p>The app never trades for you and never asks for your exchange keys.</p></details></div>
+<div data-a><details><summary>Setting up exchange accounts</summary>
+<p>Use <b>Exchange signup links</b> in the Scanner to open the exchange websites. Finish identity verification (KYC) in advance: it can take hours or days, and withdrawals are limited until it is done. Turn on two-factor authentication and keep your own backup of recovery codes.</p></details></div>
+<div data-a><details><summary>Free trial and plans</summary>
+<p>New accounts get a 3-day free trial showing up to 10 different opportunities per day. After that the free plan shows a 1-result preview. Paid plans unlock every result, DEX and triangular scans and higher saving and alert limits. Open <b>Plans</b> from the banner on Home to pay by M-Pesa or Wise.</p></details></div>
+</section>
+
+<section id="risks"><h2>Risks to know</h2>
+<ul><li><b>Prices move while you transfer.</b> The gap can vanish before your coins arrive.</li>
+<li><b>Thin books.</b> A quote may only be good for a few hundred dollars.</li>
+<li><b>Wrong network or address.</b> Funds sent to the wrong chain are usually gone.</li>
+<li><b>Withdrawal limits, suspended wallets and delays</b> at either exchange.</li>
+<li><b>Look-alike tokens.</b> The same ticker can be a different coin on another exchange. A very large spread on a small coin is usually a different token or a stale quote, not a bargain.</li>
+<li><b>Scams.</b> Nobody from the app will ask for your keys, seed phrase or exchange password. Never click links from strangers in chat.</li></ul>
+<div class="note warn">Prices come from public exchange feeds and are estimates of the top of the order book. They can be delayed, and fees and limits change. Always confirm on the exchange. Trading crypto can lose money. This is not financial, tax or legal advice.</div>
+</section>
+
+<section id="faq"><h2>FAQ</h2>
+<div data-a><details><summary>Where does the data come from?</summary><p>Prices come from the exchanges' own public APIs; DEX pools from DexScreener; market caps and supply from CoinGecko. The app refreshes every few seconds while the Home or Scanner tab is open.</p></details></div>
+<div data-a><details><summary>Why do I see fewer results than a friend?</summary><p>Free accounts see a limited number of rows. Filters (minimum spread, liquidity) and the exchanges that are reachable from our servers also change what appears. The line at the top of the Scanner shows how many exchanges are live.</p></details></div>
+<div data-a><details><summary>I cannot sign in or my sign-up fails</summary><p>Check your email and password, and try Google or Apple sign-in if you used it before. If the app says the account service is unavailable, wait a minute and retry. Still stuck? Email us from your registered address.</p></details></div>
+<div data-a><details><summary>My payment did not unlock my plan</summary><p>M-Pesa confirmations can take a minute or two. Refresh the app. If it is still locked after ten minutes, email us your M-Pesa receipt code and the phone number you paid with.</p></details></div>
+<div data-a><details><summary>How do I cancel or delete my account?</summary><p>Plans do not renew automatically; they end on the expiry date. To delete your account, go to Profile and choose Delete account, or follow <a href="/delete-account.html">these instructions</a>.</p></details></div>
+</section>
+
+<footer>
+<p>Questions? <a href="mailto:REPLACE_WITH_SUPPORT_EMAIL">REPLACE_WITH_SUPPORT_EMAIL</a> &middot; <a href="/community-guidelines.html">Community guidelines</a> &middot; <a href="/privacy.html">Privacy policy</a></p>
+<p>Arbitrage Finder Pro provides information only. It does not trade, hold funds or give financial advice.</p>
+</footer>
+</main>
+<script>
+(function(){
+  var q=document.getElementById('q');
+  if(!q) return;
+  q.addEventListener('input',function(){
+    var t=q.value.trim().toLowerCase();
+    document.querySelectorAll('[data-a]').forEach(function(el){
+      var hit=!t||el.textContent.toLowerCase().indexOf(t)>-1;
+      el.style.display=hit?'':'none';
+      var d=el.querySelector('details'); if(d&&t&&hit) d.open=true;
+    });
+  });
+})();
+</script>
+</body>
+</html>
