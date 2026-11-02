@@ -7,7 +7,10 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const APK_URL = '/downloads/arbitrage-finder.apk';
+// Always download from the clean public address, never from a long auto-generated deployment URL
+// (those expose the project and account names in Chrome's download warning).
+const PUBLIC_SITE = 'https://arbitragefinderpro.vercel.app';
+const APK_URL = (/^(localhost|127\.)/.test(location.hostname) ? '' : PUBLIC_SITE) + '/downloads/arbitrage-finder.apk';
 const DISMISS_KEY = 'afp_install_dismissed_at';
 const DISMISS_DAYS = 7;
 
