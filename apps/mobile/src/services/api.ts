@@ -176,6 +176,9 @@ export const api = {
       body: JSON.stringify(rewardData),
     }),
   getAirdropPortfolio: () => request<{ portfolio: any }>('/airdrops/user/portfolio'),
+  getRewards: () => request<{ success: boolean; summary: any }>('/rewards/status'),
+  claimDailyCheckIn: () =>
+    request<{ success: boolean; message: string; diamondsAwarded: number; newStreak: number; summary: any }>('/rewards/check-in', { method: 'POST' }),
   getSecurityGuide: () => request<{ guide: any[]; verifiedSafetyRules: string[] }>('/airdrops/security/guide'),
 };
 

@@ -362,18 +362,18 @@ async function fetchDepthUsd(exchangeId, pair) {
   try {
     const client = await getClient(exchangeId);
     if (!client) return null;
-    const book = await Promise.race([
+    const book2 = await Promise.race([
       client.fetchOrderBook(pair, 50),
       new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 5e3))
     ]);
-    const bestBid = book.bids?.[0]?.[0];
-    const bestAsk = book.asks?.[0]?.[0];
+    const bestBid = book2.bids?.[0]?.[0];
+    const bestAsk = book2.asks?.[0]?.[0];
     if (!(bestBid > 0) || !(bestAsk > 0)) return null;
     const mid = (bestBid + bestAsk) / 2;
     let bidUsd = 0;
     let askUsd = 0;
-    for (const [price, amount] of book.bids) if (price >= mid * 0.99) bidUsd += price * amount;
-    for (const [price, amount] of book.asks) if (price <= mid * 1.01) askUsd += price * amount;
+    for (const [price, amount] of book2.bids) if (price >= mid * 0.99) bidUsd += price * amount;
+    for (const [price, amount] of book2.asks) if (price <= mid * 1.01) askUsd += price * amount;
     return { bidUsd: Math.round(bidUsd), askUsd: Math.round(askUsd) };
   } catch {
     return null;
@@ -1173,6 +1173,118 @@ var init_crypto_arbitrage_service = __esm({
     TRI_MAX_PLAUSIBLE_GROSS_PERCENT = 5;
     TRI_MAX_TICKER_AGE_MS = 6e4;
     TRI_MAX_RESULTS = 100;
+  }
+});
+
+// apps/api/src/services/fill-check-service.ts
+function simulateFill(asks, bids, capitalQuote) {
+  let left = capitalQuote;
+  let coins = 0;
+  let spent = 0;
+  for (const [price, amount] of asks) {
+    if (left <= 0) break;
+    const cost = price * amount;
+    if (cost <= left) {
+      coins += amount;
+      spent += cost;
+      left -= cost;
+    } else {
+      const part = left / price;
+      coins += part;
+      spent += left;
+      left = 0;
+    }
+  }
+  let toSell = coins;
+  let sold = 0;
+  let received = 0;
+  for (const [price, amount] of bids) {
+    if (toSell <= 0) break;
+    const take = Math.min(amount, toSell);
+    sold += take;
+    received += take * price;
+    toSell -= take;
+  }
+  return {
+    buyFillPct: capitalQuote > 0 ? spent / capitalQuote * 100 : 0,
+    sellFillPct: coins > 0 ? sold / coins * 100 : 0,
+    avgBuy: coins > 0 ? spent / coins : 0,
+    avgSell: sold > 0 ? received / sold : 0,
+    coinsBought: coins,
+    coinsSold: sold,
+    spentQuote: spent,
+    receivedQuote: received
+  };
+}
+function analyseFill(asks, bids, capitalUsd, quoteUsd, buyFeePct, sellFeePct, quoteAsset = "USDT") {
+  const bestAsk = asks[0]?.[0] || 0;
+  const bestBid = bids[0]?.[0] || 0;
+  const capQuote = capitalUsd / quoteUsd;
+  const sim = simulateFill(asks, bids, capQuote);
+  const fillable = Math.min(sim.buyFillPct, sim.sellFillPct);
+  const profitAt = (s) => (s.receivedQuote * (1 - sellFeePct / 100) - s.spentQuote * (1 + buyFeePct / 100)) * quoteUsd;
+  const totalAskQuote = asks.reduce((a, [p, q]) => a + p * q, 0);
+  let lo = 0, hi = totalAskQuote;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const s = simulateFill(asks, bids, mid);
+    const ok = s.sellFillPct >= 99.99 && s.buyFillPct >= 99.99 && profitAt(s) > 0;
+    if (ok) lo = mid;
+    else hi = mid;
+  }
+  const maxProfitableUsd = Math.floor(lo * quoteUsd);
+  const verdict = fillable >= 99.5 ? "enough" : fillable >= 40 ? "partial" : "insufficient";
+  const fillableUsd = Math.round(capitalUsd * fillable / 100);
+  const message = verdict === "enough" ? `Enough liquidity: the full $${capitalUsd.toLocaleString()} fills on both exchanges.` : verdict === "partial" ? `Not enough liquidity for the full size: only about $${fillableUsd.toLocaleString()} (${fillable.toFixed(0)}%) can be filled.` : `Too thin: only about ${fillable.toFixed(0)}% of this size can be filled. Reduce your trade size.`;
+  const note = verdict !== "insufficient" && maxProfitableUsd < capitalUsd ? ` After fees and price impact this size ${profitAt(sim) > 0 ? "earns less per dollar" : "loses money"}; it stays profitable only up to about $${maxProfitableUsd.toLocaleString()}.` : "";
+  return {
+    verdict,
+    message: message + note,
+    capitalUsd,
+    fillablePercent: Number(fillable.toFixed(1)),
+    fillableUsd,
+    buyFillPercent: Number(sim.buyFillPct.toFixed(1)),
+    sellFillPercent: Number(sim.sellFillPct.toFixed(1)),
+    bestAsk,
+    bestBid,
+    avgBuyPrice: sim.avgBuy,
+    avgSellPrice: sim.avgSell,
+    buySlippagePercent: bestAsk > 0 && sim.avgBuy > 0 ? Number(((sim.avgBuy - bestAsk) / bestAsk * 100).toFixed(3)) : 0,
+    sellSlippagePercent: bestBid > 0 && sim.avgSell > 0 ? Number(((bestBid - sim.avgSell) / bestBid * 100).toFixed(3)) : 0,
+    netProfitUsd: Number(profitAt(sim).toFixed(2)),
+    maxProfitableUsd,
+    quoteAsset
+  };
+}
+async function book(exchangeId, pair) {
+  const client = await getClient(exchangeId);
+  if (!client) throw new Error(`Exchange "${exchangeId}" is not available.`);
+  const b = await Promise.race([
+    client.fetchOrderBook(pair, 100),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 6e3))
+  ]).catch(() => {
+    throw new Error(`Could not read the ${pair} order book on ${exchangeId} right now.`);
+  });
+  return { asks: b.asks || [], bids: b.bids || [], client };
+}
+async function runFillCheck(p) {
+  const [buy, sell] = await Promise.all([book(p.buyExchangeId, p.pair), book(p.sellExchangeId, p.pair)]);
+  const quote = p.pair.split("/")[1] || "USDT";
+  let quoteUsd = 1;
+  if (!["USDT", "USDC"].includes(quote)) {
+    try {
+      const t = await buy.client.fetchTicker(`${quote}/USDT`);
+      quoteUsd = t?.bid > 0 && t?.ask > 0 ? (t.bid + t.ask) / 2 : t?.last || 0;
+    } catch {
+      quoteUsd = 0;
+    }
+    if (!(quoteUsd > 0)) throw new Error(`Could not price ${quote} in USD right now.`);
+  }
+  return analyseFill(buy.asks, sell.bids, p.capitalUsd, quoteUsd, p.buyFeePercent, p.sellFeePercent, quote);
+}
+var init_fill_check_service = __esm({
+  "apps/api/src/services/fill-check-service.ts"() {
+    init_crypto_arbitrage_service();
   }
 });
 
@@ -4551,6 +4663,16 @@ async function optionalAuthMiddleware(req, res, next) {
 async function userStateMiddleware(req, res, next) {
   const user = req.user;
   if (!user || !isDbEnabled()) return next();
+  const prev = userStateLocks.get(user.id) || Promise.resolve();
+  let release;
+  const mine = new Promise((r) => release = r);
+  const chained = prev.then(() => mine);
+  userStateLocks.set(user.id, chained);
+  chained.then(() => {
+    if (userStateLocks.get(user.id) === chained) userStateLocks.delete(user.id);
+  });
+  await prev;
+  res.on("close", release);
   let snapshot;
   try {
     snapshot = await hydrateUserState(user.id);
@@ -4682,11 +4804,12 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, alertRulesStore, notificationsStore, wrap, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, server_default;
+var app, PORT, alertRulesStore, notificationsStore, wrap, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, fillCheckLimiter, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
     init_crypto_arbitrage_service();
+    init_fill_check_service();
     init_pricing();
     init_validation();
     init_auth_service();
@@ -4744,6 +4867,7 @@ var init_server = __esm({
       clearState: (userId) => void notificationsStore.delete(userId)
     });
     wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => sendServerError(res, err));
+    userStateLocks = /* @__PURE__ */ new Map();
     app.use(["/api/rewards", "/api/airdrops", "/api/alerts", "/api/notifications"], optionalAuthMiddleware, userStateMiddleware);
     authRateLimit = createFailureRateLimiter({ maxFailures: 10, windowMs: 15 * 60 * 1e3 });
     app.get("/api/health", wrap(async (req, res) => {
@@ -5045,6 +5169,35 @@ var init_server = __esm({
       });
       res.json(result);
     });
+    fillCheckLimiter = /* @__PURE__ */ new Map();
+    app.post("/api/fill-check", wrap(async (req, res) => {
+      const ip = String(req.ip || "x");
+      const now = Date.now();
+      const recent = (fillCheckLimiter.get(ip) || []).filter((t) => now - t < 6e4);
+      if (recent.length >= 20) return res.status(429).json({ error: "Too many liquidity checks. Wait a minute." });
+      recent.push(now);
+      fillCheckLimiter.set(ip, recent);
+      const { pair, buyExchangeId, sellExchangeId } = req.body || {};
+      const capitalUsd = Number(req.body?.capitalUsd);
+      if (typeof pair !== "string" || !/^[A-Z0-9]{1,15}\/[A-Z0-9]{2,10}$/.test(pair)) return res.status(400).json({ error: "Invalid pair." });
+      if (typeof buyExchangeId !== "string" || typeof sellExchangeId !== "string" || !EXCHANGES_REGISTRY[buyExchangeId] || !EXCHANGES_REGISTRY[sellExchangeId]) {
+        return res.status(400).json({ error: "Unknown exchange." });
+      }
+      if (!(capitalUsd >= 10 && capitalUsd <= 1e7)) return res.status(400).json({ error: "capitalUsd must be between 10 and 10,000,000." });
+      try {
+        const result = await runFillCheck({
+          pair,
+          buyExchangeId,
+          sellExchangeId,
+          capitalUsd,
+          buyFeePercent: Math.max(0, Number(req.body?.buyFeePercent) || 0),
+          sellFeePercent: Math.max(0, Number(req.body?.sellFeePercent) || 0)
+        });
+        res.json(result);
+      } catch (err) {
+        res.status(502).json({ error: err?.message || "Could not check liquidity right now." });
+      }
+    }));
     app.get("/api/watchlist", authMiddleware, (req, res) => {
       const user = req.user;
       const savedIds = user.savedOpportunities || [];

@@ -195,6 +195,11 @@ export default function App() {
   const [calcPair, setCalcPair] = useState<string>('BTC/USDT');
   const [calcCapital, setCalcCapital] = useState<number>(1000);
   const [calcBuyExchange, setCalcBuyExchange] = useState<string>('Binance');
+  const [calcBuyExchangeId, setCalcBuyExchangeId] = useState<string>('');
+  const [calcSellExchangeId, setCalcSellExchangeId] = useState<string>('');
+  const [fillCheck, setFillCheck] = useState<any>(null);
+  const [fillLoading, setFillLoading] = useState(false);
+  const [fillError, setFillError] = useState<string | null>(null);
   const [calcBuyAskPrice, setCalcBuyAskPrice] = useState<number>(80650);
   const [calcBuyFee, setCalcBuyFee] = useState<number>(0.10);
   const [calcSellExchange, setCalcSellExchange] = useState<string>('Bybit');
@@ -472,6 +477,8 @@ export default function App() {
   const loadOpportunityToCalculator = (opp: CryptoArbitrageOpportunity) => {
     setCalcPair(opp.pair);
     setCalcBuyExchange(opp.buyExchange.name);
+    setCalcBuyExchangeId(opp.buyExchange.id);
+    setCalcSellExchangeId(opp.sellExchange.id);
     setCalcBuyAskPrice(opp.buyExchange.askPrice);
     setCalcBuyFee(opp.buyExchange.takerFeePercent);
     setCalcSellExchange(opp.sellExchange.name);
@@ -483,6 +490,38 @@ export default function App() {
     setActiveDetailOpp(null);
     setActiveTab('calculator');
   };
+
+  // Real order-book check: can this trade size actually be filled on both exchanges?
+  useEffect(() => {
+    if (activeTab !== 'calculator' || !calcBuyExchangeId || !calcSellExchangeId || !(calcCapital >= 10)) {
+      setFillCheck(null);
+      setFillError(null);
+      return;
+    }
+    let cancelled = false;
+    setFillLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/fill-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pair: calcPair, buyExchangeId: calcBuyExchangeId, sellExchangeId: calcSellExchangeId,
+            capitalUsd: calcCapital, buyFeePercent: calcBuyFee, sellFeePercent: calcSellFee,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (res.ok) { setFillCheck(data); setFillError(null); }
+        else { setFillCheck(null); setFillError(data.error || 'Could not check liquidity.'); }
+      } catch {
+        if (!cancelled) { setFillCheck(null); setFillError('Could not reach the server to check liquidity.'); }
+      } finally {
+        if (!cancelled) setFillLoading(false);
+      }
+    }, 700);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [activeTab, calcPair, calcCapital, calcBuyExchangeId, calcSellExchangeId, calcBuyFee, calcSellFee]);
 
   // Toggle Exchange Enabled/Disabled (administrators only; the server enforces this too)
   const handleToggleExchange = async (exchangeId: string, currentStatus: boolean) => {
@@ -1335,7 +1374,7 @@ export default function App() {
                       <input
                         type="text"
                         value={calcBuyExchange}
-                        onChange={e => setCalcBuyExchange(e.target.value)}
+                        onChange={e => { setCalcBuyExchange(e.target.value); setCalcBuyExchangeId(''); }}
                         className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
@@ -1375,7 +1414,7 @@ export default function App() {
                       <input
                         type="text"
                         value={calcSellExchange}
-                        onChange={e => setCalcSellExchange(e.target.value)}
+                        onChange={e => { setCalcSellExchange(e.target.value); setCalcSellExchangeId(''); }}
                         className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
                       />
                     </div>
@@ -1437,6 +1476,44 @@ export default function App() {
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Liquidity check against the real order books */}
+                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#A4ADBC]">Liquidity check</span>
+                    {fillLoading && <span className="text-[10px] text-[#A4ADBC]">Checking order books…</span>}
+                  </div>
+                  {!calcBuyExchangeId || !calcSellExchangeId ? (
+                    <div className="text-[11px] text-[#A4ADBC]">Open an opportunity from the Scanner and tap Calculate to check whether the order books can fill your size.</div>
+                  ) : fillError ? (
+                    <div className="text-[11px] text-[#F16C75]">{fillError}</div>
+                  ) : fillCheck ? (
+                    <>
+                      <div className={`text-xs font-bold ${fillCheck.verdict === 'enough' ? 'text-[#31C48D]' : fillCheck.verdict === 'partial' ? 'text-[#FFC107]' : 'text-[#F16C75]'}`}>
+                        {fillCheck.verdict === 'enough' ? '✅' : fillCheck.verdict === 'partial' ? '⚠️' : '⛔'} {fillCheck.message}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
+                          <div className="text-[#A4ADBC]">Buy fills</div>
+                          <div className="font-mono font-bold text-[#F5F7FA]">{fillCheck.buyFillPercent}% · slip {fillCheck.buySlippagePercent}%</div>
+                        </div>
+                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
+                          <div className="text-[#A4ADBC]">Sell fills</div>
+                          <div className="font-mono font-bold text-[#F5F7FA]">{fillCheck.sellFillPercent}% · slip {fillCheck.sellSlippagePercent}%</div>
+                        </div>
+                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
+                          <div className="text-[#A4ADBC]">Profit on filled part</div>
+                          <div className={`font-mono font-bold ${fillCheck.netProfitUsd > 0 ? 'text-[#31C48D]' : 'text-[#F16C75]'}`}>{fillCheck.netProfitUsd > 0 ? '+' : '-'}${Math.abs(fillCheck.netProfitUsd).toFixed(2)}</div>
+                        </div>
+                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
+                          <div className="text-[#A4ADBC]">Max profitable size</div>
+                          <div className="font-mono font-bold text-[#F5F7FA]">${fillCheck.maxProfitableUsd.toLocaleString()}</div>
+                        </div>
+                      </div>
+                      <div className="text-[10px] text-[#A4ADBC]">Based on the top 100 order-book levels right now, before the network fee. Books move fast; re-check before trading.</div>
+                    </>
+                  ) : null}
                 </div>
 
                 {/* Detailed Calculation Results */}
@@ -1692,7 +1769,7 @@ export default function App() {
                         <div>
                           <div className="text-[10px] text-[#A4ADBC] font-semibold uppercase">Wallet Balance</div>
                           <div className="text-xl font-extrabold font-mono text-[#FFC107] flex items-center gap-1 mt-0.5 tabular-nums">
-                            <span>{rewardsQuickStatus?.diamondBalance ?? 150}</span>
+                            <span>{rewardsQuickStatus?.diamondBalance ?? 0}</span>
                             <span className="text-xs text-[#FFC107]">💎</span>
                           </div>
                         </div>
@@ -1988,7 +2065,7 @@ export default function App() {
                             <div className="font-bold text-[#F5F7FA] text-xs flex items-center gap-1.5">
                               <span>Daily Check-in &amp; Diamonds</span>
                               <span className="text-[10px] font-mono text-[#FFC107] font-bold tabular-nums">
-                                ({rewardsQuickStatus?.diamondBalance ?? 150} 💎)
+                                ({rewardsQuickStatus?.diamondBalance ?? 0} 💎)
                               </span>
                             </div>
                             <div className="text-[11px] text-[#A4ADBC] mt-0.5">
