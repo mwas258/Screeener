@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: arbitrage-finder
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: JWT_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: APPLE_REDIRECT_URI
+        sync: false
+      - key: NOWPAYMENTS_API_KEY
+        sync: false
+      - key: NOWPAYMENTS_IPN_SECRET
+        sync: false
+      - key: DARAJA_ENV
+        sync: false
+      - key: DARAJA_CONSUMER_KEY
+        sync: false
+      - key: DARAJA_CONSUMER_SECRET
+        sync: false
+      - key: DARAJA_PASSKEY
+        sync: false
+      - key: DARAJA_TILL_NUMBER
+        sync: false
+      - key: DARAJA_CALLBACK_SECRET
+        sync: false
+      - key: WISE_API_TOKEN
+        sync: false
+      - key: WISE_PROFILE_ID
+        sync: false
+      - key: WISE_WEBHOOK_PUBLIC_KEY
+        sync: false
+      - key: WISE_MERCHANT_IBAN
+        sync: false
+      - key: WISE_RECIPIENT_NAME
+        sync: false
+      - key: ODDS_API_KEY
+        sync: false
+      - key: EXCHANGE_REFERRAL_LINKS
+        sync: false

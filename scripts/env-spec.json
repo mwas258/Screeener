@@ -1,0 +1,37 @@
+{
+  "required": {
+    "JWT_SECRET": "Signs login sessions. Generate: openssl rand -hex 32",
+    "SUPABASE_URL": "Supabase > Project Settings > API > Project URL",
+    "SUPABASE_SERVICE_ROLE_KEY": "Supabase > Project Settings > API > service_role key (SERVER ONLY, never commit)"
+  },
+  "recommended": {
+    "APP_URL": "Your public site URL, e.g. https://yourdomain.com (M-Pesa callback uses it)",
+    "PUBLIC_BASE_URL": "Public URL used for payment return links (defaults to the request host)",
+    "ADMIN_EMAILS": "Comma-separated emails that get the admin role"
+  },
+  "optional": {
+    "GOOGLE_CLIENT_ID": "Google sign-in",
+    "APPLE_CLIENT_ID": "Apple sign-in (Services ID)",
+    "APPLE_REDIRECT_URI": "Apple sign-in HTTPS redirect",
+    "NOWPAYMENTS_API_KEY": "Crypto payments (nowpayments.io)",
+    "NOWPAYMENTS_IPN_SECRET": "Crypto payments webhook signing secret",
+    "DARAJA_ENV": "M-Pesa: sandbox or production",
+    "DARAJA_CONSUMER_KEY": "M-Pesa",
+    "DARAJA_CONSUMER_SECRET": "M-Pesa",
+    "DARAJA_PASSKEY": "M-Pesa",
+    "DARAJA_TILL_NUMBER": "M-Pesa Buy Goods till",
+    "DARAJA_CALLBACK_SECRET": "M-Pesa callback shared secret (required if M-Pesa is on)",
+    "WISE_API_TOKEN": "Wise payments",
+    "WISE_PROFILE_ID": "Wise payments",
+    "WISE_WEBHOOK_PUBLIC_KEY": "Wise webhook verification",
+    "WISE_MERCHANT_IBAN": "Wise receiving IBAN",
+    "WISE_RECIPIENT_NAME": "Wise account holder name",
+    "ODDS_API_KEY": "Sports odds provider (the-odds-api.com)",
+    "EXCHANGE_REFERRAL_LINKS": "JSON of exchange id -> your referral URL",
+    "ALLOWED_ORIGINS": "Only if the website is hosted separately from the API (comma-separated site origins)",
+    "TRUST_PROXY": "Set 0 only if the app is exposed directly with no proxy",
+    "VITE_API_BASE_URL": "BUILD-TIME: API URL when the website is hosted separately (e.g. Cloudflare Pages)",
+    "VITE_ADSENSE_CLIENT": "BUILD-TIME: Google AdSense publisher id (ca-pub-...)",
+    "VITE_ADSENSE_SLOT": "BUILD-TIME: Google AdSense ad unit id"
+  }
+}
