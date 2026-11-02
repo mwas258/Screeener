@@ -55,6 +55,7 @@ export default function RootLayout() {
           name="subscription"
           options={{ title: 'Subscription Plans', presentation: 'modal' }}
         />
+        <Stack.Screen name="rewards" options={{ title: 'Daily Rewards', presentation: 'card' }} />
         <Stack.Screen
           name="alerts"
           options={{ title: 'Alert Rules', presentation: 'card' }}

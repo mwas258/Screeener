@@ -21,6 +21,7 @@ import {
   pingExchange,
   scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
+import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
 import {
   SUBSCRIPTION_PLANS,
   getAuthoritativePlanPrice,
@@ -234,9 +235,20 @@ async function optionalAuthMiddleware(req: Request, res: Response, next: NextFun
 
 // Rewards, airdrop tracking, alerts and notifications keep their logic in memory; this loads the signed-in user's saved
 // state before the route runs and saves any change before the response is sent (so it survives serverless restarts).
+// Requests for the same user run one at a time (the in-memory state is shared per process), so two quick calls
+// (e.g. status + claim) can't overwrite each other's load/save and cause lost diamonds or "updated elsewhere" errors.
+const userStateLocks = new Map<string, Promise<void>>();
 async function userStateMiddleware(req: Request, res: Response, next: NextFunction) {
   const user: StoredUser | undefined = (req as any).user;
   if (!user || !isDbEnabled()) return next();
+  const prev = userStateLocks.get(user.id) || Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>(r => (release = r));
+  const chained = prev.then(() => mine);
+  userStateLocks.set(user.id, chained);
+  chained.then(() => { if (userStateLocks.get(user.id) === chained) userStateLocks.delete(user.id); });
+  await prev;
+  res.on('close', release);
   let snapshot;
   try {
     snapshot = await hydrateUserState(user.id);
@@ -722,6 +734,35 @@ app.post('/api/calculations', (req, res) => {
 
   res.json(result);
 });
+
+// Order-book liquidity check for a trade size (public, read-only market data)
+const fillCheckLimiter = new Map<string, number[]>();
+app.post('/api/fill-check', wrap(async (req, res) => {
+  const ip = String(req.ip || 'x');
+  const now = Date.now();
+  const recent = (fillCheckLimiter.get(ip) || []).filter(t => now - t < 60_000);
+  if (recent.length >= 20) return res.status(429).json({ error: 'Too many liquidity checks. Wait a minute.' });
+  recent.push(now);
+  fillCheckLimiter.set(ip, recent);
+
+  const { pair, buyExchangeId, sellExchangeId } = req.body || {};
+  const capitalUsd = Number(req.body?.capitalUsd);
+  if (typeof pair !== 'string' || !/^[A-Z0-9]{1,15}\/[A-Z0-9]{2,10}$/.test(pair)) return res.status(400).json({ error: 'Invalid pair.' });
+  if (typeof buyExchangeId !== 'string' || typeof sellExchangeId !== 'string' || !EXCHANGES_REGISTRY[buyExchangeId] || !EXCHANGES_REGISTRY[sellExchangeId]) {
+    return res.status(400).json({ error: 'Unknown exchange.' });
+  }
+  if (!(capitalUsd >= 10 && capitalUsd <= 10_000_000)) return res.status(400).json({ error: 'capitalUsd must be between 10 and 10,000,000.' });
+  try {
+    const result = await runFillCheck({
+      pair, buyExchangeId, sellExchangeId, capitalUsd,
+      buyFeePercent: Math.max(0, Number(req.body?.buyFeePercent) || 0),
+      sellFeePercent: Math.max(0, Number(req.body?.sellFeePercent) || 0),
+    });
+    res.json(result);
+  } catch (err: any) {
+    res.status(502).json({ error: err?.message || 'Could not check liquidity right now.' });
+  }
+}));
 
 // -------------------------------------------------------------
 // 5. Watchlist / Saved Opportunities

@@ -661,7 +661,7 @@ async function loadCcxt(): Promise<any> {
 const ccxtClients: Record<string, any> = {};
 const DEFAULT_CCXT_IDS = ['binance', 'bybit', 'okx'];
 
-async function getClient(exchangeId: string): Promise<any | undefined> {
+export async function getClient(exchangeId: string): Promise<any | undefined> {
   if (ccxtClients[exchangeId]) return ccxtClients[exchangeId];
   const lib = await loadCcxt();
   if (!DEFAULT_CCXT_IDS.includes(exchangeId) && !lib[exchangeId]) return undefined;
