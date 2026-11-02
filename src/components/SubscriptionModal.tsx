@@ -308,6 +308,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   ['Saved pairs', '2', '100'],
                   ['Alert rules', '3', '50'],
                   ['Markets, calculator, chat', '✓', '✓'],
+                  ['Ads', 'Many', 'Few (weekly) · None (monthly, yearly)'],
                 ].map(row => (
                   <div key={row[0]} className="grid grid-cols-[1.5fr_1fr_1fr] border-t border-[#3F3F42] bg-[#2C2C2E]">
                     <div className="p-2.5 text-[#F5F7FA] font-medium">{row[0]}</div>

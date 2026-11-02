@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Search, AlertCircle, RefreshCw, Bookmark, ArrowUpRight, Coins } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
+import { adLevelFor, AD_EVERY_N } from '../../../../packages/shared/src/pricing';
 
 const CRYPTO_PAIRS = [
   { id: 'all', label: 'All Pairs' },
@@ -15,6 +16,8 @@ const CRYPTO_PAIRS = [
 
 export default function ScannerScreen() {
   const router = useRouter();
+  const { data: meData } = useQuery({ queryKey: ['me'], queryFn: () => api.getMe() });
+  const adLevel = adLevelFor(meData?.user?.subscription);
   const [selectedPair, setSelectedPair] = useState('all');
   const [minSpread, setMinSpread] = useState(0.1);
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,7 +84,17 @@ export default function ScannerScreen() {
           </TouchableOpacity>
         </View>
 
-        {opportunities.map((opp: any) => (
+        {opportunities.map((opp: any, idx: number) => (
+          <React.Fragment key={opp.id}>
+          {adLevel !== 'none' && idx > 0 && idx % AD_EVERY_N[adLevel] === 0 && (
+            <TouchableOpacity
+              onPress={() => router.push('/subscription' as any)}
+              className="border border-dashed border-slate-700 rounded-xl p-3 mb-3 items-center"
+            >
+              <Text className="text-slate-500 text-[9px] uppercase mb-1">Sponsored</Text>
+              <Text className="text-white text-xs"><Text className="text-[#FFC107] font-bold">Tired of ads? </Text>Go Pro Monthly to remove them all.</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             key={opp.id}
             activeOpacity={0.85}
@@ -125,6 +138,7 @@ export default function ScannerScreen() {
               </Text>
             </View>
           </TouchableOpacity>
+          </React.Fragment>
         ))}
 
         {opportunities.length === 0 && !isLoading && (

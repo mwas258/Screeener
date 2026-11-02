@@ -142,3 +142,9 @@ One-time setup (GitHub web, works from a phone): repo **Settings > Secrets and v
 
 Run it from **Actions > Build Android APK > Run workflow**, or it runs when `apps/mobile` changes on `main`. A short report of the last build is on the `ci-logs` branch (`android-build.log`).
 
+
+## Ads
+
+Free sees an ad after every 3 listings, Pro Weekly after every 10, Pro Monthly/Yearly none (`adLevelFor` in `packages/shared/src/pricing.ts`).
+Web: set `VITE_ADSENSE_CLIENT` (ca-pub-…) and `VITE_ADSENSE_SLOT` in Vercel after Google AdSense approves the site; until then a "Go Pro to remove ads" card shows in the ad slots.
+Android: the same slots show the upgrade card; real AdMob ads need an AdMob app id (not added yet).

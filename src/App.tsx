@@ -59,6 +59,8 @@ import {
 } from './types';
 import { calculateCryptoArbitrage } from '../packages/shared/src/arbitrage';
 import { SubscriptionModal } from './components/SubscriptionModal';
+import { AdSlot } from './components/AdSlot';
+import { adLevelFor, AD_EVERY_N } from '../packages/shared/src/pricing';
 import { TestRunnerModal } from './components/TestRunnerModal';
 import { AirdropsView } from './components/AirdropsView';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
@@ -362,6 +364,8 @@ export default function App() {
     if (sub.tier === 'normal') return sub.billingPeriod === 'yearly' ? 20 : 30;
     return 30;
   })();
+
+  const adLevel = adLevelFor(userProfile?.subscription);
 
   const fetchExchanges = async () => {
     try {
@@ -765,7 +769,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  {opportunities.slice(0, homeVisible).map(opp => (
+                  {opportunities.slice(0, homeVisible).map((opp, idx) => (<React.Fragment key={opp.id}>{adLevel !== 'none' && idx > 0 && idx % AD_EVERY_N[adLevel] === 0 && <AdSlot level={adLevel} onUpgrade={() => setIsSubscriptionModalOpen(true)} />}
                     <button
                       type="button"
                       key={opp.id}
@@ -788,7 +792,7 @@ export default function App() {
                         </span>
                       </span>
                     </button>
-                  ))}
+                  </React.Fragment>))}
 
                   {opportunities.length > homeVisible && (
                     <button
@@ -1162,7 +1166,7 @@ export default function App() {
 
                 {/* Opportunities Cards */}
                 <div className="space-y-3">
-                  {filteredOpportunities.map(opp => (
+                  {filteredOpportunities.map((opp, idx) => (<React.Fragment key={opp.id}>{adLevel !== 'none' && idx > 0 && idx % AD_EVERY_N[adLevel] === 0 && <AdSlot level={adLevel} onUpgrade={() => setIsSubscriptionModalOpen(true)} />}
                     <div
                       key={opp.id}
                       className="bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#3F3F42]/80 rounded-3xl p-4 transition-all space-y-3"
@@ -1269,7 +1273,7 @@ export default function App() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                  </React.Fragment>))}
 
                   {/* Free plan: the server sends only one spread, so the rest appear as locked placeholders (no data is hidden client-side) */}
                   {userProfile?.subscription?.tier === 'free' && venueTab !== 'dex' &&

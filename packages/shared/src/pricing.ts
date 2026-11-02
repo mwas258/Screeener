@@ -179,3 +179,16 @@ export function getAuthoritativePlanPrice(tier: SubscriptionTier, period: Billin
 export function calculateMpesaAmount(amountUsd: number, exchangeRate: number = DEFAULT_USD_TO_KES_RATE): number {
   return Math.round(amountUsd * exchangeRate);
 }
+
+/**
+ * How many ads a person sees: Free sees a lot, Pro Weekly slightly fewer, Pro Monthly/Yearly (and legacy paid plans) none.
+ * `everyN` = one ad after every N list items.
+ */
+export type AdLevel = 'heavy' | 'light' | 'none';
+export const AD_EVERY_N: Record<AdLevel, number> = { heavy: 3, light: 10, none: 0 };
+export function adLevelFor(sub?: { tier?: string; billingPeriod?: string; status?: string; expiresAt?: string } | null): AdLevel {
+  const active = !!sub && sub.status === 'active' && (!sub.expiresAt || new Date(sub.expiresAt).getTime() > Date.now());
+  if (!active || sub!.tier === 'free') return 'heavy';
+  if (sub!.tier === 'pro' && sub!.billingPeriod === 'weekly') return 'light';
+  return 'none';
+}
