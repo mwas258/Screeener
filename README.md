@@ -148,3 +148,6 @@ Run it from **Actions > Build Android APK > Run workflow**, or it runs when `app
 Free sees an ad after every 3 listings, Pro Weekly after every 10, Pro Monthly/Yearly none (`adLevelFor` in `packages/shared/src/pricing.ts`).
 Web: set `VITE_ADSENSE_CLIENT` (ca-pub-…) and `VITE_ADSENSE_SLOT` in Vercel after Google AdSense approves the site; until then a "Go Pro to remove ads" card shows in the ad slots.
 Android: the same slots show the upgrade card; real AdMob ads need an AdMob app id (not added yet).
+
+## Deploying
+See [docs/DEPLOY.md](docs/DEPLOY.md) (Vercel, Render, Docker/Railway/Fly, Cloudflare Pages) and run `npm run check:env` to see missing settings.

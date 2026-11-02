@@ -144,6 +144,22 @@ for (const method of ['get', 'post', 'put', 'delete', 'patch'] as const) {
 }
 
 // Keep the raw bytes: webhook signatures (Wise) are computed over the exact body that was sent.
+// Optional cross-origin access, only needed when the website is hosted separately from the API (e.g. the site on
+// Cloudflare Pages, the API on Render). ALLOWED_ORIGINS = comma-separated site origins, e.g. https://app.example.com
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean);
+if (allowedOrigins.length) {
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+}
 app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf; } }));
 
 // In-memory persistent alert rules & notifications
