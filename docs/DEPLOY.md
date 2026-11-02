@@ -9,7 +9,7 @@ One list of every setting lives in `scripts/env-spec.json` (also as `.env.exampl
 | **Vercel** | Import the repo. `vercel.json` already sets build, output and API. Add the variables under Project > Settings > Environment Variables, then redeploy. |
 | **Render** | New > Blueprint > pick the repo (`render.yaml` is read). It lists every variable; fill in the ones you use (the rest can stay empty). |
 | **Railway / Fly.io / Cloud Run / any VPS** | Uses the `Dockerfile`: `docker build -t arbitrage-finder . && docker run -p 3000:3000 --env-file .env arbitrage-finder`. Or without Docker: build command `npm install && npm run build`, start command `npm start`. |
-| **Cloudflare Pages** | Cloudflare runs the website only (static). Host the API on Render/Railway, then set on Pages: build command `npm run build:web`, output `dist`, and the build variable `VITE_API_BASE_URL=https://your-api-host`. On the API host set `ALLOWED_ORIGINS=https://your-pages-domain`. |
+| **Cloudflare (Pages / Workers Builds)** | Cloudflare runs the website only (static); `wrangler.jsonc` is included so the deploy works as-is (build command `npm run build`, deploy command `npx wrangler deploy`). The Android APK is too big for Cloudflare (25 MiB limit) so `public/.assetsignore` leaves it out there; the download button still points to the Vercel site. Host the API on Render/Railway, then set the build variable `VITE_API_BASE_URL=https://your-api-host`. On the API host set `ALLOWED_ORIGINS=https://your-pages-domain`. |
 
 Notes
 - Build-time variables (`VITE_*`) are baked into the website: change them, then redeploy/rebuild.

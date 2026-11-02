@@ -1,0 +1,2 @@
+# Cloudflare Workers/Pages cap each asset at 25 MiB. The Android APK is served from the Vercel site instead.
+*.apk
