@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import InstallApp from './components/InstallApp.tsx';
 import './index.css';
+import { ThemeProvider } from './theme-context.tsx';
 
 // If the website is hosted separately from the API, set VITE_API_BASE_URL (e.g. https://my-api.onrender.com) at build time.
 // Every '/api/...' request is then sent there. Unset = same host (Vercel, Render single service, Docker, local).
@@ -13,10 +14,10 @@ if (API_BASE) {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <>
+  <ThemeProvider>
     <App />
     <InstallApp />
-  </>
+  </ThemeProvider>
 );
 
 // Register the service worker (needed for "Install app"). Production only so dev hot-reload is unaffected.

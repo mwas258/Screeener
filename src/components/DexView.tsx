@@ -104,15 +104,15 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
   const VenueBox = ({ label, v, tone }: { label: string; v: Venue; tone: string }) => {
     const link = v.type === 'dex' ? safeDexUrl(v.url) : undefined;
     return (
-      <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2 text-[11px] min-w-0">
+      <div className="bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-xl p-2 text-[11px] min-w-0">
         <div className={`text-[9px] font-bold tracking-wider ${tone}`}>
           {label} · {v.type.toUpperCase()}
         </div>
-        <div className="font-bold text-[#F5F7FA] truncate capitalize">{v.name}</div>
-        <div className="font-mono text-[#A4ADBC] tabular-nums">${fmtPrice(v.priceUsd)}</div>
-        {v.liquidityUsd ? <div className="text-[10px] text-[#707B8D]">Pool ${Math.round(v.liquidityUsd).toLocaleString()}</div> : null}
+        <div className="font-bold text-[color:var(--color-primary-text)] truncate capitalize">{v.name}</div>
+        <div className="font-mono text-[color:var(--color-secondary-text)] tabular-nums">${fmtPrice(v.priceUsd)}</div>
+        {v.liquidityUsd ? <div className="text-[10px] text-[color:var(--color-disabled-text)]">Pool ${Math.round(v.liquidityUsd).toLocaleString()}</div> : null}
         {link && (
-          <a href={link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[#FFC107] font-semibold">
+          <a href={link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[color:var(--color-gold-text)] font-semibold">
             Chart <ExternalLink className="w-3 h-3" />
           </a>
         )}
@@ -122,68 +122,68 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
 
   return (
     <div className="space-y-3.5">
-      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
+      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-3 text-[11px] text-[color:var(--color-secondary-text)] leading-relaxed">
         Compares the same token across DEX pools and against centralised exchanges. Pools must be 3+ days old, hold $50k+ liquidity and trade at
         a price close to the exchange price, which filters out most fake clones. Costs include swap fees, price impact and network gas.
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-[#A4ADBC] px-1">
+      <div className="flex items-center justify-between text-[11px] text-[color:var(--color-secondary-text)] px-1">
         <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[#FFC107]" />
+          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[color:var(--color-gold)]" />
           Profitable only
         </label>
-        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[#FFC107] font-bold disabled:opacity-60">
+        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[color:var(--color-gold-text)] font-bold disabled:opacity-60">
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           {secs === null ? 'Loading…' : `Updated ${secs}s ago`}
         </button>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
+        <div className="flex items-center gap-2 text-xs text-[color:var(--color-warning-text)] bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 rounded-xl px-3 py-2">
           <AlertCircle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
 
       <div className="space-y-3">
         {shown.map(o => (
-          <div key={o.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3">
+          <div key={o.id} className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#F5F7FA] flex items-center gap-2 flex-wrap">
+                <div className="text-sm font-bold text-[color:var(--color-primary-text)] flex items-center gap-2 flex-wrap">
                   {o.symbol}/USDT
-                  <span className="text-[10px] bg-[#232325] text-[#A4ADBC] border border-[#3F3F42] px-1.5 py-0.5 rounded-lg font-mono">
+                  <span className="text-[10px] bg-[color:var(--color-secondary-bg)] text-[color:var(--color-secondary-text)] border border-[color:var(--color-border)] px-1.5 py-0.5 rounded-lg font-mono">
                     {o.kind === 'dex-dex' ? 'DEX → DEX' : 'DEX ↔ CEX'}
                   </span>
-                  <span className="text-[10px] text-[#A4ADBC] capitalize">{o.chain}</span>
+                  <span className="text-[10px] text-[color:var(--color-secondary-text)] capitalize">{o.chain}</span>
                 </div>
-                <div className="text-[11px] text-[#A4ADBC] mt-0.5">
+                <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5">
                   {o.requiresTransfer ? 'Needs a deposit or withdrawal between DEX wallet and exchange' : 'Same chain, no transfer needed'}
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <div className={`text-lg font-extrabold font-mono tabular-nums ${o.netPercent >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                <div className={`text-lg font-extrabold font-mono tabular-nums ${o.netPercent >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                   {o.netPercent >= 0 ? '+' : ''}
                   {o.netPercent}%
                 </div>
-                <div className="text-[10px] text-[#707B8D]">net of costs</div>
+                <div className="text-[10px] text-[color:var(--color-disabled-text)]">net of costs</div>
               </div>
             </div>
 
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-              <VenueBox label="BUY" v={o.buy} tone="text-[#31C48D]" />
-              <ArrowRight className="w-4 h-4 text-[#707B8D]" />
-              <VenueBox label="SELL" v={o.sell} tone="text-[#F87171]" />
+              <VenueBox label="BUY" v={o.buy} tone="text-[color:var(--color-positive-text)]" />
+              <ArrowRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
+              <VenueBox label="SELL" v={o.sell} tone="text-[color:var(--color-negative-text)]" />
             </div>
 
-            <div className="text-[11px] text-[#A4ADBC]">
-              Liquidity: <span className="font-mono font-semibold text-[#F5F7FA]">${o.liquidityUsd.toLocaleString()}</span>
+            <div className="text-[11px] text-[color:var(--color-secondary-text)]">
+              Liquidity: <span className="font-mono font-semibold text-[color:var(--color-primary-text)]">${o.liquidityUsd.toLocaleString()}</span>
               {' | '}Profit (per $1,000):{' '}
-              <span className={`font-mono font-bold ${o.estimatedProfitUsd >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+              <span className={`font-mono font-bold ${o.estimatedProfitUsd >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                 {o.estimatedProfitUsd >= 0 ? '+' : '-'}${Math.abs(o.estimatedProfitUsd).toFixed(2)}
               </span>
               {' | '}Gas ~${o.gasUsd.toFixed(2)}
             </div>
-            <div className="text-[10px] text-[#707B8D]">Gross before costs: {o.grossPercent}%</div>
+            <div className="text-[10px] text-[color:var(--color-disabled-text)]">Gross before costs: {o.grossPercent}%</div>
           </div>
         ))}
 
@@ -194,32 +194,32 @@ export default function DexView({ token, isPaid, onUpgrade, onUnauthorized, onCo
               key={`locked-${i}`}
               type="button"
               onClick={onUpgrade}
-              className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-3xl p-4 text-left transition-all"
+              className="w-full flex items-center gap-3 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] hover:border-[color:var(--color-gold)]/40 rounded-3xl p-4 text-left transition-all"
             >
-              <span className="w-11 h-11 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 flex items-center justify-center text-[color:var(--color-gold-text)] shrink-0">
                 <Lock className="w-5 h-5" />
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold text-[#F5F7FA]">Token hidden</span>
-                <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see {hidden} more DEX gap{hidden === 1 ? '' : 's'}</span>
+                <span className="block text-sm font-bold text-[color:var(--color-primary-text)]">Token hidden</span>
+                <span className="block text-[11px] text-[color:var(--color-secondary-text)]">Upgrade to see {hidden} more DEX gap{hidden === 1 ? '' : 's'}</span>
               </span>
-              <span className="text-xs font-bold text-[#FFC107] shrink-0">Upgrade →</span>
+              <span className="text-xs font-bold text-[color:var(--color-gold-text)] shrink-0">Upgrade →</span>
             </button>
           ))}
 
         {shown.length === 0 && !loading && !error && (
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
-            <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
-            <div className="text-xs font-bold text-[#F5F7FA]">No profitable DEX gaps right now</div>
-            <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-8 text-center space-y-2">
+            <AlertCircle className="w-8 h-8 text-[color:var(--color-disabled-text)] mx-auto" />
+            <div className="text-xs font-bold text-[color:var(--color-primary-text)]">No profitable DEX gaps right now</div>
+            <div className="text-[11px] text-[color:var(--color-secondary-text)] max-w-xs mx-auto">
               Gas and pool fees consume most small gaps. Untick &quot;Profitable only&quot; to see the nearest misses.
             </div>
           </div>
         )}
       </div>
 
-      <div className="flex items-start gap-2 text-[11px] text-[#A4ADBC] bg-[#F0A83E]/5 border border-[#F0A83E]/25 rounded-2xl p-3">
-        <AlertCircle className="w-4 h-4 text-[#F0A83E] shrink-0 mt-0.5" />
+      <div className="flex items-start gap-2 text-[11px] text-[color:var(--color-secondary-text)] bg-[color:var(--color-warning)]/5 border border-[color:var(--color-warning)]/25 rounded-2xl p-3">
+        <AlertCircle className="w-4 h-4 text-[color:var(--color-warning-text)] shrink-0 mt-0.5" />
         <span>
           Always check the token contract yourself before trading. Some tokens block selling (honeypots) in ways price data cannot show, and
           pool liquidity can be withdrawn at any time.

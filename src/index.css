@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 @layer base {
+  /* ---- Design tokens. Dark is the default; Light overrides below. Components only ever use these variables. ---- */
   :root {
+    color-scheme: dark;
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
 
@@ -11,6 +13,7 @@
     --color-elevated-surface: #363639;
     --color-border: #3F3F42;
     --color-primary-gold: #FFC107;
+    --color-gold: #FFC107;
     --color-pressed-gold: #E5AC00;
     --color-primary-text: #F5F7FA;
     --color-secondary-text: #A4ADBC;
@@ -19,6 +22,55 @@
     --color-negative: #F16C75;
     --color-warning: #F0A83E;
     --color-info: #63A7F5;
+
+    /* Text-safe variants of the accent colours (darker in Light so they stay readable on white) */
+    --color-gold-text: #FFC107;
+    --color-positive-text: #31C48D;
+    --color-negative-text: #F16C75;
+    --color-warning-text: #F0A83E;
+    --color-info-text: #63A7F5;
+    --color-on-gold: #1A1A1A; /* text on gold buttons: dark in both themes */
+
+    --color-shadow-strong: rgba(0, 0, 0, 0.8);
+    --color-shadow-soft: rgba(0, 0, 0, 0.25);
+
+    --glass-bg: rgba(17, 23, 34, 0.78);
+    --glass-nav-bg: rgba(17, 23, 34, 0.88);
+    --glass-tab-bg: rgba(17, 23, 34, 0.85);
+    --glass-border: rgba(42, 52, 69, 0.75);
+    --glass-nav-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(245, 197, 66, 0.05);
+    --scroll-thumb-hover: #52525a;
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --color-main-bg: #F4F5F7;
+    --color-secondary-bg: #EEF0F3;
+    --color-card-surface: #FFFFFF;
+    --color-elevated-surface: #E8EAEE;
+    --color-border: #D5D9E0;
+    --color-primary-text: #1B1D21;
+    --color-secondary-text: #566070;
+    --color-disabled-text: #8A93A2;
+    --color-pressed-gold: #E0A800;
+
+    --color-gold-text: #8A6100;
+    --color-positive: #1FA672;
+    --color-negative: #E0414D;
+    --color-positive-text: #0E7A52;
+    --color-negative-text: #C0303C;
+    --color-warning-text: #955700;
+    --color-info-text: #1D68BF;
+
+    --color-shadow-strong: rgba(20, 24, 33, 0.16);
+    --color-shadow-soft: rgba(20, 24, 33, 0.08);
+
+    --glass-bg: rgba(255, 255, 255, 0.82);
+    --glass-nav-bg: rgba(255, 255, 255, 0.92);
+    --glass-tab-bg: rgba(255, 255, 255, 0.9);
+    --glass-border: rgba(20, 24, 33, 0.12);
+    --glass-nav-shadow: 0 12px 28px -6px rgba(20, 24, 33, 0.18), 0 0 0 1px rgba(20, 24, 33, 0.04);
+    --scroll-thumb-hover: #B4BAC6;
   }
 
   body {
@@ -27,29 +79,41 @@
     color: var(--color-primary-text);
     overflow-x: hidden;
   }
+
+  /* Smooth, but only after the first paint (added by the theme provider for ~250ms while switching), and never for people who opt out of motion */
+  html.theme-switching body,
+  html.theme-switching body * {
+    transition-property: background-color, border-color, color, fill, stroke;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html.theme-switching body,
+    html.theme-switching body * { transition: none !important; }
+  }
 }
 
 /* Glassmorphism Surface Utilities */
 .glass-surface {
-  background: rgba(17, 23, 34, 0.78);
+  background: var(--glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(42, 52, 69, 0.75);
+  border: 1px solid var(--glass-border);
 }
 
 .glass-nav-container {
-  background: rgba(17, 23, 34, 0.88);
+  background: var(--glass-nav-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(42, 52, 69, 0.85);
-  box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(245, 197, 66, 0.05);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-nav-shadow);
 }
 
 .glass-tab-bar {
-  background: rgba(17, 23, 34, 0.85);
+  background: var(--glass-tab-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(42, 52, 69, 0.8);
+  border: 1px solid var(--glass-border);
 }
 
 .gold-glow {
@@ -60,20 +124,20 @@
   box-shadow: 0 0 16px -2px rgba(245, 197, 66, 0.14);
 }
 
-/* Custom scrollbars for dark theme */
+/* Custom scrollbars (follow the active theme) */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #1A1A1A;
+  background: var(--color-main-bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: #3F3F42;
+  background: var(--color-border);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3A475C;
+  background: var(--scroll-thumb-hover);
 }
 
 .tabular-nums {

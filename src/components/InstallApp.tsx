@@ -100,24 +100,24 @@ export default function InstallApp() {
     <div
       role="dialog"
       aria-label="Install Arbitrage Finder"
-      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-md rounded-2xl border border-[#FFC107]/35 bg-[#232325]/95 backdrop-blur-xl shadow-2xl shadow-black/50 p-3.5 flex flex-wrap items-center gap-3"
+      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-md rounded-2xl border border-[color:var(--color-gold)]/35 bg-[color:var(--color-secondary-bg)]/95 backdrop-blur-xl shadow-2xl shadow-[color:var(--color-shadow-strong)] p-3.5 flex flex-wrap items-center gap-3"
       style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
     >
       <img src="/icons/icon-192.png" alt="" className="w-11 h-11 rounded-xl shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-[#F5F7FA] leading-tight">Get the Arbitrage Finder app</p>
+        <p className="text-sm font-bold text-[color:var(--color-primary-text)] leading-tight">Get the Arbitrage Finder app</p>
         {apk ? (
-          <p className="text-xs text-[#A4ADBC] mt-0.5">
+          <p className="text-xs text-[color:var(--color-secondary-text)] mt-0.5">
             Android app{apk.sizeBytes ? ` · ${(apk.sizeBytes / 1048576).toFixed(0)} MB` : ''}.{' '}
-            <button type="button" onClick={() => setShowSteps(v => !v)} className="underline text-[#FFC107]">
+            <button type="button" onClick={() => setShowSteps(v => !v)} className="underline text-[color:var(--color-gold-text)]">
               How to install
             </button>
           </p>
         ) : deferred ? (
-          <p className="text-xs text-[#A4ADBC] mt-0.5">Install it on your phone for one-tap access, full screen.</p>
+          <p className="text-xs text-[color:var(--color-secondary-text)] mt-0.5">Install it on your phone for one-tap access, full screen.</p>
         ) : (
-          <p className="text-xs text-[#A4ADBC] mt-0.5">
-            Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 text-[#FFC107]" /> Share, then <b className="text-[#F5F7FA]">Add to Home Screen</b>.
+          <p className="text-xs text-[color:var(--color-secondary-text)] mt-0.5">
+            Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 text-[color:var(--color-gold-text)]" /> Share, then <b className="text-[color:var(--color-primary-text)]">Add to Home Screen</b>.
           </p>
         )}
       </div>
@@ -126,7 +126,7 @@ export default function InstallApp() {
           href={APK_URL}
           download="arbitrage-finder.apk"
           onClick={() => setShowSteps(true)}
-          className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] text-sm font-bold"
+          className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] text-sm font-bold"
         >
           <Download className="w-4 h-4" /> Download
         </a>
@@ -134,20 +134,20 @@ export default function InstallApp() {
       {!apk && deferred && (
         <button
           onClick={install}
-          className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] text-sm font-bold"
+          className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] text-sm font-bold"
         >
           <Download className="w-4 h-4" /> Install
         </button>
       )}
-      <button onClick={dismiss} aria-label="Dismiss" className="shrink-0 p-1.5 text-[#707B8D] hover:text-[#F5F7FA]">
+      <button onClick={dismiss} aria-label="Dismiss" className="shrink-0 p-1.5 text-[color:var(--color-disabled-text)] hover:text-[color:var(--color-primary-text)]">
         <X className="w-4 h-4" />
       </button>
       {apk && showSteps && (
-        <ol className="basis-full text-xs text-[#C7C7CC] list-decimal pl-5 space-y-1 pt-1">
-          <li>Wait for the download to finish, then open the <b className="text-[#F5F7FA]">Files</b> app (or tap the download notification).</li>
-          <li>Open <b className="text-[#F5F7FA]">Downloads</b> and tap <b className="text-[#F5F7FA]">arbitrage-finder.apk</b>.</li>
-          <li>If asked, allow <b className="text-[#F5F7FA]">Install unknown apps</b> for Chrome or Files, go back, and tap <b className="text-[#F5F7FA]">Install</b>.</li>
-          <li>If Play Protect warns about an unknown developer, choose <b className="text-[#F5F7FA]">Install anyway</b>. The app is not on the Play Store.</li>
+        <ol className="basis-full text-xs text-[color:var(--color-secondary-text)] list-decimal pl-5 space-y-1 pt-1">
+          <li>Wait for the download to finish, then open the <b className="text-[color:var(--color-primary-text)]">Files</b> app (or tap the download notification).</li>
+          <li>Open <b className="text-[color:var(--color-primary-text)]">Downloads</b> and tap <b className="text-[color:var(--color-primary-text)]">arbitrage-finder.apk</b>.</li>
+          <li>If asked, allow <b className="text-[color:var(--color-primary-text)]">Install unknown apps</b> for Chrome or Files, go back, and tap <b className="text-[color:var(--color-primary-text)]">Install</b>.</li>
+          <li>If Play Protect warns about an unknown developer, choose <b className="text-[color:var(--color-primary-text)]">Install anyway</b>. The app is not on the Play Store.</li>
         </ol>
       )}
     </div>

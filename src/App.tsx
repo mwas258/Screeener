@@ -60,6 +60,7 @@ import {
 import { calculateCryptoArbitrage } from '../packages/shared/src/arbitrage';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { AdSlot } from './components/AdSlot';
+import { ThemeSelector } from './theme-context';
 import { adLevelFor, AD_EVERY_N } from '../packages/shared/src/pricing';
 import { TestRunnerModal } from './components/TestRunnerModal';
 import { AirdropsView } from './components/AirdropsView';
@@ -600,38 +601,38 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#1A1A1A] text-[#F5F7FA] flex flex-col font-sans selection:bg-[#FFC107]/20 selection:text-[#FFC107]">
+    <div className="min-h-screen bg-[color:var(--color-main-bg)] text-[color:var(--color-primary-text)] flex flex-col font-sans selection:bg-[color:var(--color-gold)]/20 selection:text-[color:var(--color-gold-text)]">
       {/* Top bar: centered brand */}
-      <header className="sticky top-0 z-40 bg-[#FFC107] text-[#1A1A1A] rounded-b-[28px] px-4 md:px-8 py-3.5 flex items-center justify-center gap-2.5">
+      <header className="sticky top-0 z-40 bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] rounded-b-[28px] px-4 md:px-8 py-3.5 flex items-center justify-center gap-2.5">
         <Rocket className="w-6 h-6 shrink-0" strokeWidth={2.4} />
         <span className="font-extrabold text-xl tracking-tight">Arbitrage Finder</span>
       </header>
 
       {/* Alert Banner */}
       {alertBanner && (
-        <div className="bg-[#FFC107] text-[#1A1A1A] px-4 py-1.5 text-xs font-bold text-center animate-in slide-in-from-top-2">
+        <div className="bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] px-4 py-1.5 text-xs font-bold text-center animate-in slide-in-from-top-2">
           {alertBanner}
         </div>
       )}
 
       {/* Main Container */}
-      <main className="flex-1 flex justify-center p-0 md:p-6 overflow-x-hidden bg-[#1A1A1A]">
+      <main className="flex-1 flex justify-center p-0 md:p-6 overflow-x-hidden bg-[color:var(--color-main-bg)]">
         {/* Mobile Device Frame or Desktop Container */}
         <div
           className={`w-full transition-all duration-300 relative ${
             viewMode === 'mobile'
-              ? 'max-w-[420px] bg-[#1A1A1A] md:rounded-[40px] md:border-[8px] md:border-[#363639] md:shadow-2xl shadow-black/80 flex flex-col min-h-[844px] my-auto'
+              ? 'max-w-[420px] bg-[color:var(--color-main-bg)] md:rounded-[40px] md:border-[8px] md:border-[color:var(--color-elevated-surface)] md:shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col min-h-[844px] my-auto'
               : 'max-w-6xl w-full flex flex-col'
           }`}
         >
           {/* Mobile Status Bar (Visible only in mobile simulator frame) */}
           {viewMode === 'mobile' && (
-            <div className="hidden md:flex items-center justify-between px-6 pt-3 pb-2 text-[11px] text-[#A4ADBC] select-none">
-              <span className="font-semibold text-[#F5F7FA]">9:41</span>
-              <div className="w-20 h-3.5 bg-[#363639] rounded-full mx-auto" />
+            <div className="hidden md:flex items-center justify-between px-6 pt-3 pb-2 text-[11px] text-[color:var(--color-secondary-text)] select-none">
+              <span className="font-semibold text-[color:var(--color-primary-text)]">9:41</span>
+              <div className="w-20 h-3.5 bg-[color:var(--color-elevated-surface)] rounded-full mx-auto" />
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] text-[#A4ADBC]">CCXT</span>
-                <span className="text-[#31C48D] font-bold text-[10px]">LIVE</span>
+                <span className="font-mono text-[10px] text-[color:var(--color-secondary-text)]">CCXT</span>
+                <span className="text-[color:var(--color-positive-text)] font-bold text-[10px]">LIVE</span>
               </div>
             </div>
           )}
@@ -642,62 +643,62 @@ export default function App() {
             {activeTab === 'home' && (
               <div className="space-y-4">
                 {/* Hero Stat Box */}
-                <div className="bg-gradient-to-br from-[#2C2C2E] to-[#232325] border border-[#3F3F42] rounded-3xl p-4.5 shadow-xl relative overflow-hidden">
+                <div className="bg-gradient-to-br from-[color:var(--color-card-surface)] to-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-3xl p-4.5 shadow-xl relative overflow-hidden">
                   {topArb ? (
                     <div
                       onClick={() => setActiveDetailOpp(topArb)}
-                      className="cursor-pointer bg-[#1A1A1A] hover:bg-[#1A1A1A]/80 border border-[#FFC107]/30 hover:border-[#FFC107]/70 rounded-2xl p-4 transition-all mt-2.5 shadow-md"
+                      className="cursor-pointer bg-[color:var(--color-main-bg)] hover:bg-[color:var(--color-main-bg)]/80 border border-[color:var(--color-gold)]/30 hover:border-[color:var(--color-gold)]/70 rounded-2xl p-4 transition-all mt-2.5 shadow-md"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                          <Coins className="w-3.5 h-3.5 text-[#FFC107]" />
+                        <span className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                          <Coins className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
                           {topArb.pair}
                         </span>
-                        <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-lg">
+                        <span className="text-xs font-bold text-[color:var(--color-positive-text)] font-mono tabular-nums bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-2 py-0.5 rounded-lg">
                           +{topArb.grossSpreadPercent}% Spread
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-[#3F3F42] text-xs">
-                        <div className="bg-[#2C2C2E] p-2.5 rounded-xl border border-[#3F3F42]">
-                          <div className="text-[10px] text-[#A4ADBC]">Buy Low on</div>
-                          <div className="font-bold text-[#F5F7FA]">{topArb.buyExchange.name}</div>
-                          <div className="font-mono text-[#31C48D] text-xs mt-0.5 tabular-nums font-bold">
+                      <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-[color:var(--color-border)] text-xs">
+                        <div className="bg-[color:var(--color-card-surface)] p-2.5 rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[10px] text-[color:var(--color-secondary-text)]">Buy Low on</div>
+                          <div className="font-bold text-[color:var(--color-primary-text)]">{topArb.buyExchange.name}</div>
+                          <div className="font-mono text-[color:var(--color-positive-text)] text-xs mt-0.5 tabular-nums font-bold">
                             ${fmtPrice(topArb.buyExchange.askPrice)}
                           </div>
                         </div>
 
-                        <div className="bg-[#2C2C2E] p-2.5 rounded-xl border border-[#3F3F42]">
-                          <div className="text-[10px] text-[#A4ADBC]">Sell High on</div>
-                          <div className="font-bold text-[#F5F7FA]">{topArb.sellExchange.name}</div>
-                          <div className="font-mono text-[#31C48D] text-xs mt-0.5 tabular-nums font-bold">
+                        <div className="bg-[color:var(--color-card-surface)] p-2.5 rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[10px] text-[color:var(--color-secondary-text)]">Sell High on</div>
+                          <div className="font-bold text-[color:var(--color-primary-text)]">{topArb.sellExchange.name}</div>
+                          <div className="font-mono text-[color:var(--color-positive-text)] text-xs mt-0.5 tabular-nums font-bold">
                             ${fmtPrice(topArb.sellExchange.bidPrice)}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#3F3F42] text-xs">
-                        <span className="text-[#A4ADBC] text-[11px]">
-                          Est. Net ROI: <strong className="text-[#31C48D] font-mono tabular-nums">+{topArb.netSpreadPercent}%</strong>
+                      <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[color:var(--color-border)] text-xs">
+                        <span className="text-[color:var(--color-secondary-text)] text-[11px]">
+                          Est. Net ROI: <strong className="text-[color:var(--color-positive-text)] font-mono tabular-nums">+{topArb.netSpreadPercent}%</strong>
                         </span>
-                        <span className="text-[#FFC107] font-bold flex items-center gap-1 text-[11px]">
+                        <span className="text-[color:var(--color-gold-text)] font-bold flex items-center gap-1 text-[11px]">
                           Calculate Net Profit <ChevronRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
                     </div>
                   ) : (
-                    <div className="py-6 text-center text-[#707B8D] text-xs">
+                    <div className="py-6 text-center text-[color:var(--color-disabled-text)] text-xs">
                       Fetching live orderbooks from every connected exchange...
                     </div>
                   )}
                 </div>
 
                 {/* Initial Testing Exchanges Status Strip */}
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2">
+                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-3.5 space-y-2">
                   <div className="flex items-center justify-end text-xs">
                     <button
                       onClick={() => setIsExchangesModalOpen(true)}
-                      className="text-[#FFC107] text-[11px] font-semibold hover:underline"
+                      className="text-[color:var(--color-gold-text)] text-[11px] font-semibold hover:underline"
                     >
                       All exchanges →
                     </button>
@@ -705,12 +706,12 @@ export default function App() {
 
                   <div className="grid grid-cols-3 gap-2 pt-1">
                     {exchangesList.filter((ex: any) => ex.enabled).map((ex: any) => (
-                      <div key={ex.id} className="bg-[#232325] p-2 rounded-2xl border border-[#3F3F42] text-center">
+                      <div key={ex.id} className="bg-[color:var(--color-secondary-bg)] p-2 rounded-2xl border border-[color:var(--color-border)] text-center">
                         <div className="flex items-center justify-center gap-1">
-                          <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[#F0616D]' : 'bg-[#31C48D]'}`} />
-                          <span className="text-xs font-bold text-[#F5F7FA] truncate">{ex.name}</span>
+                          <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[color:var(--color-negative)]' : 'bg-[color:var(--color-positive)]'}`} />
+                          <span className="text-xs font-bold text-[color:var(--color-primary-text)] truncate">{ex.name}</span>
                         </div>
-                        <div className="text-[10px] text-[#A4ADBC] font-mono mt-0.5">
+                        <div className="text-[10px] text-[color:var(--color-secondary-text)] font-mono mt-0.5">
                           {ex.status === 'error' ? 'offline' : ex.lastPingMs ? `${ex.lastPingMs}ms` : 'live'}
                         </div>
                       </div>
@@ -722,13 +723,13 @@ export default function App() {
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     onClick={() => setActiveTab('scanner')}
-                    className="p-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl text-left transition-all group"
+                    className="p-3 bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-2xl text-left transition-all group"
                   >
-                    <div className="w-7 h-7 rounded-xl bg-[#63A7F5]/10 border border-[#63A7F5]/20 flex items-center justify-center text-[#63A7F5] mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-7 h-7 rounded-xl bg-[color:var(--color-info)]/10 border border-[color:var(--color-info)]/20 flex items-center justify-center text-[color:var(--color-info-text)] mb-1.5 group-hover:scale-105 transition-transform">
                       <TrendingUp className="w-3.5 h-3.5" />
                     </div>
-                    <div className="text-xs font-bold text-[#F5F7FA]">Scanner</div>
-                    <div className="text-[10px] text-[#A4ADBC] mt-0.5">Top Spreads</div>
+                    <div className="text-xs font-bold text-[color:var(--color-primary-text)]">Scanner</div>
+                    <div className="text-[10px] text-[color:var(--color-secondary-text)] mt-0.5">Top Spreads</div>
                   </button>
 
                   <button
@@ -736,35 +737,35 @@ export default function App() {
                       setActiveTab('profile');
                       setProfileSubScreen('airdrops');
                     }}
-                    className="p-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#FFC107]/30 rounded-2xl text-left transition-all group"
+                    className="p-3 bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-gold)]/30 rounded-2xl text-left transition-all group"
                   >
-                    <div className="w-7 h-7 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107] mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-7 h-7 rounded-xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/20 flex items-center justify-center text-[color:var(--color-gold-text)] mb-1.5 group-hover:scale-105 transition-transform">
                       <Gift className="w-3.5 h-3.5" />
                     </div>
-                    <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1">
+                    <div className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1">
                       <span>Airdrops</span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--color-gold)] animate-pulse" />
                     </div>
-                    <div className="text-[10px] text-[#FFC107]/80 mt-0.5">Waves Radar</div>
+                    <div className="text-[10px] text-[color:var(--color-gold-text)]/80 mt-0.5">Waves Radar</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab('calculator')}
-                    className="p-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl text-left transition-all group"
+                    className="p-3 bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-2xl text-left transition-all group"
                   >
-                    <div className="w-7 h-7 rounded-xl bg-[#31C48D]/10 border border-[#31C48D]/20 flex items-center justify-center text-[#31C48D] mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-7 h-7 rounded-xl bg-[color:var(--color-positive)]/10 border border-[color:var(--color-positive)]/20 flex items-center justify-center text-[color:var(--color-positive-text)] mb-1.5 group-hover:scale-105 transition-transform">
                       <Calculator className="w-3.5 h-3.5" />
                     </div>
-                    <div className="text-xs font-bold text-[#F5F7FA]">Calculator</div>
-                    <div className="text-[10px] text-[#A4ADBC] mt-0.5">Net Profit</div>
+                    <div className="text-xs font-bold text-[color:var(--color-primary-text)]">Calculator</div>
+                    <div className="text-[10px] text-[color:var(--color-secondary-text)] mt-0.5">Net Profit</div>
                   </button>
                 </div>
 
                 {/* Live feed: every spread, scrolling */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">Live Opportunities</span>
-                    <span className="text-[11px] text-[#A4ADBC] font-mono tabular-nums">
+                    <span className="text-xs font-bold text-[color:var(--color-primary-text)] uppercase tracking-wider">Live Opportunities</span>
+                    <span className="text-[11px] text-[color:var(--color-secondary-text)] font-mono tabular-nums">
                       {Math.min(opportunities.length, homeVisible)} shown{totalFound > opportunities.length ? ` of ${totalFound}` : ''}
                     </span>
                   </div>
@@ -774,20 +775,20 @@ export default function App() {
                       type="button"
                       key={opp.id}
                       onClick={() => setActiveDetailOpp(opp)}
-                      className="w-full flex items-center gap-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl px-3 py-2.5 text-left transition-colors"
+                      className="w-full flex items-center gap-3 bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-2xl px-3 py-2.5 text-left transition-colors"
                     >
-                      <span className="w-9 h-9 rounded-full bg-[#232325] border border-[#3F3F42] flex items-center justify-center text-[10px] font-bold text-[#FFC107] shrink-0">
+                      <span className="w-9 h-9 rounded-full bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] flex items-center justify-center text-[10px] font-bold text-[color:var(--color-gold-text)] shrink-0">
                         {opp.baseAsset.slice(0, 4)}
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-bold text-[#F5F7FA] truncate">{opp.pair}</span>
-                        <span className="block text-[11px] text-[#A4ADBC] truncate">
+                        <span className="block text-sm font-bold text-[color:var(--color-primary-text)] truncate">{opp.pair}</span>
+                        <span className="block text-[11px] text-[color:var(--color-secondary-text)] truncate">
                           {opp.buyExchange.name} → {opp.sellExchange.name}
                         </span>
                       </span>
                       <span className="text-right shrink-0">
-                        <span className="block text-sm font-bold text-[#31C48D] font-mono tabular-nums">+{opp.grossSpreadPercent}%</span>
-                        <span className="block text-[11px] text-[#A4ADBC] font-mono tabular-nums">
+                        <span className="block text-sm font-bold text-[color:var(--color-positive-text)] font-mono tabular-nums">+{opp.grossSpreadPercent}%</span>
+                        <span className="block text-[11px] text-[color:var(--color-secondary-text)] font-mono tabular-nums">
                           net {opp.netSpreadPercent >= 0 ? '+' : ''}{Number(opp.netSpreadPercent).toFixed(2)}%
                         </span>
                       </span>
@@ -798,7 +799,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setHomeVisible(v => v + 40)}
-                      className="w-full py-2.5 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] text-xs font-semibold text-[#FFC107]"
+                      className="w-full py-2.5 rounded-2xl bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] text-xs font-semibold text-[color:var(--color-gold-text)]"
                     >
                       Show more
                     </button>
@@ -810,43 +811,43 @@ export default function App() {
                         key={`home-locked-${i}`}
                         type="button"
                         onClick={() => setIsSubscriptionModalOpen(true)}
-                        className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl px-3 py-2.5 text-left"
+                        className="w-full flex items-center gap-3 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl px-3 py-2.5 text-left"
                       >
-                        <span className="w-9 h-9 rounded-full bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
+                        <span className="w-9 h-9 rounded-full bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 flex items-center justify-center text-[color:var(--color-gold-text)] shrink-0">
                           <Lock className="w-4 h-4" />
                         </span>
-                        <span className="flex-1 text-sm font-bold text-[#F5F7FA]">Pair hidden</span>
-                        <span className="text-xs font-bold text-[#FFC107]">Unlock →</span>
+                        <span className="flex-1 text-sm font-bold text-[color:var(--color-primary-text)]">Pair hidden</span>
+                        <span className="text-xs font-bold text-[color:var(--color-gold-text)]">Unlock →</span>
                       </button>
                     ))}
 
                   {opportunities.length === 0 && (
-                    <div className="py-6 text-center text-[#707B8D] text-xs">Fetching live orderbooks…</div>
+                    <div className="py-6 text-center text-[color:var(--color-disabled-text)] text-xs">Fetching live orderbooks…</div>
                   )}
                 </div>
 
                 {/* M-Pesa & Subscriptions Strip */}
                 <div
                   onClick={() => setIsSubscriptionModalOpen(true)}
-                  className="cursor-pointer bg-[#2C2C2E] border border-[#FFC107]/30 rounded-3xl p-4 flex items-center justify-between gap-3 shadow-md hover:border-[#FFC107]/60 transition-all"
+                  className="cursor-pointer bg-[color:var(--color-card-surface)] border border-[color:var(--color-gold)]/30 rounded-3xl p-4 flex items-center justify-between gap-3 shadow-md hover:border-[color:var(--color-gold)]/60 transition-all"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 flex items-center justify-center text-[color:var(--color-gold-text)] shrink-0">
                       <Smartphone className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
+                      <div className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
                         <span>Safaricom M-Pesa Buy Goods</span>
-                        <span className="text-[9px] bg-[#31C48D] text-[#1A1A1A] font-bold px-1.5 py-0.5 rounded-full">
+                        <span className="text-[9px] bg-[color:var(--color-positive)] text-[color:var(--color-on-gold)] font-bold px-1.5 py-0.5 rounded-full">
                           SAVE 10%
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#A4ADBC] mt-0.5">
+                      <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5">
                         Upgrade to Pro: $378/yr (Save $42) or $35/mo with STK Push.
                       </div>
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#FFC107] shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-[color:var(--color-gold-text)] shrink-0" />
                 </div>
               </div>
             )}
@@ -860,7 +861,7 @@ export default function App() {
                 onUnauthorized={handleSignOut}
                 onOpenExchangeLinks={() => setShowExchangeLinks(true)}
                 modeSwitch={
-                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
+                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
                   {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
                     <button
                       key={key}
@@ -868,7 +869,7 @@ export default function App() {
                       aria-selected={scanMode === key}
                       onClick={() => setScanMode(key)}
                       className={`py-2 rounded-xl font-bold transition-all ${
-                        scanMode === key ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        scanMode === key ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] shadow-md shadow-[color:var(--color-gold)]/20' : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
                       }`}
                     >
                       {label}
@@ -880,7 +881,7 @@ export default function App() {
             )}
             {activeTab === 'scanner' && scanMode === 'cross' && (
               <div className="space-y-3.5">
-                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
+                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
                   {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
                     <button
                       key={key}
@@ -888,7 +889,7 @@ export default function App() {
                       aria-selected={scanMode === key}
                       onClick={() => setScanMode(key)}
                       className={`py-2 rounded-xl font-bold transition-all ${
-                        scanMode === key ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                        scanMode === key ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] shadow-md shadow-[color:var(--color-gold)]/20' : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
                       }`}
                     >
                       {label}
@@ -898,12 +899,12 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowExchangeLinks(true)}
-                  className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] text-xs font-bold text-[#FFC107] transition-colors"
+                  className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] text-xs font-bold text-[color:var(--color-gold-text)] transition-colors"
                 >
                   <Link2 className="w-4 h-4" /> Exchange signup links
                 </button>
                 {/* Venue tabs */}
-                <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
+                <div role="tablist" aria-label="Market type" className="grid grid-cols-3 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
                   {([
                     ['all', 'All', opportunities.length],
                     ['cex', 'CEX', opportunities.length],
@@ -916,11 +917,11 @@ export default function App() {
                       onClick={() => setVenueTab(key)}
                       className={`py-2 rounded-xl font-bold transition-all ${
                         venueTab === key
-                          ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20'
-                          : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                          ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] shadow-md shadow-[color:var(--color-gold)]/20'
+                          : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
                       }`}
                     >
-                      {label} <span className={venueTab === key ? 'opacity-70' : 'text-[#707B8D]'}>{count}</span>
+                      {label} <span className={venueTab === key ? 'opacity-70' : 'text-[color:var(--color-disabled-text)]'}>{count}</span>
                     </button>
                   ))}
                 </div>
@@ -928,13 +929,13 @@ export default function App() {
                 {/* Search & Filter Bar */}
                 <div className="space-y-2">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#707B8D] absolute left-3 top-2.5" />
+                    <Search className="w-4 h-4 text-[color:var(--color-disabled-text)] absolute left-3 top-2.5" />
                     <input
                       type="text"
                       placeholder="Search pair (e.g. BTC/USDT) or exchange..."
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
-                      className="w-full bg-[#363639] border border-[#3F3F42] rounded-2xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
+                      className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-2xl pl-9 pr-3 py-2 text-xs text-[color:var(--color-primary-text)] placeholder-[color:var(--color-disabled-text)] focus:outline-none focus:border-[color:var(--color-gold)]"
                     />
                   </div>
 
@@ -946,8 +947,8 @@ export default function App() {
                         onClick={() => setSelectedPair(p)}
                         className={`px-3 py-1.5 rounded-xl font-semibold shrink-0 transition-all ${
                           selectedPair === p
-                            ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-                            : 'bg-[#2C2C2E] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
+                            ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+                            : 'bg-[color:var(--color-card-surface)] text-[color:var(--color-secondary-text)] border border-[color:var(--color-border)] hover:text-[color:var(--color-primary-text)]'
                         }`}
                       >
                         {p}
@@ -956,8 +957,8 @@ export default function App() {
                   </div>
 
                   {/* Min Spread Filter Slider */}
-                  <div className="flex items-center justify-between bg-[#2C2C2E] border border-[#3F3F42] px-3 py-2 rounded-2xl text-xs">
-                    <span className="text-[#A4ADBC]">Min Spread Threshold:</span>
+                  <div className="flex items-center justify-between bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] px-3 py-2 rounded-2xl text-xs">
+                    <span className="text-[color:var(--color-secondary-text)]">Min Spread Threshold:</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="range"
@@ -966,37 +967,37 @@ export default function App() {
                         step="0.05"
                         value={minSpreadFilter}
                         onChange={e => setMinSpreadFilter(parseFloat(e.target.value))}
-                        className="w-24 accent-[#FFC107]"
+                        className="w-24 accent-[color:var(--color-gold)]"
                       />
-                      <span className="font-mono font-bold text-[#FFC107] w-14 text-right tabular-nums">
+                      <span className="font-mono font-bold text-[color:var(--color-gold-text)] w-14 text-right tabular-nums">
                         +{minSpreadFilter.toFixed(2)}%
                       </span>
                     </div>
                   </div>
 
                   {/* More filters */}
-                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl text-xs">
+                  <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl text-xs">
                     <button
                       type="button"
                       onClick={() => setShowFilters(v => !v)}
                       aria-expanded={showFilters}
                       className="w-full flex items-center justify-between px-3 py-2"
                     >
-                      <span className="flex items-center gap-2 text-[#F5F7FA] font-semibold">
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#FFC107]" /> Filters
+                      <span className="flex items-center gap-2 text-[color:var(--color-primary-text)] font-semibold">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" /> Filters
                         {activeFilterCount > 0 && (
-                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FFC107] text-[#1A1A1A] text-[10px] font-bold flex items-center justify-center">
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] text-[10px] font-bold flex items-center justify-center">
                             {activeFilterCount}
                           </span>
                         )}
                       </span>
-                      <ChevronRight className={`w-4 h-4 text-[#707B8D] transition-transform ${showFilters ? 'rotate-90' : ''}`} />
+                      <ChevronRight className={`w-4 h-4 text-[color:var(--color-disabled-text)] transition-transform ${showFilters ? 'rotate-90' : ''}`} />
                     </button>
 
                     {showFilters && (
-                      <div className="px-3 pb-3 space-y-3 border-t border-[#3F3F42] pt-3">
+                      <div className="px-3 pb-3 space-y-3 border-t border-[color:var(--color-border)] pt-3">
                         <div>
-                          <div className="text-[#A4ADBC] mb-1.5">Minimum liquidity</div>
+                          <div className="text-[color:var(--color-secondary-text)] mb-1.5">Minimum liquidity</div>
                           <div className="flex gap-1.5 flex-wrap">
                             {[0, 1000, 10000, 100000].map(v => (
                               <button
@@ -1004,8 +1005,8 @@ export default function App() {
                                 onClick={() => setFilters(f => ({ ...f, minLiquidityUsd: v }))}
                                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
                                   filters.minLiquidityUsd === v
-                                    ? 'bg-[#FFC107] text-[#1A1A1A]'
-                                    : 'bg-[#232325] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
+                                    ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)]'
+                                    : 'bg-[color:var(--color-secondary-bg)] text-[color:var(--color-secondary-text)] border border-[color:var(--color-border)] hover:text-[color:var(--color-primary-text)]'
                                 }`}
                               >
                                 {v === 0 ? 'Any' : `$${v >= 1000 ? v / 1000 + 'k' : v}+`}
@@ -1015,9 +1016,9 @@ export default function App() {
                         </div>
 
                         <div>
-                          <div className="flex items-center justify-between text-[#A4ADBC] mb-1.5">
+                          <div className="flex items-center justify-between text-[color:var(--color-secondary-text)] mb-1.5">
                             <span>Minimum net profit</span>
-                            <span className="font-mono font-bold text-[#FFC107] tabular-nums">
+                            <span className="font-mono font-bold text-[color:var(--color-gold-text)] tabular-nums">
                               {filters.minNetPercent > 0 ? '+' : ''}
                               {filters.minNetPercent.toFixed(1)}%
                             </span>
@@ -1029,14 +1030,14 @@ export default function App() {
                             step="0.1"
                             value={filters.minNetPercent}
                             onChange={e => setFilters(f => ({ ...f, minNetPercent: parseFloat(e.target.value) }))}
-                            className="w-full accent-[#FFC107]"
+                            className="w-full accent-[color:var(--color-gold)]"
                           />
-                          <label className="flex items-center gap-1.5 mt-1.5 text-[#A4ADBC] cursor-pointer">
+                          <label className="flex items-center gap-1.5 mt-1.5 text-[color:var(--color-secondary-text)] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={filters.profitableOnly}
                               onChange={e => setFilters(f => ({ ...f, profitableOnly: e.target.checked }))}
-                              className="accent-[#FFC107]"
+                              className="accent-[color:var(--color-gold)]"
                             />
                             Only show spreads that are profitable after fees
                           </label>
@@ -1044,7 +1045,7 @@ export default function App() {
 
                         {exchangesList.length > 0 && (
                           <div>
-                            <div className="text-[#A4ADBC] mb-1.5">Exchanges (tap to hide)</div>
+                            <div className="text-[color:var(--color-secondary-text)] mb-1.5">Exchanges (tap to hide)</div>
                             <div className="flex gap-1.5 flex-wrap">
                               {exchangesList
                                 .filter((ex: any) => ex.enabled)
@@ -1061,8 +1062,8 @@ export default function App() {
                                       }
                                       className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
                                         hiddenEx
-                                          ? 'bg-[#232325] text-[#707B8D] border border-[#3F3F42] line-through'
-                                          : 'bg-[#31C48D]/15 text-[#31C48D] border border-[#31C48D]/30'
+                                          ? 'bg-[color:var(--color-secondary-bg)] text-[color:var(--color-disabled-text)] border border-[color:var(--color-border)] line-through'
+                                          : 'bg-[color:var(--color-positive)]/15 text-[color:var(--color-positive-text)] border border-[color:var(--color-positive)]/30'
                                       }`}
                                     >
                                       {ex.name}
@@ -1074,7 +1075,7 @@ export default function App() {
                         )}
 
                         {activeFilterCount > 0 && (
-                          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[#FFC107] font-bold">
+                          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[color:var(--color-gold-text)] font-bold">
                             Reset filters
                           </button>
                         )}
@@ -1085,7 +1086,7 @@ export default function App() {
 
                 {/* Header Stats */}
                 <div className="space-y-2 px-1">
-                  <div className="flex items-center justify-between text-xs text-[#A4ADBC]">
+                  <div className="flex items-center justify-between text-xs text-[color:var(--color-secondary-text)]">
                     <span>
                       Found {filteredOpportunities.length} cross-exchange spread{filteredOpportunities.length === 1 ? '' : 's'}
                     </span>
@@ -1097,17 +1098,17 @@ export default function App() {
                         title={autoRefresh ? `Auto-refreshing every ${refreshIntervalSec}s on your plan. Click to pause.` : 'Auto-refresh paused. Click to resume.'}
                         className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border font-semibold transition-colors ${
                           autoRefresh
-                            ? 'bg-[#31C48D]/10 border-[#31C48D]/30 text-[#31C48D]'
-                            : 'bg-[#363639] border-[#3F3F42] text-[#A4ADBC]'
+                            ? 'bg-[color:var(--color-positive)]/10 border-[color:var(--color-positive)]/30 text-[color:var(--color-positive-text)]'
+                            : 'bg-[color:var(--color-elevated-surface)] border-[color:var(--color-border)] text-[color:var(--color-secondary-text)]'
                         }`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-[#31C48D] animate-pulse' : 'bg-[#707B8D]'}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-[color:var(--color-positive)] animate-pulse' : 'bg-[color:var(--color-disabled-text)]'}`} />
                         {autoRefresh ? `Live · ${loadingOpps ? '…' : `${nextRefreshIn}s`}` : 'Paused'}
                       </button>
                       <button
                         onClick={fetchOpportunities}
                         disabled={loadingOpps}
-                        className="flex items-center gap-1 text-[#FFC107] hover:text-[#E5AC00] font-bold disabled:opacity-60"
+                        className="flex items-center gap-1 text-[color:var(--color-gold-text)] hover:text-[color:var(--color-gold-text)] font-bold disabled:opacity-60"
                       >
                         <RefreshCw className={`w-3 h-3 ${loadingOpps ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
@@ -1115,7 +1116,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-[#707B8D]" aria-live="polite">
+                  <div className="flex items-center justify-between text-[11px] text-[color:var(--color-disabled-text)]" aria-live="polite">
                     <span>
                       {lastSyncAt ? `Updated ${Math.max(0, Math.round((nowTick - lastSyncAt) / 1000))}s ago` : 'Loading live prices…'}
                     </span>
@@ -1123,7 +1124,7 @@ export default function App() {
                   </div>
 
                   {oppsError && (
-                    <div role="alert" className="flex items-center justify-between gap-2 bg-[#F0A83E]/10 border border-[#F0A83E]/30 text-[#F0A83E] text-xs rounded-xl px-3 py-2">
+                    <div role="alert" className="flex items-center justify-between gap-2 bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 text-[color:var(--color-warning-text)] text-xs rounded-xl px-3 py-2">
                       <span>{oppsError}</span>
                       <button onClick={fetchOpportunities} className="font-bold underline underline-offset-2 shrink-0">
                         Retry
@@ -1136,7 +1137,7 @@ export default function App() {
                     const down = live.filter((e: any) => e.status === 'error');
                     if (!live.length) return null;
                     return (
-                      <div className="text-[11px] text-[#8B93A7] px-1" title={down.map((e: any) => `${e.name}: ${e.errorMessage || 'unreachable'}`).join('\n')}>
+                      <div className="text-[11px] text-[color:var(--color-secondary-text)] px-1" title={down.map((e: any) => `${e.name}: ${e.errorMessage || 'unreachable'}`).join('\n')}>
                         {live.length - down.length} of {live.length} exchanges live
                         {down.length > 0 && ` · unreachable: ${down.map((e: any) => e.name).join(', ')}`}
                         {` · ${totalFound} opportunities`}
@@ -1145,7 +1146,7 @@ export default function App() {
                   })()}
 
                   {userProfile?.subscription?.tier === 'free' && trialEndsAt && (
-                    <div className="text-[11px] text-[#FFC107] px-1">
+                    <div className="text-[11px] text-[color:var(--color-gold-text)] px-1">
                       Free trial: {Math.max(1, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / 86400000))} day(s) left · {freeLimit} opportunities at a time
                     </div>
                   )}
@@ -1154,7 +1155,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setIsSubscriptionModalOpen(true)}
-                      className="w-full flex items-center justify-between gap-2 bg-[#FFC107]/10 hover:bg-[#FFC107]/15 border border-[#FFC107]/30 text-[#FFC107] text-xs font-semibold rounded-xl px-3 py-2 transition-colors"
+                      className="w-full flex items-center justify-between gap-2 bg-[color:var(--color-gold)]/10 hover:bg-[color:var(--color-gold)]/15 border border-[color:var(--color-gold)]/30 text-[color:var(--color-gold-text)] text-xs font-semibold rounded-xl px-3 py-2 transition-colors"
                     >
                       <span>
                         {totalFound - filteredOpportunities.length} more spread{totalFound - filteredOpportunities.length === 1 ? '' : 's'} detected. {trialEndsAt ? `Your free trial shows ${freeLimit} at a time.` : `The free plan shows ${freeLimit}.`}
@@ -1169,18 +1170,18 @@ export default function App() {
                   {filteredOpportunities.map((opp, idx) => (<React.Fragment key={opp.id}>{adLevel !== 'none' && idx > 0 && idx % AD_EVERY_N[adLevel] === 0 && <AdSlot level={adLevel} onUpgrade={() => setIsSubscriptionModalOpen(true)} />}
                     <div
                       key={opp.id}
-                      className="bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#3F3F42]/80 rounded-3xl p-4 transition-all space-y-3"
+                      className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] hover:border-[color:var(--color-border)]/80 rounded-3xl p-4 transition-all space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-[#F5F7FA]">{opp.pair}</span>
-                          <span className="text-[10px] bg-[#232325] text-[#A4ADBC] border border-[#3F3F42] px-1.5 py-0.5 rounded-lg font-mono">
+                          <span className="text-sm font-bold text-[color:var(--color-primary-text)]">{opp.pair}</span>
+                          <span className="text-[10px] bg-[color:var(--color-secondary-bg)] text-[color:var(--color-secondary-text)] border border-[color:var(--color-border)] px-1.5 py-0.5 rounded-lg font-mono">
                             SPOT
                           </span>
                           {opp.isStale && (
                             <span
                               title={opp.staleReason || 'Price data is older than 15 seconds'}
-                              className="text-[10px] font-bold text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 px-1.5 py-0.5 rounded-lg"
+                              className="text-[10px] font-bold text-[color:var(--color-warning-text)] bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 px-1.5 py-0.5 rounded-lg"
                             >
                               STALE
                             </span>
@@ -1189,84 +1190,84 @@ export default function App() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => toggleSaveWatchlist(opp.id)}
-                            className="text-[#A4ADBC] hover:text-[#63A7F5]"
+                            className="text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-info-text)]"
                             title="Bookmark arbitrage pair"
                           >
                             <Bookmark
                               className={`w-4 h-4 ${
-                                watchlist.includes(opp.id) ? 'fill-[#63A7F5] text-[#63A7F5]' : ''
+                                watchlist.includes(opp.id) ? 'fill-[color:var(--color-info)] text-[color:var(--color-info-text)]' : ''
                               }`}
                             />
                           </button>
-                          <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-lg">
+                          <span className="text-xs font-bold text-[color:var(--color-positive-text)] font-mono tabular-nums bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-2 py-0.5 rounded-lg">
                             +{opp.grossSpreadPercent}% Spread
                           </span>
                         </div>
                       </div>
 
                       {/* At-a-glance summary */}
-                      <div className="flex items-center justify-between text-[11px] text-[#A4ADBC]">
+                      <div className="flex items-center justify-between text-[11px] text-[color:var(--color-secondary-text)]">
                         <span>
-                          Liquidity: <span className="font-mono font-semibold text-[#F5F7FA]">${Math.round(opp.liquidityAvailableUsd).toLocaleString()}</span>
+                          Liquidity: <span className="font-mono font-semibold text-[color:var(--color-primary-text)]">${Math.round(opp.liquidityAvailableUsd).toLocaleString()}</span>
                           {' | '}Profit (per $1,000):{' '}
-                          <span className={`font-mono font-bold ${opp.estimatedNetProfitUsd >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                          <span className={`font-mono font-bold ${opp.estimatedNetProfitUsd >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                             {opp.estimatedNetProfitUsd >= 0 ? '+' : '-'}${Math.abs(opp.estimatedNetProfitUsd).toFixed(2)}
                           </span>
                         </span>
                       </div>
 
                       {/* Buy vs Sell Exchange Matrix */}
-                      <div className="grid grid-cols-2 gap-2 bg-[#232325] p-2.5 rounded-2xl border border-[#3F3F42] text-xs">
+                      <div className="grid grid-cols-2 gap-2 bg-[color:var(--color-secondary-bg)] p-2.5 rounded-2xl border border-[color:var(--color-border)] text-xs">
                         {/* Buy Side */}
-                        <div className="p-2.5 bg-[#2C2C2E] rounded-xl border border-[#3F3F42]">
-                          <div className="text-[10px] text-[#A4ADBC]">Buy (Lowest Ask)</div>
-                          <div className="font-bold text-[#F5F7FA] mt-0.5">{opp.buyExchange.name}</div>
-                          <div className="font-mono font-bold text-[#31C48D] text-sm mt-1 tabular-nums">
+                        <div className="p-2.5 bg-[color:var(--color-card-surface)] rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[10px] text-[color:var(--color-secondary-text)]">Buy (Lowest Ask)</div>
+                          <div className="font-bold text-[color:var(--color-primary-text)] mt-0.5">{opp.buyExchange.name}</div>
+                          <div className="font-mono font-bold text-[color:var(--color-positive-text)] text-sm mt-1 tabular-nums">
                             ${fmtPrice(opp.buyExchange.askPrice)}
                           </div>
-                          <div className="text-[10px] text-[#707B8D] mt-0.5">
+                          <div className="text-[10px] text-[color:var(--color-disabled-text)] mt-0.5">
                             Fee: {opp.buyExchange.takerFeePercent}%
                           </div>
                         </div>
 
                         {/* Sell Side */}
-                        <div className="p-2.5 bg-[#2C2C2E] rounded-xl border border-[#3F3F42]">
-                          <div className="text-[10px] text-[#A4ADBC]">Sell (Highest Bid)</div>
-                          <div className="font-bold text-[#F5F7FA] mt-0.5">{opp.sellExchange.name}</div>
-                          <div className="font-mono font-bold text-[#31C48D] text-sm mt-1 tabular-nums">
+                        <div className="p-2.5 bg-[color:var(--color-card-surface)] rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[10px] text-[color:var(--color-secondary-text)]">Sell (Highest Bid)</div>
+                          <div className="font-bold text-[color:var(--color-primary-text)] mt-0.5">{opp.sellExchange.name}</div>
+                          <div className="font-mono font-bold text-[color:var(--color-positive-text)] text-sm mt-1 tabular-nums">
                             ${fmtPrice(opp.sellExchange.bidPrice)}
                           </div>
-                          <div className="text-[10px] text-[#707B8D] mt-0.5">
+                          <div className="text-[10px] text-[color:var(--color-disabled-text)] mt-0.5">
                             Fee: {opp.sellExchange.takerFeePercent}%
                           </div>
                         </div>
                       </div>
 
                       {/* Trade Parameters: Fees, Slippage, Liquidity */}
-                      <div className="grid grid-cols-3 gap-1.5 text-[11px] text-[#A4ADBC] bg-[#232325] p-2.5 rounded-2xl border border-[#3F3F42]">
+                      <div className="grid grid-cols-3 gap-1.5 text-[11px] text-[color:var(--color-secondary-text)] bg-[color:var(--color-secondary-bg)] p-2.5 rounded-2xl border border-[color:var(--color-border)]">
                         <div>
-                          <span className="text-[#707B8D] block text-[9px]">Transfer Fee:</span>
-                          <span className="font-mono font-semibold text-[#F5F7FA] tabular-nums">${opp.networkFeeUsd.toFixed(2)}</span>
+                          <span className="text-[color:var(--color-disabled-text)] block text-[9px]">Transfer Fee:</span>
+                          <span className="font-mono font-semibold text-[color:var(--color-primary-text)] tabular-nums">${opp.networkFeeUsd.toFixed(2)}</span>
                         </div>
                         <div>
-                          <span className="text-[#707B8D] block text-[9px]">Slippage Est:</span>
-                          <span className="font-mono font-semibold text-[#F5F7FA] tabular-nums">{opp.slippagePercent}%</span>
+                          <span className="text-[color:var(--color-disabled-text)] block text-[9px]">Slippage Est:</span>
+                          <span className="font-mono font-semibold text-[color:var(--color-primary-text)] tabular-nums">{opp.slippagePercent}%</span>
                         </div>
                         <div>
-                          <span className="text-[#707B8D] block text-[9px]">Est. Net ROI:</span>
-                          <span className="font-mono font-bold text-[#31C48D] tabular-nums">+{opp.netSpreadPercent}%</span>
+                          <span className="text-[color:var(--color-disabled-text)] block text-[9px]">Est. Net ROI:</span>
+                          <span className="font-mono font-bold text-[color:var(--color-positive-text)] tabular-nums">+{opp.netSpreadPercent}%</span>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-[#707B8D] flex items-center gap-1 font-mono">
+                        <span className="text-[11px] text-[color:var(--color-disabled-text)] flex items-center gap-1 font-mono">
                           <Clock className="w-3 h-3" />
                           Verified {Math.max(0, Math.round((Date.now() - new Date(opp.lastVerifiedAt).getTime()) / 1000))}s ago
                         </span>
 
                         <button
                           onClick={() => loadOpportunityToCalculator(opp)}
-                          className="px-3 py-1.5 bg-[#FFC107]/15 hover:bg-[#FFC107]/25 border border-[#FFC107]/40 text-[#FFC107] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
+                          className="px-3 py-1.5 bg-[color:var(--color-gold)]/15 hover:bg-[color:var(--color-gold)]/25 border border-[color:var(--color-gold)]/40 text-[color:var(--color-gold-text)] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
                         >
                           <Calculator className="w-3.5 h-3.5" />
                           <span>Calculate Trade</span>
@@ -1282,16 +1283,16 @@ export default function App() {
                         key={`locked-${i}`}
                         type="button"
                         onClick={() => setIsSubscriptionModalOpen(true)}
-                        className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-3xl p-4 text-left transition-all"
+                        className="w-full flex items-center gap-3 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] hover:border-[color:var(--color-gold)]/40 rounded-3xl p-4 text-left transition-all"
                       >
-                        <span className="w-11 h-11 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
+                        <span className="w-11 h-11 rounded-2xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 flex items-center justify-center text-[color:var(--color-gold-text)] shrink-0">
                           <Lock className="w-5 h-5" />
                         </span>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-bold text-[#F5F7FA]">Pair hidden</span>
-                          <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see this opportunity</span>
+                          <span className="block text-sm font-bold text-[color:var(--color-primary-text)]">Pair hidden</span>
+                          <span className="block text-[11px] text-[color:var(--color-secondary-text)]">Upgrade to see this opportunity</span>
                         </span>
-                        <span className="text-xs font-bold text-[#FFC107] shrink-0">Upgrade →</span>
+                        <span className="text-xs font-bold text-[color:var(--color-gold-text)] shrink-0">Upgrade →</span>
                       </button>
                     ))}
 
@@ -1306,14 +1307,14 @@ export default function App() {
                   )}
 
                   {filteredOpportunities.length === 0 && !loadingOpps && venueTab !== 'dex' && (
-                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
-                      <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
-                      <div className="text-xs font-bold text-[#F5F7FA]">No Arbitrage Opportunities Found</div>
-                      <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-8 text-center space-y-2">
+                      <AlertCircle className="w-8 h-8 text-[color:var(--color-disabled-text)] mx-auto" />
+                      <div className="text-xs font-bold text-[color:var(--color-primary-text)]">No Arbitrage Opportunities Found</div>
+                      <div className="text-[11px] text-[color:var(--color-secondary-text)] max-w-xs mx-auto">
                         Try lowering your minimum spread threshold or selecting &quot;All Pairs&quot;.
                       </div>
                       {activeFilterCount > 0 && (
-                        <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs font-bold text-[#FFC107]">
+                        <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs font-bold text-[color:var(--color-gold-text)]">
                           {activeFilterCount} filter{activeFilterCount === 1 ? ' is' : 's are'} on. Reset filters
                         </button>
                       )}
@@ -1332,30 +1333,30 @@ export default function App() {
             {activeTab === 'calculator' && (
               <div className="space-y-4">
                 {/* Capital & Pair Controls */}
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3">
+                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-semibold text-[#F5F7FA]">Trading Capital ($ USD / USDT)</span>
-                      <div className="text-[10px] text-[#A4ADBC]">Position size for calculation</div>
+                      <span className="text-xs font-semibold text-[color:var(--color-primary-text)]">Trading Capital ($ USD / USDT)</span>
+                      <div className="text-[10px] text-[color:var(--color-secondary-text)]">Position size for calculation</div>
                     </div>
                     <input
                       type="number"
                       value={calcCapital}
                       onChange={e => setCalcCapital(Math.max(10, parseFloat(e.target.value) || 0))}
-                      className="w-32 bg-[#363639] border border-[#3F3F42] rounded-xl px-3 py-1.5 text-sm font-mono font-bold text-[#FFC107] text-right tabular-nums focus:outline-none focus:border-[#FFC107]"
+                      className="w-32 bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-3 py-1.5 text-sm font-mono font-bold text-[color:var(--color-gold-text)] text-right tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                     />
                   </div>
 
                   {/* Preset Capital Chips */}
-                  <div className="flex gap-2 pt-1 border-t border-[#3F3F42]">
+                  <div className="flex gap-2 pt-1 border-t border-[color:var(--color-border)]">
                     {[500, 1000, 5000, 10000].map(amt => (
                       <button
                         key={amt}
                         onClick={() => setCalcCapital(amt)}
                         className={`flex-1 py-1.5 rounded-xl text-[11px] font-mono tabular-nums transition-all ${
                           calcCapital === amt
-                            ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-                            : 'bg-[#363639] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
+                            ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+                            : 'bg-[color:var(--color-elevated-surface)] text-[color:var(--color-secondary-text)] border border-[color:var(--color-border)] hover:text-[color:var(--color-primary-text)]'
                         }`}
                       >
                         ${amt.toLocaleString()}
@@ -1367,95 +1368,95 @@ export default function App() {
                 {/* Exchange Price & Fee Parameters */}
                 <div className="grid grid-cols-2 gap-3">
                   {/* Buy Exchange Card */}
-                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2.5">
-                    <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#63A7F5]" />
+                  <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-3.5 space-y-2.5">
+                    <div className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[color:var(--color-info)]" />
                       Buy Exchange (Ask)
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">Exchange Name</label>
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">Exchange Name</label>
                       <input
                         type="text"
                         value={calcBuyExchange}
                         onChange={e => { setCalcBuyExchange(e.target.value); setCalcBuyExchangeId(''); }}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-xs text-[color:var(--color-primary-text)] focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">Ask Price ($)</label>
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">Ask Price ($)</label>
                       <input
                         type="number"
                         step="0.01"
                         value={calcBuyAskPrice}
                         onChange={e => setCalcBuyAskPrice(parseFloat(e.target.value) || 1)}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[#31C48D] tabular-nums focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[color:var(--color-positive-text)] tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">Taker Fee %</label>
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">Taker Fee %</label>
                       <input
                         type="number"
                         step="0.01"
                         value={calcBuyFee}
                         onChange={e => setCalcBuyFee(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[color:var(--color-primary-text)] tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
                   </div>
 
                   {/* Sell Exchange Card */}
-                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2.5">
-                    <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#31C48D]" />
+                  <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-3.5 space-y-2.5">
+                    <div className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[color:var(--color-positive)]" />
                       Sell Exchange (Bid)
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">Exchange Name</label>
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">Exchange Name</label>
                       <input
                         type="text"
                         value={calcSellExchange}
                         onChange={e => { setCalcSellExchange(e.target.value); setCalcSellExchangeId(''); }}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F7FA] focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-xs text-[color:var(--color-primary-text)] focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">Bid Price ($)</label>
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">Bid Price ($)</label>
                       <input
                         type="number"
                         step="0.01"
                         value={calcSellBidPrice}
                         onChange={e => setCalcSellBidPrice(parseFloat(e.target.value) || 1)}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[#31C48D] tabular-nums focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-[color:var(--color-positive-text)] tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">Taker Fee %</label>
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">Taker Fee %</label>
                       <input
                         type="number"
                         step="0.01"
                         value={calcSellFee}
                         onChange={e => setCalcSellFee(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[color:var(--color-primary-text)] tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Transfer & Execution Costs */}
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-3.5 space-y-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#A4ADBC]">
+                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-3.5 space-y-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--color-secondary-text)]">
                     Network &amp; Execution Costs
                   </span>
 
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">
                         Withdrawal / Network Fee ($)
                       </label>
                       <input
@@ -1463,12 +1464,12 @@ export default function App() {
                         step="0.1"
                         value={calcNetworkFee}
                         onChange={e => setCalcNetworkFee(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[color:var(--color-primary-text)] tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-[#A4ADBC] block mb-0.5">
+                      <label className="text-[10px] text-[color:var(--color-secondary-text)] block mb-0.5">
                         Orderbook Slippage %
                       </label>
                       <input
@@ -1476,58 +1477,58 @@ export default function App() {
                         step="0.01"
                         value={calcSlippage}
                         onChange={e => setCalcSlippage(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-[#363639] border border-[#3F3F42] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[#F5F7FA] tabular-nums focus:outline-none focus:border-[#FFC107]"
+                        className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-2.5 py-1.5 text-xs font-mono text-[color:var(--color-primary-text)] tabular-nums focus:outline-none focus:border-[color:var(--color-gold)]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Liquidity check against the real order books */}
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-2">
+                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#A4ADBC]">Liquidity check</span>
-                    {fillLoading && <span className="text-[10px] text-[#A4ADBC]">Checking order books…</span>}
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--color-secondary-text)]">Liquidity check</span>
+                    {fillLoading && <span className="text-[10px] text-[color:var(--color-secondary-text)]">Checking order books…</span>}
                   </div>
                   {!calcBuyExchangeId || !calcSellExchangeId ? (
-                    <div className="text-[11px] text-[#A4ADBC]">Open an opportunity from the Scanner and tap Calculate to check whether the order books can fill your size.</div>
+                    <div className="text-[11px] text-[color:var(--color-secondary-text)]">Open an opportunity from the Scanner and tap Calculate to check whether the order books can fill your size.</div>
                   ) : fillError ? (
-                    <div className="text-[11px] text-[#F16C75]">{fillError}</div>
+                    <div className="text-[11px] text-[color:var(--color-negative-text)]">{fillError}</div>
                   ) : fillCheck ? (
                     <>
-                      <div className={`text-xs font-bold ${fillCheck.verdict === 'enough' ? 'text-[#31C48D]' : fillCheck.verdict === 'partial' ? 'text-[#FFC107]' : 'text-[#F16C75]'}`}>
+                      <div className={`text-xs font-bold ${fillCheck.verdict === 'enough' ? 'text-[color:var(--color-positive-text)]' : fillCheck.verdict === 'partial' ? 'text-[color:var(--color-gold-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                         {fillCheck.verdict === 'enough' ? '✅' : fillCheck.verdict === 'partial' ? '⚠️' : '⛔'} {fillCheck.message}
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                          <div className="text-[#A4ADBC]">Buy fills</div>
-                          <div className="font-mono font-bold text-[#F5F7FA]">{fillCheck.buyFillPercent}% · slip {fillCheck.buySlippagePercent}%</div>
+                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[color:var(--color-secondary-text)]">Buy fills</div>
+                          <div className="font-mono font-bold text-[color:var(--color-primary-text)]">{fillCheck.buyFillPercent}% · slip {fillCheck.buySlippagePercent}%</div>
                         </div>
-                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                          <div className="text-[#A4ADBC]">Sell fills</div>
-                          <div className="font-mono font-bold text-[#F5F7FA]">{fillCheck.sellFillPercent}% · slip {fillCheck.sellSlippagePercent}%</div>
+                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[color:var(--color-secondary-text)]">Sell fills</div>
+                          <div className="font-mono font-bold text-[color:var(--color-primary-text)]">{fillCheck.sellFillPercent}% · slip {fillCheck.sellSlippagePercent}%</div>
                         </div>
-                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                          <div className="text-[#A4ADBC]">Profit on filled part</div>
-                          <div className={`font-mono font-bold ${fillCheck.netProfitUsd > 0 ? 'text-[#31C48D]' : 'text-[#F16C75]'}`}>{fillCheck.netProfitUsd > 0 ? '+' : '-'}${Math.abs(fillCheck.netProfitUsd).toFixed(2)}</div>
+                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[color:var(--color-secondary-text)]">Profit on filled part</div>
+                          <div className={`font-mono font-bold ${fillCheck.netProfitUsd > 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>{fillCheck.netProfitUsd > 0 ? '+' : '-'}${Math.abs(fillCheck.netProfitUsd).toFixed(2)}</div>
                         </div>
-                        <div className="p-2 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                          <div className="text-[#A4ADBC]">Max profitable size</div>
-                          <div className="font-mono font-bold text-[#F5F7FA]">${fillCheck.maxProfitableUsd.toLocaleString()}</div>
+                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                          <div className="text-[color:var(--color-secondary-text)]">Max profitable size</div>
+                          <div className="font-mono font-bold text-[color:var(--color-primary-text)]">${fillCheck.maxProfitableUsd.toLocaleString()}</div>
                         </div>
                       </div>
-                      <div className="text-[10px] text-[#A4ADBC]">Based on the top 100 order-book levels right now, before the network fee. Books move fast; re-check before trading.</div>
+                      <div className="text-[10px] text-[color:var(--color-secondary-text)]">Based on the top 100 order-book levels right now, before the network fee. Books move fast; re-check before trading.</div>
                     </>
                   ) : null}
                 </div>
 
                 {/* Detailed Calculation Results */}
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3.5 shadow-xl">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#3F3F42]">
+                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3.5 shadow-xl">
+                  <div className="flex items-center justify-between pb-3 border-b border-[color:var(--color-border)]">
                     <div>
-                      <div className="text-xs text-[#A4ADBC]">Trade Viability</div>
+                      <div className="text-xs text-[color:var(--color-secondary-text)]">Trade Viability</div>
                       <div
                         className={`text-sm font-bold mt-0.5 ${
-                          calculationResult.isArbitrage ? 'text-[#31C48D]' : 'text-[#F16C75]'
+                          calculationResult.isArbitrage ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'
                         }`}
                       >
                         {calculationResult.isArbitrage
@@ -1536,8 +1537,8 @@ export default function App() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-xs text-[#A4ADBC]">Gross Spread</div>
-                      <div className="text-base font-bold font-mono text-[#F5F7FA] tabular-nums">
+                      <div className="text-xs text-[color:var(--color-secondary-text)]">Gross Spread</div>
+                      <div className="text-base font-bold font-mono text-[color:var(--color-primary-text)] tabular-nums">
                         +{calculationResult.grossSpreadPercent}%
                       </div>
                     </div>
@@ -1545,41 +1546,41 @@ export default function App() {
 
                   {/* Accounting Breakdown */}
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                      <span className="text-[#A4ADBC]">Coins Purchased ({calcPair.split('/')[0]}):</span>
-                      <span className="font-mono text-[#F5F7FA] font-bold tabular-nums">{calculationResult.coinAmountBought}</span>
+                    <div className="flex justify-between p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                      <span className="text-[color:var(--color-secondary-text)]">Coins Purchased ({calcPair.split('/')[0]}):</span>
+                      <span className="font-mono text-[color:var(--color-primary-text)] font-bold tabular-nums">{calculationResult.coinAmountBought}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                      <span className="text-[#A4ADBC]">Buy Taker Fee:</span>
-                      <span className="font-mono text-[#F16C75] tabular-nums">-${calculationResult.buyFeeUsd.toFixed(2)}</span>
+                    <div className="flex justify-between p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                      <span className="text-[color:var(--color-secondary-text)]">Buy Taker Fee:</span>
+                      <span className="font-mono text-[color:var(--color-negative-text)] tabular-nums">-${calculationResult.buyFeeUsd.toFixed(2)}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                      <span className="text-[#A4ADBC]">Blockchain Network Fee:</span>
-                      <span className="font-mono text-[#F16C75] tabular-nums">-${calculationResult.networkFeeUsd.toFixed(2)}</span>
+                    <div className="flex justify-between p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                      <span className="text-[color:var(--color-secondary-text)]">Blockchain Network Fee:</span>
+                      <span className="font-mono text-[color:var(--color-negative-text)] tabular-nums">-${calculationResult.networkFeeUsd.toFixed(2)}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                      <span className="text-[#A4ADBC]">Sell Taker Fee:</span>
-                      <span className="font-mono text-[#F16C75] tabular-nums">-${calculationResult.sellFeeUsd.toFixed(2)}</span>
+                    <div className="flex justify-between p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                      <span className="text-[color:var(--color-secondary-text)]">Sell Taker Fee:</span>
+                      <span className="font-mono text-[color:var(--color-negative-text)] tabular-nums">-${calculationResult.sellFeeUsd.toFixed(2)}</span>
                     </div>
 
-                    <div className="flex justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                      <span className="text-[#A4ADBC]">Required Breakeven Spread:</span>
-                      <span className="font-mono text-[#F5F7FA] font-semibold tabular-nums">+{calculationResult.breakevenSpreadPercent}%</span>
+                    <div className="flex justify-between p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                      <span className="text-[color:var(--color-secondary-text)]">Required Breakeven Spread:</span>
+                      <span className="font-mono text-[color:var(--color-primary-text)] font-semibold tabular-nums">+{calculationResult.breakevenSpreadPercent}%</span>
                     </div>
                   </div>
 
                   {/* Final Net Profit Card */}
-                  <div className="bg-[#232325] rounded-2xl p-3.5 border border-[#3F3F42] flex items-center justify-between">
+                  <div className="bg-[color:var(--color-secondary-bg)] rounded-2xl p-3.5 border border-[color:var(--color-border)] flex items-center justify-between">
                     <div>
-                      <div className="text-[10px] text-[#A4ADBC] uppercase tracking-wider">
+                      <div className="text-[10px] text-[color:var(--color-secondary-text)] uppercase tracking-wider">
                         Estimated Net Profit
                       </div>
                       <div
                         className={`text-lg font-mono font-bold tabular-nums ${
-                          calculationResult.netProfitUsd > 0 ? 'text-[#31C48D]' : 'text-[#F16C75]'
+                          calculationResult.netProfitUsd > 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'
                         }`}
                       >
                         {calculationResult.netProfitUsd > 0 ? `+$${calculationResult.netProfitUsd.toFixed(2)}` : `-$${Math.abs(calculationResult.netProfitUsd).toFixed(2)}`}
@@ -1587,18 +1588,18 @@ export default function App() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[10px] text-[#A4ADBC] uppercase tracking-wider">Net Proceeds</div>
-                      <div className="text-sm font-mono font-semibold text-[#F5F7FA] tabular-nums">
+                      <div className="text-[10px] text-[color:var(--color-secondary-text)] uppercase tracking-wider">Net Proceeds</div>
+                      <div className="text-sm font-mono font-semibold text-[color:var(--color-primary-text)] tabular-nums">
                         ${calculationResult.netRevenueUsd.toFixed(2)}
                       </div>
                     </div>
                   </div>
 
                   {calculationResult.warnings.length > 0 && (
-                    <div className="p-2.5 bg-[#F16C75]/10 border border-[#F16C75]/30 rounded-2xl space-y-1">
+                    <div className="p-2.5 bg-[color:var(--color-negative)]/10 border border-[color:var(--color-negative)]/30 rounded-2xl space-y-1">
                       {calculationResult.warnings.map((w: string, idx: number) => (
-                        <div key={idx} className="text-[11px] text-[#F16C75] flex items-start gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#F16C75] mt-0.5" />
+                        <div key={idx} className="text-[11px] text-[color:var(--color-negative-text)] flex items-start gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[color:var(--color-negative-text)] mt-0.5" />
                           <span>{w}</span>
                         </div>
                       ))}
@@ -1612,10 +1613,10 @@ export default function App() {
             {activeTab === 'saved' && (
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider">
+                  <span className="text-xs font-bold text-[color:var(--color-primary-text)] uppercase tracking-wider">
                     Bookmarked Crypto Opportunities
                   </span>
-                  <span className="text-xs text-[#A4ADBC] font-mono">
+                  <span className="text-xs text-[color:var(--color-secondary-text)] font-mono">
                     {savedOpportunitiesList.length} of {userProfile?.subscription?.tier === 'pro' ? '100' : '15'} limit
                   </span>
                 </div>
@@ -1623,17 +1624,17 @@ export default function App() {
                 {savedOpportunitiesList.map(opp => (
                   <div
                     key={opp.id}
-                    className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-2.5"
+                    className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#F5F7FA]">{opp.pair}</span>
+                      <span className="text-xs font-bold text-[color:var(--color-primary-text)]">{opp.pair}</span>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-bold text-[#31C48D] tabular-nums">
+                        <span className="text-xs font-mono font-bold text-[color:var(--color-positive-text)] tabular-nums">
                           +{opp.grossSpreadPercent}%
                         </span>
                         <button
                           onClick={() => toggleSaveWatchlist(opp.id)}
-                          className="text-[#F16C75] hover:text-[#F16C75]/80 p-1"
+                          className="text-[color:var(--color-negative-text)] hover:text-[color:var(--color-negative-text)]/80 p-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1641,31 +1642,31 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
-                        <div className="text-[9px] font-bold text-[#31C48D] tracking-wider">BUY</div>
-                        <div className="font-bold text-[#F5F7FA] truncate">{opp.buyExchange.name}</div>
-                        <div className="font-mono text-[#A4ADBC] tabular-nums">${fmtPrice(opp.buyExchange.askPrice)}</div>
+                      <div className="bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-xl p-2">
+                        <div className="text-[9px] font-bold text-[color:var(--color-positive-text)] tracking-wider">BUY</div>
+                        <div className="font-bold text-[color:var(--color-primary-text)] truncate">{opp.buyExchange.name}</div>
+                        <div className="font-mono text-[color:var(--color-secondary-text)] tabular-nums">${fmtPrice(opp.buyExchange.askPrice)}</div>
                       </div>
-                      <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
-                        <div className="text-[9px] font-bold text-[#F87171] tracking-wider">SELL</div>
-                        <div className="font-bold text-[#F5F7FA] truncate">{opp.sellExchange.name}</div>
-                        <div className="font-mono text-[#A4ADBC] tabular-nums">${fmtPrice(opp.sellExchange.bidPrice)}</div>
+                      <div className="bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-xl p-2">
+                        <div className="text-[9px] font-bold text-[color:var(--color-negative-text)] tracking-wider">SELL</div>
+                        <div className="font-bold text-[color:var(--color-primary-text)] truncate">{opp.sellExchange.name}</div>
+                        <div className="font-mono text-[color:var(--color-secondary-text)] tabular-nums">${fmtPrice(opp.sellExchange.bidPrice)}</div>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-[#A4ADBC]">
-                      Liquidity: <span className="font-mono font-semibold text-[#F5F7FA]">${Math.round(opp.liquidityAvailableUsd).toLocaleString()}</span>
+                    <div className="text-[11px] text-[color:var(--color-secondary-text)]">
+                      Liquidity: <span className="font-mono font-semibold text-[color:var(--color-primary-text)]">${Math.round(opp.liquidityAvailableUsd).toLocaleString()}</span>
                       {' | '}Profit (per $1,000):{' '}
-                      <span className={`font-mono font-bold ${opp.estimatedNetProfitUsd >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                      <span className={`font-mono font-bold ${opp.estimatedNetProfitUsd >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                         {opp.estimatedNetProfitUsd >= 0 ? '+' : '-'}${Math.abs(opp.estimatedNetProfitUsd).toFixed(2)}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#3F3F42] text-xs">
-                      <span className="text-[#A4ADBC]">Est. ROI: <strong className="text-[#31C48D] font-mono tabular-nums">+{opp.netSpreadPercent}%</strong></span>
+                    <div className="flex items-center justify-between pt-2 border-t border-[color:var(--color-border)] text-xs">
+                      <span className="text-[color:var(--color-secondary-text)]">Est. ROI: <strong className="text-[color:var(--color-positive-text)] font-mono tabular-nums">+{opp.netSpreadPercent}%</strong></span>
                       <button
                         onClick={() => loadOpportunityToCalculator(opp)}
-                        className="text-[#FFC107] font-bold flex items-center gap-1"
+                        className="text-[color:var(--color-gold-text)] font-bold flex items-center gap-1"
                       >
                         Calculate Stakes →
                       </button>
@@ -1674,10 +1675,10 @@ export default function App() {
                 ))}
 
                 {savedOpportunitiesList.length === 0 && (
-                  <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
-                    <Bookmark className="w-8 h-8 text-[#707B8D] mx-auto" />
-                    <div className="text-xs font-bold text-[#F5F7FA]">No Saved Opportunities</div>
-                    <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
+                  <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-8 text-center space-y-2">
+                    <Bookmark className="w-8 h-8 text-[color:var(--color-disabled-text)] mx-auto" />
+                    <div className="text-xs font-bold text-[color:var(--color-primary-text)]">No Saved Opportunities</div>
+                    <div className="text-[11px] text-[color:var(--color-secondary-text)] max-w-xs mx-auto">
                       Click the bookmark icon on any opportunity in the Scanner to track price movements.
                     </div>
                   </div>
@@ -1691,19 +1692,19 @@ export default function App() {
                 {/* SUB-SCREEN 1: AIRDROPS & WAVES */}
                 {profileSubScreen === 'airdrops' && (
                   <div className="space-y-4 animate-in fade-in duration-200">
-                    <div className="sticky top-0 z-20 bg-[#1A1A1A]/95 backdrop-blur-md pb-3 pt-1 border-b border-[#3F3F42] flex items-center justify-between">
+                    <div className="sticky top-0 z-20 bg-[color:var(--color-main-bg)]/95 backdrop-blur-md pb-3 pt-1 border-b border-[color:var(--color-border)] flex items-center justify-between">
                       <button
                         onClick={() => setProfileSubScreen('menu')}
-                        className="flex items-center gap-1.5 text-xs font-bold text-[#FFC107] hover:text-[#E5AC00] transition-colors py-1 px-1 rounded-lg"
+                        className="flex items-center gap-1.5 text-xs font-bold text-[color:var(--color-gold-text)] hover:text-[color:var(--color-gold-text)] transition-colors py-1 px-1 rounded-lg"
                       >
-                        <ChevronLeft className="w-4 h-4 text-[#FFC107]" />
+                        <ChevronLeft className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                         <span>Profile</span>
                       </button>
-                      <div className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                        <Gift className="w-3.5 h-3.5 text-[#FFC107]" />
+                      <div className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
                         <span>Airdrops &amp; Waves Radar</span>
                       </div>
-                      <span className="text-[10px] font-mono font-bold text-[#31C48D] bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-mono font-bold text-[color:var(--color-positive-text)] bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-2 py-0.5 rounded-full">
                         LIVE
                       </span>
                     </div>
@@ -1736,20 +1737,20 @@ export default function App() {
                 {profileSubScreen === 'menu' && (
                   <div className="space-y-4 animate-in fade-in duration-150">
                     {/* Account Card with Gold VIP Badge */}
-                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 flex items-center gap-3 shadow-xl">
-                      <div className="w-12 h-12 rounded-2xl bg-[#232325] border-2 border-[#FFC107]/40 flex items-center justify-center text-[#FFC107] shadow-md shadow-[#FFC107]/10">
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 flex items-center gap-3 shadow-xl">
+                      <div className="w-12 h-12 rounded-2xl bg-[color:var(--color-secondary-bg)] border-2 border-[color:var(--color-gold)]/40 flex items-center justify-center text-[color:var(--color-gold-text)] shadow-md shadow-[color:var(--color-gold)]/10">
                         <User className="w-6 h-6" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm font-bold text-[#F5F7FA] truncate flex items-center gap-1.5">
+                        <div className="text-sm font-bold text-[color:var(--color-primary-text)] truncate flex items-center gap-1.5">
                           <span>{userProfile?.displayName || 'Crypto Arbitrage Trader'}</span>
-                          <Crown className="w-3.5 h-3.5 text-[#FFC107]" />
+                          <Crown className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
                         </div>
-                        <div className="text-xs text-[#A4ADBC] truncate">
+                        <div className="text-xs text-[color:var(--color-secondary-text)] truncate">
                           {userProfile?.email || 'trader@arbitragefinder.pro'}
                         </div>
                       </div>
-                      <span className="text-[10px] font-extrabold font-mono text-[#FFC107] bg-[#FFC107]/15 border border-[#FFC107]/30 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                      <span className="text-[10px] font-extrabold font-mono text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/15 border border-[color:var(--color-gold)]/30 px-2.5 py-1 rounded-full uppercase tracking-wider">
                         PRO YEARLY
                       </span>
                     </div>
@@ -1757,44 +1758,44 @@ export default function App() {
                     {/* Daily Rewards & Diamonds Wallet Quick Card */}
                     <div
                       onClick={() => setProfileSubScreen('rewards')}
-                      className="cursor-pointer bg-[#2C2C2E] border border-[#FFC107]/40 rounded-3xl p-4 space-y-3 shadow-xl hover:border-[#FFC107]/70 transition-all relative overflow-hidden group"
+                      className="cursor-pointer bg-[color:var(--color-card-surface)] border border-[color:var(--color-gold)]/40 rounded-3xl p-4 space-y-3 shadow-xl hover:border-[color:var(--color-gold)]/70 transition-all relative overflow-hidden group"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-[color:var(--color-gold-text)] flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
                           Virtual Diamonds Wallet
                         </span>
-                        <span className="text-[10px] font-bold font-mono uppercase bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-bold font-mono uppercase bg-[color:var(--color-gold)]/10 text-[color:var(--color-gold-text)] border border-[color:var(--color-gold)]/30 px-2 py-0.5 rounded-full">
                           Rewards Hub
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between bg-[#232325] p-3 rounded-2xl border border-[#3F3F42]">
+                      <div className="flex items-center justify-between bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)]">
                         <div>
-                          <div className="text-[10px] text-[#A4ADBC] font-semibold uppercase">Wallet Balance</div>
-                          <div className="text-xl font-extrabold font-mono text-[#FFC107] flex items-center gap-1 mt-0.5 tabular-nums">
+                          <div className="text-[10px] text-[color:var(--color-secondary-text)] font-semibold uppercase">Wallet Balance</div>
+                          <div className="text-xl font-extrabold font-mono text-[color:var(--color-gold-text)] flex items-center gap-1 mt-0.5 tabular-nums">
                             <span>{rewardsQuickStatus?.diamondBalance ?? 0}</span>
-                            <span className="text-xs text-[#FFC107]">💎</span>
+                            <span className="text-xs text-[color:var(--color-gold-text)]">💎</span>
                           </div>
                         </div>
 
                         <div className="text-right">
-                          <div className="text-[10px] text-[#A4ADBC] font-semibold uppercase">Daily Streak</div>
-                          <div className="inline-flex items-center gap-1 text-xs font-bold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-2 py-0.5 rounded-lg mt-0.5 tabular-nums">
-                            <Flame className="w-3 h-3 text-[#FFC107] fill-[#FFC107]/20" />
+                          <div className="text-[10px] text-[color:var(--color-secondary-text)] font-semibold uppercase">Daily Streak</div>
+                          <div className="inline-flex items-center gap-1 text-xs font-bold font-mono text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/20 px-2 py-0.5 rounded-lg mt-0.5 tabular-nums">
+                            <Flame className="w-3 h-3 text-[color:var(--color-gold-text)] fill-[color:var(--color-gold)]/20" />
                             <span>{rewardsQuickStatus?.currentStreak ?? 0} Days</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-[11px] text-[#A4ADBC] flex items-center justify-between">
+                      <div className="text-[11px] text-[color:var(--color-secondary-text)] flex items-center justify-between">
                         <span>
                           {rewardsQuickStatus?.todayClaimed ? (
-                            <span className="text-[#31C48D] flex items-center gap-1">
+                            <span className="text-[color:var(--color-positive-text)] flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Checked in today (streak active)
                             </span>
                           ) : (
-                            <span className="text-[#FFC107]">
+                            <span className="text-[color:var(--color-gold-text)]">
                               Today&apos;s Reward: +{rewardsQuickStatus?.todayRewardAmount ?? 10} Diamonds ready
                             </span>
                           )}
@@ -1806,7 +1807,7 @@ export default function App() {
                           e.stopPropagation();
                           setProfileSubScreen('rewards');
                         }}
-                        className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
+                        className="w-full py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[color:var(--color-gold)]/20"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>
@@ -1818,261 +1819,266 @@ export default function App() {
                     </div>
 
                     {/* Subscription Details & Renewal */}
-                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3 shadow-xl">
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3 shadow-xl">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#F5F7FA] flex items-center gap-1.5">
-                          <Crown className="w-3.5 h-3.5 text-[#FFC107]" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                          <Crown className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
                           Subscription Membership
                         </span>
-                        <span className="text-xs font-bold text-[#31C48D]">Active</span>
+                        <span className="text-xs font-bold text-[color:var(--color-positive-text)]">Active</span>
                       </div>
 
-                      <p className="text-xs text-[#A4ADBC] leading-relaxed">
+                      <p className="text-xs text-[color:var(--color-secondary-text)] leading-relaxed">
                         Your Pro subscription is fully verified. Enjoy real-time orderbook feeds from Binance, Bybit &amp; OKX, M-Pesa automated receipts, and unlimited alert rules.
                       </p>
 
-                      <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-1.5 text-xs text-[#A4ADBC]">
+                      <div className="bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)] space-y-1.5 text-xs text-[color:var(--color-secondary-text)]">
                         <div className="flex justify-between">
                           <span>Tier:</span>
-                          <span className="text-[#F5F7FA] font-semibold">Pro Yearly ($378/yr - 10% Discount)</span>
+                          <span className="text-[color:var(--color-primary-text)] font-semibold">Pro Yearly ($378/yr - 10% Discount)</span>
                         </div>
                         <div className="flex justify-between">
                           <span>Next Renewal:</span>
-                          <span className="text-[#F5F7FA] font-mono">October 2027</span>
+                          <span className="text-[color:var(--color-primary-text)] font-mono">October 2027</span>
                         </div>
                         <div className="flex justify-between">
                           <span>Payment Method:</span>
-                          <span className="text-[#31C48D] font-semibold">Safaricom M-Pesa Buy Goods</span>
+                          <span className="text-[color:var(--color-positive-text)] font-semibold">Safaricom M-Pesa Buy Goods</span>
                         </div>
                       </div>
 
                       <button
                         onClick={() => setIsSubscriptionModalOpen(true)}
-                        className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
+                        className="w-full py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[color:var(--color-gold)]/20"
                       >
                         <Smartphone className="w-3.5 h-3.5" />
                         <span>Manage / Renew with M-Pesa or Wise</span>
                       </button>
                     </div>
 
+                    {/* Appearance (Light / Dark / System) */}
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl overflow-hidden text-xs shadow-xl">
+                      <ThemeSelector />
+                    </div>
+
                     {/* Standard Profile Settings Menu */}
-                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl overflow-hidden divide-y divide-[color:var(--color-border)] text-xs shadow-xl">
                       {/* Refer & Earn */}
                       <button
                         onClick={() => setActiveProfileDialog('referral')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Share2 className="w-4 h-4 text-[#FFC107]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Share2 className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                           <span>Refer &amp; Earn</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 px-2 py-0.5 rounded-full">
                             +20% COMMISSION
                           </span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Telegram Alerts */}
                       <button
                         onClick={() => setActiveProfileDialog('telegram')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Send className="w-4 h-4 text-[#63A7F5]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Send className="w-4 h-4 text-[color:var(--color-info-text)]" />
                           <span>Telegram Alerts</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-[#A4ADBC] font-mono">@ArbitrageFinderProBot</span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <span className="text-[10px] text-[color:var(--color-secondary-text)] font-mono">@ArbitrageFinderProBot</span>
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Notifications */}
                       <button
                         onClick={() => setActiveProfileDialog('notifications')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Bell className="w-4 h-4 text-[#31C48D]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Bell className="w-4 h-4 text-[color:var(--color-positive-text)]" />
                           <span>Notifications</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </button>
 
                       {/* Restore Purchases */}
                       <button
                         onClick={() => setActiveProfileDialog('restore')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <RotateCcw className="w-4 h-4 text-[#63A7F5]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <RotateCcw className="w-4 h-4 text-[color:var(--color-info-text)]" />
                           <span>Restore Purchases</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </button>
 
                       {/* Contact Support */}
                       <button
                         onClick={() => setActiveProfileDialog('support')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Headphones className="w-4 h-4 text-[#FFC107]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Headphones className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                           <span>Contact Support</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-[#31C48D] font-semibold">24/7 SLA &lt; 15m</span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <span className="text-[10px] text-[color:var(--color-positive-text)] font-semibold">24/7 SLA &lt; 15m</span>
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Language */}
                       <button
                         onClick={() => setActiveProfileDialog('language')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Globe className="w-4 h-4 text-[#63A7F5]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Globe className="w-4 h-4 text-[color:var(--color-info-text)]" />
                           <span>Language</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-[#A4ADBC]">English (US)</span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <span className="text-[11px] text-[color:var(--color-secondary-text)]">English (US)</span>
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Hidden Pairs */}
                       <button
                         onClick={() => setActiveProfileDialog('hidden')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <EyeOff className="w-4 h-4 text-[#707B8D]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <EyeOff className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                           <span>Hidden Pairs</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-[#707B8D]">None</span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <span className="text-[11px] text-[color:var(--color-disabled-text)]">None</span>
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Token Transfer Lookup */}
                       <button
                         onClick={() => setActiveProfileDialog('transfer')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <ArrowRightLeft className="w-4 h-4 text-[#FFC107]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <ArrowRightLeft className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                           <span>Token Transfer Lookup</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-[#31C48D] font-mono tabular-nums">Arbitrum $0.12</span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <span className="text-[10px] text-[color:var(--color-positive-text)] font-mono tabular-nums">Arbitrum $0.12</span>
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Configure 50+ Cryptocurrency Exchanges */}
                       <button
                         onClick={() => setIsExchangesModalOpen(true)}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Building2 className="w-4 h-4 text-[#31C48D]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Building2 className="w-4 h-4 text-[color:var(--color-positive-text)]" />
                           <span>Configure 50+ Cryptocurrency Exchanges</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[#31C48D] bg-[#31C48D]/15 border border-[#31C48D]/30 px-1.5 py-0.5 rounded-lg">
+                          <span className="text-[10px] font-bold text-[color:var(--color-positive-text)] bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-1.5 py-0.5 rounded-lg">
                             3 ACTIVE
                           </span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Invariant & QA Tests */}
                       <button
                         onClick={() => setIsTestRunnerOpen(true)}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <ShieldCheck className="w-4 h-4 text-[#63A7F5]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <ShieldCheck className="w-4 h-4 text-[color:var(--color-info-text)]" />
                           <span>Section 16 Invariant &amp; Quality Assurance Tests</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[#63A7F5] bg-[#63A7F5]/10 border border-[#63A7F5]/20 px-1.5 py-0.5 rounded-lg font-mono">
+                          <span className="text-[10px] font-bold text-[color:var(--color-info-text)] bg-[color:var(--color-info)]/10 border border-[color:var(--color-info)]/20 px-1.5 py-0.5 rounded-lg font-mono">
                             9/9 PASS
                           </span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </div>
                       </button>
 
                       {/* Open Web Dashboard */}
                       <button
                         onClick={() => setActiveProfileDialog('dashboard')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Laptop className="w-4 h-4 text-[#FFC107]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Laptop className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                           <span>Open Web Dashboard</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </button>
                     </div>
 
                     {/* NEW SECTION: REWARDS & OPPORTUNITIES */}
                     <div className="pt-2 pb-0.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5 px-1">
-                        <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--color-gold-text)] flex items-center gap-1.5 px-1">
+                        <Sparkles className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
                         <span>Rewards &amp; Opportunities</span>
                       </div>
                     </div>
 
-                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl overflow-hidden divide-y divide-[color:var(--color-border)] text-xs shadow-xl">
                       {/* Menu Item 1: Airdrops & Waves */}
                       <button
                         onClick={() => setProfileSubScreen('airdrops')}
-                        className="w-full p-4 flex items-center justify-between hover:bg-[#363639] transition-colors text-left group"
+                        className="w-full p-4 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left group"
                       >
-                        <div className="flex items-center gap-3 text-[#F5F7FA]">
-                          <div className="w-9 h-9 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/25 flex items-center justify-center text-[#FFC107] group-hover:scale-105 transition-transform shadow-sm shadow-[#FFC107]/10">
+                        <div className="flex items-center gap-3 text-[color:var(--color-primary-text)]">
+                          <div className="w-9 h-9 rounded-2xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/25 flex items-center justify-center text-[color:var(--color-gold-text)] group-hover:scale-105 transition-transform shadow-sm shadow-[color:var(--color-gold)]/10">
                             <Gift className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="font-bold text-[#F5F7FA] text-xs flex items-center gap-1.5">
+                            <div className="font-bold text-[color:var(--color-primary-text)] text-xs flex items-center gap-1.5">
                               <span>Airdrops &amp; Waves</span>
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--color-gold)] animate-pulse" />
                             </div>
-                            <div className="text-[11px] text-[#A4ADBC] mt-0.5">
+                            <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5">
                               Confirmed &amp; Speculative Alpha, Testnets ($0) &amp; Points
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 px-2 py-0.5 rounded-full">
                             RADAR
                           </span>
-                          <ChevronRight className="w-4 h-4 text-[#707B8D] group-hover:text-[#FFC107] transition-colors" />
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)] group-hover:text-[color:var(--color-gold-text)] transition-colors" />
                         </div>
                       </button>
 
                       {/* Menu Item 2: Daily Check-in & Diamonds */}
                       <button
                         onClick={() => setProfileSubScreen('rewards')}
-                        className="w-full p-4 flex items-center justify-between hover:bg-[#363639] transition-colors text-left group"
+                        className="w-full p-4 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left group"
                       >
-                        <div className="flex items-center gap-3 text-[#F5F7FA]">
-                          <div className="w-9 h-9 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/25 flex items-center justify-center text-[#FFC107] group-hover:scale-105 transition-transform shadow-sm shadow-[#FFC107]/10">
+                        <div className="flex items-center gap-3 text-[color:var(--color-primary-text)]">
+                          <div className="w-9 h-9 rounded-2xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/25 flex items-center justify-center text-[color:var(--color-gold-text)] group-hover:scale-105 transition-transform shadow-sm shadow-[color:var(--color-gold)]/10">
                             <CalendarCheck className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="font-bold text-[#F5F7FA] text-xs flex items-center gap-1.5">
+                            <div className="font-bold text-[color:var(--color-primary-text)] text-xs flex items-center gap-1.5">
                               <span>Daily Check-in &amp; Diamonds</span>
-                              <span className="text-[10px] font-mono text-[#FFC107] font-bold tabular-nums">
+                              <span className="text-[10px] font-mono text-[color:var(--color-gold-text)] font-bold tabular-nums">
                                 ({rewardsQuickStatus?.diamondBalance ?? 0} 💎)
                               </span>
                             </div>
-                            <div className="text-[11px] text-[#A4ADBC] mt-0.5">
+                            <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5">
                               {rewardsQuickStatus?.currentStreak ?? 0}-Day Streak · {rewardsQuickStatus?.todayClaimed
                                 ? 'Claimed for today · Streak active'
                                 : 'Check in now · Daily diamonds available'}
@@ -2081,84 +2087,84 @@ export default function App() {
                         </div>
                         <div className="flex items-center gap-2">
                           {!rewardsQuickStatus?.todayClaimed ? (
-                            <span className="text-[10px] font-extrabold text-[#1A1A1A] bg-[#FFC107] px-2.5 py-0.5 rounded-full animate-pulse shadow-sm shadow-[#FFC107]/30">
+                            <span className="text-[10px] font-extrabold text-[color:var(--color-on-gold)] bg-[color:var(--color-gold)] px-2.5 py-0.5 rounded-full animate-pulse shadow-sm shadow-[color:var(--color-gold)]/30">
                               CLAIM +10 💎
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-[#31C48D] bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-[10px] font-bold text-[color:var(--color-positive-text)] bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" /> SECURED
                             </span>
                           )}
-                          <ChevronRight className="w-4 h-4 text-[#707B8D] group-hover:text-[#FFC107] transition-colors" />
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)] group-hover:text-[color:var(--color-gold-text)] transition-colors" />
                         </div>
                       </button>
                     </div>
 
                     {/* Legal & Account Section */}
                     <div className="pt-2 pb-0.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#A4ADBC] px-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--color-secondary-text)] px-1">
                         <span>Legal &amp; Account</span>
                       </div>
                     </div>
 
-                    <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl overflow-hidden divide-y divide-[#3F3F42] text-xs shadow-xl">
+                    <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl overflow-hidden divide-y divide-[color:var(--color-border)] text-xs shadow-xl">
                       <a
                         href="/help.html"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <FileText className="w-4 h-4 text-[#A4ADBC]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <FileText className="w-4 h-4 text-[color:var(--color-secondary-text)]" />
                           <span>Help Centre &amp; Guides</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </a>
 
                       <a
                         href="/community-guidelines.html"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Shield className="w-4 h-4 text-[#A4ADBC]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Shield className="w-4 h-4 text-[color:var(--color-secondary-text)]" />
                           <span>Community Guidelines</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </a>
 
                       <button
                         onClick={() => setActiveProfileDialog('terms')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <FileText className="w-4 h-4 text-[#A4ADBC]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <FileText className="w-4 h-4 text-[color:var(--color-secondary-text)]" />
                           <span>Terms of Use &amp; Risk Disclaimers</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </button>
 
                       <button
                         onClick={() => setActiveProfileDialog('privacy')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
                       >
-                        <div className="flex items-center gap-2.5 text-[#F5F7FA]">
-                          <Shield className="w-4 h-4 text-[#A4ADBC]" />
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <Shield className="w-4 h-4 text-[color:var(--color-secondary-text)]" />
                           <span>Privacy Policy &amp; API Non-Custodial Security</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#707B8D]" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </button>
 
                       <button
                         onClick={() => setActiveProfileDialog('signout')}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left text-[#F16C75]"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left text-[color:var(--color-negative-text)]"
                       >
                         <div className="flex items-center gap-2.5">
-                          <LogOut className="w-4 h-4 text-[#F16C75]" />
+                          <LogOut className="w-4 h-4 text-[color:var(--color-negative-text)]" />
                           <span className="font-semibold">Sign Out</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#F16C75]/60" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-negative-text)]/60" />
                       </button>
 
                       <button
@@ -2167,13 +2173,13 @@ export default function App() {
                           setDeleteError(null);
                           setActiveProfileDialog('delete');
                         }}
-                        className="w-full p-3.5 flex items-center justify-between hover:bg-[#363639] transition-colors text-left text-[#F16C75]"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left text-[color:var(--color-negative-text)]"
                       >
                         <div className="flex items-center gap-2.5">
-                          <Trash2 className="w-4 h-4 text-[#F16C75]" />
+                          <Trash2 className="w-4 h-4 text-[color:var(--color-negative-text)]" />
                           <span className="font-semibold">Delete Account</span>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#F16C75]/60" />
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-negative-text)]/60" />
                       </button>
                     </div>
                   </div>
@@ -2187,13 +2193,13 @@ export default function App() {
             {/* ----------------- TAB: CHAT ROOM ----------------- */}
             {activeTab === 'chat' && (
               <div className="space-y-3 animate-in fade-in duration-200">
-                <div className="grid grid-cols-3 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
+                <div className="grid grid-cols-3 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
                   {(['all', 'spreads', 'alpha'] as const).map(filter => (
                     <button
                       key={filter}
                       onClick={() => setChatFilter(filter)}
                       className={`py-2 rounded-xl font-bold transition-all ${
-                        chatFilter === filter ? 'bg-[#FFC107] text-[#1A1A1A]' : 'text-[#A4ADBC]'
+                        chatFilter === filter ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)]' : 'text-[color:var(--color-secondary-text)]'
                       }`}
                     >
                       {filter === 'all' ? 'All' : filter === 'spreads' ? 'Spreads' : 'Airdrops'}
@@ -2201,46 +2207,46 @@ export default function App() {
                   ))}
                 </div>
 
-                <p className="text-[11px] text-[#707B8D] px-1">
+                <p className="text-[11px] text-[color:var(--color-disabled-text)] px-1">
                   No links, no advice-giving, never share keys or codes.{' '}
-                  <a href="/community-guidelines.html" target="_blank" rel="noopener noreferrer" className="text-[#FFC107] underline">
+                  <a href="/community-guidelines.html" target="_blank" rel="noopener noreferrer" className="text-[color:var(--color-gold-text)] underline">
                     Community guidelines
                   </a>
                 </p>
 
                 {chatError && (
-                  <div role="alert" className="text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
+                  <div role="alert" className="text-xs text-[color:var(--color-warning-text)] bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 rounded-xl px-3 py-2">
                     {chatError}
                   </div>
                 )}
 
                 <div className="space-y-2">
                   {chatMessages.filter(m => chatFilter === 'all' || m.category === chatFilter).length === 0 && !chatError && (
-                    <div className="py-10 text-center text-xs text-[#707B8D]">No messages yet. Be the first to share a signal.</div>
+                    <div className="py-10 text-center text-xs text-[color:var(--color-disabled-text)]">No messages yet. Be the first to share a signal.</div>
                   )}
                   {chatMessages
                     .filter(m => chatFilter === 'all' || m.category === chatFilter)
                     .map(msg => (
-                      <div key={msg.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3 space-y-1.5">
+                      <div key={msg.id} className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-3 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-xs font-bold text-[#F5F7FA] truncate">{msg.sender}</span>
-                            <span className="text-[9px] font-extrabold font-mono text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-1.5 py-0.5 rounded-full shrink-0">
+                            <span className="text-xs font-bold text-[color:var(--color-primary-text)] truncate">{msg.sender}</span>
+                            <span className="text-[9px] font-extrabold font-mono text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/20 px-1.5 py-0.5 rounded-full shrink-0">
                               {msg.badge}
                             </span>
                           </div>
-                          <span className="text-[10px] text-[#707B8D] font-mono shrink-0">{timeAgo(msg.createdAt)}</span>
+                          <span className="text-[10px] text-[color:var(--color-disabled-text)] font-mono shrink-0">{timeAgo(msg.createdAt)}</span>
                         </div>
-                        <p className="text-xs text-[#C7C7CC] leading-relaxed break-words">{msg.text}</p>
+                        <p className="text-xs text-[color:var(--color-secondary-text)] leading-relaxed break-words">{msg.text}</p>
                         <div className="flex items-center justify-end gap-3 pt-0.5">
                           {msg.mine && (
-                            <button onClick={() => deleteChat(msg.id)} className="text-[11px] text-[#707B8D] hover:text-[#F16C75]">
+                            <button onClick={() => deleteChat(msg.id)} className="text-[11px] text-[color:var(--color-disabled-text)] hover:text-[color:var(--color-negative-text)]">
                               Delete
                             </button>
                           )}
                           <button
                             onClick={() => likeChat(msg.id)}
-                            className={`text-[11px] flex items-center gap-1 ${msg.likedByMe ? 'text-[#FFC107] font-bold' : 'text-[#A4ADBC]'}`}
+                            className={`text-[11px] flex items-center gap-1 ${msg.likedByMe ? 'text-[color:var(--color-gold-text)] font-bold' : 'text-[color:var(--color-secondary-text)]'}`}
                           >
                             <span>👍</span>
                             <span>{msg.likes}</span>
@@ -2250,7 +2256,7 @@ export default function App() {
                     ))}
                 </div>
 
-                <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-2 flex items-center gap-2 sticky bottom-24 shadow-2xl">
+                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-2 flex items-center gap-2 sticky bottom-24 shadow-2xl">
                   <input
                     type="text"
                     maxLength={400}
@@ -2260,13 +2266,13 @@ export default function App() {
                     onKeyDown={e => {
                       if (e.key === 'Enter') sendChat();
                     }}
-                    className="flex-1 bg-[#363639] border border-[#3F3F42] rounded-xl px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
+                    className="flex-1 bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl px-3 py-2 text-xs text-[color:var(--color-primary-text)] placeholder-[color:var(--color-disabled-text)] focus:outline-none focus:border-[color:var(--color-gold)]"
                   />
                   <button
                     onClick={sendChat}
                     disabled={chatSending || !newChatMessage.trim()}
                     aria-label="Send message"
-                    className="p-2 bg-[#FFC107] disabled:opacity-50 text-[#1A1A1A] rounded-xl"
+                    className="p-2 bg-[color:var(--color-gold)] disabled:opacity-50 text-[color:var(--color-on-gold)] rounded-xl"
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -2280,7 +2286,7 @@ export default function App() {
             className="fixed inset-x-0 z-30 px-4 pointer-events-none transition-transform duration-300 ease-out"
             style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', transform: navVisible ? 'translateY(0)' : 'translateY(160%)' }}
           >
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[#FFC107] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
+            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[color:var(--color-gold)] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
               {[
                 { id: 'home', label: 'Home', icon: Zap },
                 { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
@@ -2307,23 +2313,23 @@ export default function App() {
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full transition-all ${
                       isActive
-                        ? 'bg-[#1A1A1A]/15 text-[#1A1A1A]'
-                        : 'text-[#1A1A1A]/70'
+                        ? 'bg-black/15 text-[color:var(--color-on-gold)]'
+                        : 'text-[color:var(--color-on-gold)]/70'
                     }`}
                   >
                     <Icon
                       className={`w-5 h-5 transition-colors ${
-                        isActive ? 'text-[#1A1A1A] stroke-[2.5]' : 'text-[#1A1A1A]/70'
+                        isActive ? 'text-[color:var(--color-on-gold)] stroke-[2.5]' : 'text-[color:var(--color-on-gold)]/70'
                       }`}
                     />
                     {badge > 0 && (
-                      <span className="absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#1A1A1A] text-[#FFC107] text-[9px] font-bold flex items-center justify-center">
+                      <span className="absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[color:var(--color-main-bg)] text-[color:var(--color-gold-text)] text-[9px] font-bold flex items-center justify-center">
                         {badge > 99 ? '99+' : badge}
                       </span>
                     )}
                     <span
                       className={`text-[9px] mt-0.5 font-medium whitespace-nowrap transition-colors ${
-                        isActive ? 'text-[#1A1A1A] font-bold' : 'text-[#1A1A1A]/70'
+                        isActive ? 'text-[color:var(--color-on-gold)] font-bold' : 'text-[color:var(--color-on-gold)]/70'
                       }`}
                     >
                       {tab.label}
@@ -2339,59 +2345,59 @@ export default function App() {
 
       {/* Opportunity Detail Modal */}
       {activeDetailOpp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-black/80 text-[#F5F7FA]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-[color:var(--color-shadow-strong)] text-[color:var(--color-primary-text)]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#F5F7FA] flex items-center gap-1.5">
-                <Coins className="w-4 h-4 text-[#FFC107]" />
+              <span className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                <Coins className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                 {activeDetailOpp.pair}
               </span>
-              <span className="text-xs font-bold text-[#31C48D] font-mono tabular-nums bg-[#31C48D]/15 border border-[#31C48D]/30 px-2 py-0.5 rounded-lg">
+              <span className="text-xs font-bold text-[color:var(--color-positive-text)] font-mono tabular-nums bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-2 py-0.5 rounded-lg">
                 +{activeDetailOpp.grossSpreadPercent}% Spread
               </span>
             </div>
 
-            <div className="space-y-2 bg-[#232325] p-3 rounded-2xl border border-[#3F3F42]">
-              <div className="text-[11px] font-bold text-[#A4ADBC] uppercase tracking-wider">
+            <div className="space-y-2 bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)]">
+              <div className="text-[11px] font-bold text-[color:var(--color-secondary-text)] uppercase tracking-wider">
                 Cross-Exchange Arbitrage Match
               </div>
 
-              <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
-                <span className="text-[#A4ADBC]">Buy Exchange (Ask):</span>
-                <span className="font-bold text-[#F5F7FA]">
-                  {activeDetailOpp.buyExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${fmtPrice(activeDetailOpp.buyExchange.askPrice)}</span>
+              <div className="flex justify-between items-center text-xs py-1 border-b border-[color:var(--color-border)]">
+                <span className="text-[color:var(--color-secondary-text)]">Buy Exchange (Ask):</span>
+                <span className="font-bold text-[color:var(--color-primary-text)]">
+                  {activeDetailOpp.buyExchange.name} @ <span className="text-[color:var(--color-positive-text)] font-mono tabular-nums">${fmtPrice(activeDetailOpp.buyExchange.askPrice)}</span>
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
-                <span className="text-[#A4ADBC]">Sell Exchange (Bid):</span>
-                <span className="font-bold text-[#F5F7FA]">
-                  {activeDetailOpp.sellExchange.name} @ <span className="text-[#31C48D] font-mono tabular-nums">${fmtPrice(activeDetailOpp.sellExchange.bidPrice)}</span>
+              <div className="flex justify-between items-center text-xs py-1 border-b border-[color:var(--color-border)]">
+                <span className="text-[color:var(--color-secondary-text)]">Sell Exchange (Bid):</span>
+                <span className="font-bold text-[color:var(--color-primary-text)]">
+                  {activeDetailOpp.sellExchange.name} @ <span className="text-[color:var(--color-positive-text)] font-mono tabular-nums">${fmtPrice(activeDetailOpp.sellExchange.bidPrice)}</span>
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-xs py-1 border-b border-[#3F3F42]">
-                <span className="text-[#A4ADBC]">Available Liquidity:</span>
-                <span className="font-mono text-[#F5F7FA] tabular-nums">${activeDetailOpp.liquidityAvailableUsd.toLocaleString()}</span>
+              <div className="flex justify-between items-center text-xs py-1 border-b border-[color:var(--color-border)]">
+                <span className="text-[color:var(--color-secondary-text)]">Available Liquidity:</span>
+                <span className="font-mono text-[color:var(--color-primary-text)] tabular-nums">${activeDetailOpp.liquidityAvailableUsd.toLocaleString()}</span>
               </div>
 
               <div className="flex justify-between items-center text-xs py-1">
-                <span className="text-[#A4ADBC]">Est. Network Transfer Fee:</span>
-                <span className="font-mono text-[#F5F7FA] tabular-nums">${activeDetailOpp.networkFeeUsd.toFixed(2)}</span>
+                <span className="text-[color:var(--color-secondary-text)]">Est. Network Transfer Fee:</span>
+                <span className="font-mono text-[color:var(--color-primary-text)] tabular-nums">${activeDetailOpp.networkFeeUsd.toFixed(2)}</span>
               </div>
             </div>
 
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => loadOpportunityToCalculator(activeDetailOpp)}
-                className="flex-1 py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#FFC107]/20"
+                className="flex-1 py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[color:var(--color-gold)]/20"
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span>Open in Calculator</span>
               </button>
               <button
                 onClick={() => setActiveDetailOpp(null)}
-                className="py-2.5 px-4 bg-[#232325] hover:bg-[#363639] text-[#A4ADBC] hover:text-[#F5F7FA] text-xs font-semibold rounded-xl border border-[#3F3F42]"
+                className="py-2.5 px-4 bg-[color:var(--color-secondary-bg)] hover:bg-[color:var(--color-elevated-surface)] text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)] text-xs font-semibold rounded-xl border border-[color:var(--color-border)]"
               >
                 Close
               </button>
@@ -2402,28 +2408,28 @@ export default function App() {
 
       {/* 50+ Exchanges Manager Modal */}
       {isExchangesModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl shadow-black/80 flex flex-col text-[#F5F7FA]">
-            <div className="flex items-center justify-between p-5 border-b border-[#3F3F42] sticky top-0 bg-[#2C2C2E]/95 backdrop-blur-md z-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col text-[color:var(--color-primary-text)]">
+            <div className="flex items-center justify-between p-5 border-b border-[color:var(--color-border)] sticky top-0 bg-[color:var(--color-card-surface)]/95 backdrop-blur-md z-10">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/20 flex items-center justify-center text-[#FFC107]">
+                <div className="w-8 h-8 rounded-xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/20 flex items-center justify-center text-[color:var(--color-gold-text)]">
                   <Building2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-[#F5F7FA]">50+ Supported Exchanges</h2>
-                  <p className="text-xs text-[#A4ADBC]">Initial Testing: Binance, Bybit &amp; OKX (Live)</p>
+                  <h2 className="text-base font-bold text-[color:var(--color-primary-text)]">50+ Supported Exchanges</h2>
+                  <p className="text-xs text-[color:var(--color-secondary-text)]">Initial Testing: Binance, Bybit &amp; OKX (Live)</p>
                 </div>
               </div>
               <button
                 onClick={() => setIsExchangesModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA]"
+                className="w-8 h-8 rounded-full bg-[color:var(--color-elevated-surface)] hover:bg-[color:var(--color-border)] flex items-center justify-center text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-3">
-              <p className="text-xs text-[#A4ADBC] leading-relaxed">
+              <p className="text-xs text-[color:var(--color-secondary-text)] leading-relaxed">
                 Official read-only APIs and CCXT integrations. Initial testing is enabled on Binance, Bybit, and OKX.
                 {userProfile?.role === 'admin'
                   ? ' As an administrator you can toggle any of the 50+ other exchanges to activate their tickers.'
@@ -2434,18 +2440,18 @@ export default function App() {
                 {exchangesList.map((ex: any) => (
                   <div
                     key={ex.id}
-                    className="p-3 bg-[#232325] rounded-2xl border border-[#3F3F42] flex items-center justify-between"
+                    className="p-3 bg-[color:var(--color-secondary-bg)] rounded-2xl border border-[color:var(--color-border)] flex items-center justify-between"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#F5F7FA]">{ex.name}</span>
+                        <span className="text-xs font-bold text-[color:var(--color-primary-text)]">{ex.name}</span>
                         {ex.isInitialTesting && (
-                          <span className="text-[9px] font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/20 px-1.5 py-0.5 rounded-lg">
+                          <span className="text-[9px] font-bold text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/20 px-1.5 py-0.5 rounded-lg">
                             INITIAL TESTING
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-[#A4ADBC] mt-0.5">
+                      <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5">
                         Taker Fee: {ex.takerFeePercent}% · Avg Withdrawal: ${ex.withdrawalFeeUsd}
                       </div>
                     </div>
@@ -2458,8 +2464,8 @@ export default function App() {
                         userProfile?.role === 'admin' ? '' : 'cursor-not-allowed '
                       }${
                         ex.enabled
-                          ? 'bg-[#31C48D] text-[#1A1A1A] hover:bg-[#31C48D]/90'
-                          : 'bg-[#363639] text-[#A4ADBC] hover:text-[#F5F7FA] border border-[#3F3F42]'
+                          ? 'bg-[color:var(--color-positive)] text-[color:var(--color-on-gold)] hover:bg-[color:var(--color-positive)]/90'
+                          : 'bg-[color:var(--color-elevated-surface)] text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)] border border-[color:var(--color-border)]'
                       }`}
                     >
                       {togglingExchangeId === ex.id ? 'Updating…' : ex.enabled ? 'Enabled' : userProfile?.role === 'admin' ? 'Enable' : 'Off'}
@@ -2510,12 +2516,12 @@ export default function App() {
 
       {/* Profile Dialogs (Referral, Telegram, Notifications, Support, etc.) */}
       {activeProfileDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-black/80 text-[#F5F7FA]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl shadow-[color:var(--color-shadow-strong)] text-[color:var(--color-primary-text)]">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#3F3F42]">
+            <div className="flex items-center justify-between pb-3 border-b border-[color:var(--color-border)]">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#F5F7FA]">
+                <span className="text-sm font-bold text-[color:var(--color-primary-text)]">
                   {activeProfileDialog === 'referral' && 'Refer & Earn 20% Lifetime'}
                   {activeProfileDialog === 'telegram' && 'Connect Telegram Alerts Bot'}
                   {activeProfileDialog === 'notifications' && 'Notification Preferences'}
@@ -2533,7 +2539,7 @@ export default function App() {
               </div>
               <button
                 onClick={() => setActiveProfileDialog(null)}
-                className="w-7 h-7 rounded-full bg-[#363639] hover:bg-[#3F3F42] flex items-center justify-center text-[#A4ADBC] hover:text-[#F5F7FA]"
+                className="w-7 h-7 rounded-full bg-[color:var(--color-elevated-surface)] hover:bg-[color:var(--color-border)] flex items-center justify-center text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2542,32 +2548,32 @@ export default function App() {
             {/* Content Based on Dialog */}
             {activeProfileDialog === 'referral' && (
               <div className="space-y-3 text-xs">
-                <p className="text-[#A4ADBC]">
+                <p className="text-[color:var(--color-secondary-text)]">
                   Invite other crypto arbitrage traders and earn <strong>20% lifetime recurring commission</strong> on every Pro Monthly or Yearly subscription paid via M-Pesa or Wise.
                 </p>
-                <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-1">
-                  <div className="text-[10px] text-[#A4ADBC] uppercase font-semibold">Your Referral Code</div>
+                <div className="bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)] space-y-1">
+                  <div className="text-[10px] text-[color:var(--color-secondary-text)] uppercase font-semibold">Your Referral Code</div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-base font-bold text-[#FFC107]">PRO-ARB-7712</span>
+                    <span className="font-mono text-base font-bold text-[color:var(--color-gold-text)]">PRO-ARB-7712</span>
                     <button
                       onClick={() => {
                         navigator.clipboard?.writeText('https://arbitragefinder.pro/?ref=PRO-ARB-7712');
                         setAlertBanner('Referral link copied to clipboard!');
                         setTimeout(() => setAlertBanner(null), 3000);
                       }}
-                      className="px-3 py-1 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold rounded-xl text-xs"
+                      className="px-3 py-1 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold rounded-xl text-xs"
                     >
                       Copy Link
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-center text-[#A4ADBC]">
-                  <div className="p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                    <div className="text-base font-bold text-[#F5F7FA] font-mono tabular-nums">14</div>
+                <div className="grid grid-cols-2 gap-2 text-center text-[color:var(--color-secondary-text)]">
+                  <div className="p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                    <div className="text-base font-bold text-[color:var(--color-primary-text)] font-mono tabular-nums">14</div>
                     <div className="text-[10px]">Traders Referred</div>
                   </div>
-                  <div className="p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42]">
-                    <div className="text-base font-bold text-[#31C48D] font-mono tabular-nums">$420.00</div>
+                  <div className="p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
+                    <div className="text-base font-bold text-[color:var(--color-positive-text)] font-mono tabular-nums">$420.00</div>
                     <div className="text-[10px]">Total Commissions Paid</div>
                   </div>
                 </div>
@@ -2575,18 +2581,18 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'telegram' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC]">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)]">
                 <p>
                   Receive instant Telegram notifications when cross-exchange spreads exceed your custom threshold (&gt;0.5% or &gt;1.0%).
                 </p>
-                <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-2">
+                <div className="bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#F5F7FA]">Bot Handle:</span>
-                    <span className="font-mono text-[#63A7F5]">@ArbitrageFinderProBot</span>
+                    <span className="font-bold text-[color:var(--color-primary-text)]">Bot Handle:</span>
+                    <span className="font-mono text-[color:var(--color-info-text)]">@ArbitrageFinderProBot</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#F5F7FA]">Sync Code:</span>
-                    <span className="font-mono text-[#FFC107] font-bold">TG-98214-ARB</span>
+                    <span className="font-bold text-[color:var(--color-primary-text)]">Sync Code:</span>
+                    <span className="font-mono text-[color:var(--color-gold-text)] font-bold">TG-98214-ARB</span>
                   </div>
                 </div>
                 <button
@@ -2595,7 +2601,7 @@ export default function App() {
                     setTimeout(() => setAlertBanner(null), 3000);
                     setActiveProfileDialog(null);
                   }}
-                  className="w-full py-2.5 bg-[#63A7F5] hover:bg-[#63A7F5]/90 text-[#1A1A1A] font-bold rounded-xl"
+                  className="w-full py-2.5 bg-[color:var(--color-info)] hover:bg-[color:var(--color-info)]/90 text-[color:var(--color-on-gold)] font-bold rounded-xl"
                 >
                   Send Test Spread Alert
                 </button>
@@ -2611,9 +2617,9 @@ export default function App() {
                     { label: 'Daily Check-in & Diamond Streak Reminder', defaultChecked: true },
                     { label: 'New Airdrop Wave & Testnet Announcements', defaultChecked: true },
                   ].map((pref, i) => (
-                    <label key={i} className="flex items-center justify-between p-2.5 bg-[#232325] rounded-xl border border-[#3F3F42] cursor-pointer">
-                      <span className="text-[#A4ADBC]">{pref.label}</span>
-                      <input type="checkbox" defaultChecked={pref.defaultChecked} className="accent-[#FFC107] w-4 h-4" />
+                    <label key={i} className="flex items-center justify-between p-2.5 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)] cursor-pointer">
+                      <span className="text-[color:var(--color-secondary-text)]">{pref.label}</span>
+                      <input type="checkbox" defaultChecked={pref.defaultChecked} className="accent-[color:var(--color-gold)] w-4 h-4" />
                     </label>
                   ))}
                 </div>
@@ -2623,7 +2629,7 @@ export default function App() {
                     setTimeout(() => setAlertBanner(null), 3000);
                     setActiveProfileDialog(null);
                   }}
-                  className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold rounded-xl"
+                  className="w-full py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold rounded-xl"
                 >
                   Save Preferences
                 </button>
@@ -2631,17 +2637,17 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'restore' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC] text-center py-2">
-                <div className="w-10 h-10 mx-auto rounded-full bg-[#31C48D]/15 border border-[#31C48D]/30 flex items-center justify-center text-[#31C48D]">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)] text-center py-2">
+                <div className="w-10 h-10 mx-auto rounded-full bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 flex items-center justify-center text-[color:var(--color-positive-text)]">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <div className="font-bold text-[#F5F7FA] text-sm">Entitlements Synced</div>
+                <div className="font-bold text-[color:var(--color-primary-text)] text-sm">Entitlements Synced</div>
                 <p>
                   Found active <strong>Pro Yearly ($378/yr)</strong> subscription verified with Safaricom M-Pesa Buy Goods. All 50+ exchange feeds and features unlocked.
                 </p>
                 <button
                   onClick={() => setActiveProfileDialog(null)}
-                  className="px-5 py-2 bg-[#232325] hover:bg-[#363639] text-[#F5F7FA] border border-[#3F3F42] font-bold rounded-xl"
+                  className="px-5 py-2 bg-[color:var(--color-secondary-bg)] hover:bg-[color:var(--color-elevated-surface)] text-[color:var(--color-primary-text)] border border-[color:var(--color-border)] font-bold rounded-xl"
                 >
                   Close
                 </button>
@@ -2649,22 +2655,22 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'support' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC]">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)]">
                 <p>
                   Pro members receive prioritized live support with an average response time of under 15 minutes.
                 </p>
-                <div className="space-y-2 bg-[#232325] p-3 rounded-2xl border border-[#3F3F42]">
+                <div className="space-y-2 bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)]">
                   <div className="flex justify-between">
                     <span>Email Support:</span>
-                    <span className="text-[#F5F7FA] font-mono">support@arbitragefinder.pro</span>
+                    <span className="text-[color:var(--color-primary-text)] font-mono">support@arbitragefinder.pro</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Telegram Desk:</span>
-                    <span className="text-[#63A7F5] font-mono">@ArbiFinderSupport</span>
+                    <span className="text-[color:var(--color-info-text)] font-mono">@ArbiFinderSupport</span>
                   </div>
                   <div className="flex justify-between">
                     <span>M-Pesa Reconciliation:</span>
-                    <span className="text-[#31C48D] font-mono">finance@arbitragefinder.pro</span>
+                    <span className="text-[color:var(--color-positive-text)] font-mono">finance@arbitragefinder.pro</span>
                   </div>
                 </div>
               </div>
@@ -2682,8 +2688,8 @@ export default function App() {
                     }}
                     className={`w-full p-2.5 rounded-xl border text-left transition-all ${
                       i === 0
-                        ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107] font-bold'
-                        : 'bg-[#232325] border-[#3F3F42] text-[#A4ADBC] hover:border-[#3F3F42]/80 hover:text-[#F5F7FA]'
+                        ? 'bg-[color:var(--color-gold)]/15 border-[color:var(--color-gold)] text-[color:var(--color-gold-text)] font-bold'
+                        : 'bg-[color:var(--color-secondary-bg)] border-[color:var(--color-border)] text-[color:var(--color-secondary-text)] hover:border-[color:var(--color-border)]/80 hover:text-[color:var(--color-primary-text)]'
                     }`}
                   >
                     {lang}
@@ -2693,11 +2699,11 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'hidden' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC] text-center py-2">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)] text-center py-2">
                 <p>You currently have 0 hidden cryptocurrency trading pairs. All pairs appear in your Scanner and Radar feeds.</p>
                 <button
                   onClick={() => setActiveProfileDialog(null)}
-                  className="px-4 py-2 bg-[#232325] hover:bg-[#363639] text-[#F5F7FA] border border-[#3F3F42] rounded-xl font-bold"
+                  className="px-4 py-2 bg-[color:var(--color-secondary-bg)] hover:bg-[color:var(--color-elevated-surface)] text-[color:var(--color-primary-text)] border border-[color:var(--color-border)] rounded-xl font-bold"
                 >
                   Done
                 </button>
@@ -2705,39 +2711,39 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'transfer' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC]">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)]">
                 <p>Estimated withdrawal and network fees across verified blockchain networks:</p>
-                <div className="bg-[#232325] p-3 rounded-2xl border border-[#3F3F42] space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
-                    <span className="text-[#A4ADBC]">Solana (SOL):</span>
-                    <span className="text-[#31C48D] font-bold tabular-nums">$0.001</span>
+                <div className="bg-[color:var(--color-secondary-bg)] p-3 rounded-2xl border border-[color:var(--color-border)] space-y-1.5 font-mono text-[11px]">
+                  <div className="flex justify-between py-1 border-b border-[color:var(--color-border)]">
+                    <span className="text-[color:var(--color-secondary-text)]">Solana (SOL):</span>
+                    <span className="text-[color:var(--color-positive-text)] font-bold tabular-nums">$0.001</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
-                    <span className="text-[#A4ADBC]">Arbitrum One (ARB):</span>
-                    <span className="text-[#31C48D] font-bold tabular-nums">$0.12</span>
+                  <div className="flex justify-between py-1 border-b border-[color:var(--color-border)]">
+                    <span className="text-[color:var(--color-secondary-text)]">Arbitrum One (ARB):</span>
+                    <span className="text-[color:var(--color-positive-text)] font-bold tabular-nums">$0.12</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
-                    <span className="text-[#A4ADBC]">Polygon (POL):</span>
-                    <span className="text-[#31C48D] font-bold tabular-nums">$0.02</span>
+                  <div className="flex justify-between py-1 border-b border-[color:var(--color-border)]">
+                    <span className="text-[color:var(--color-secondary-text)]">Polygon (POL):</span>
+                    <span className="text-[color:var(--color-positive-text)] font-bold tabular-nums">$0.02</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[#3F3F42]">
-                    <span className="text-[#A4ADBC]">Tron (TRC-20 USDT):</span>
-                    <span className="text-[#FFC107] font-bold tabular-nums">$1.00</span>
+                  <div className="flex justify-between py-1 border-b border-[color:var(--color-border)]">
+                    <span className="text-[color:var(--color-secondary-text)]">Tron (TRC-20 USDT):</span>
+                    <span className="text-[color:var(--color-gold-text)] font-bold tabular-nums">$1.00</span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-[#A4ADBC]">Ethereum Mainnet (ERC-20):</span>
-                    <span className="text-[#F16C75] font-bold tabular-nums">$2.40</span>
+                    <span className="text-[color:var(--color-secondary-text)]">Ethereum Mainnet (ERC-20):</span>
+                    <span className="text-[color:var(--color-negative-text)] font-bold tabular-nums">$2.40</span>
                   </div>
                 </div>
               </div>
             )}
 
             {activeProfileDialog === 'dashboard' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC]">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)]">
                 <p>
                   Arbitrage Finder runs seamlessly across mobile and desktop. Access the multi-column desktop terminal by visiting:
                 </p>
-                <div className="p-3 bg-[#232325] rounded-xl border border-[#3F3F42] font-mono text-[#FFC107] text-center select-all">
+                <div className="p-3 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)] font-mono text-[color:var(--color-gold-text)] text-center select-all">
                   https://app.arbitragefinder.pro
                 </div>
                 <button
@@ -2745,7 +2751,7 @@ export default function App() {
                     setViewMode('desktop');
                     setActiveProfileDialog(null);
                   }}
-                  className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold rounded-xl"
+                  className="w-full py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold rounded-xl"
                 >
                   Switch to Desktop View Mode
                 </button>
@@ -2753,16 +2759,16 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'terms' && (
-              <div className="space-y-2 text-xs text-[#A4ADBC] max-h-60 overflow-y-auto pr-1">
-                <p className="font-bold text-[#F5F7FA]">1. Real-Time Spot Arbitrage &amp; Risk Disclosure</p>
+              <div className="space-y-2 text-xs text-[color:var(--color-secondary-text)] max-h-60 overflow-y-auto pr-1">
+                <p className="font-bold text-[color:var(--color-primary-text)]">1. Real-Time Spot Arbitrage &amp; Risk Disclosure</p>
                 <p>
                   Arbitrage Finder calculates mathematical price differentials (spreads) between cryptocurrency spot exchanges. Market prices fluctuate continuously. Slippage, blockchain congestion, deposit confirmation times, and trading fees directly impact net returns.
                 </p>
-                <p className="font-bold text-[#F5F7FA]">2. Read-Only API Integration</p>
+                <p className="font-bold text-[color:var(--color-primary-text)]">2. Read-Only API Integration</p>
                 <p>
                   All exchange integrations are strictly read-only public market data tickers. The application never requires withdrawal permissions or private trading keys.
                 </p>
-                <p className="font-bold text-[#F5F7FA]">3. Virtual App Points Disclaimer</p>
+                <p className="font-bold text-[color:var(--color-primary-text)]">3. Virtual App Points Disclaimer</p>
                 <p>
                   Diamonds are virtual reward points and hold no cash, monetary, or redeemable cryptocurrency value.
                 </p>
@@ -2770,12 +2776,12 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'privacy' && (
-              <div className="space-y-2 text-xs text-[#A4ADBC] max-h-60 overflow-y-auto pr-1">
-                <p className="font-bold text-[#F5F7FA]">Non-Custodial Architecture</p>
+              <div className="space-y-2 text-xs text-[color:var(--color-secondary-text)] max-h-60 overflow-y-auto pr-1">
+                <p className="font-bold text-[color:var(--color-primary-text)]">Non-Custodial Architecture</p>
                 <p>
                   Arbitrage Finder never stores private wallet keys, recovery seed phrases, or exchange withdrawal credentials. All user credentials and subscriptions are verified securely through authorized payment channels.
                 </p>
-                <p className="font-bold text-[#F5F7FA]">Encrypted Sessions</p>
+                <p className="font-bold text-[color:var(--color-primary-text)]">Encrypted Sessions</p>
                 <p>
                   Authentication tokens and user preferences are hashed and stored using industry standard cryptographic standards.
                 </p>
@@ -2784,7 +2790,7 @@ export default function App() {
 
             {activeProfileDialog === 'delete' && (
               <form
-                className="space-y-3 text-xs text-[#A4ADBC]"
+                className="space-y-3 text-xs text-[color:var(--color-secondary-text)]"
                 onSubmit={async e => {
                   e.preventDefault();
                   setDeleting(true);
@@ -2805,13 +2811,13 @@ export default function App() {
                   }
                 }}
               >
-                <p className="text-[#F5F7FA] font-semibold">This permanently deletes your account.</p>
+                <p className="text-[color:var(--color-primary-text)] font-semibold">This permanently deletes your account.</p>
                 <p>
                   Your profile, saved opportunities, alerts, airdrop tracking and rewards are removed and cannot be recovered. Payment records are
                   kept without your personal details for accounting. An active subscription is not refunded.
                 </p>
                 <label className="block">
-                  <span className="block mb-1 text-[#F5F7FA]">
+                  <span className="block mb-1 text-[color:var(--color-primary-text)]">
                     {(userProfile as any)?.hasPassword ? 'Enter your password to confirm' : 'Type DELETE to confirm'}
                   </span>
                   <input
@@ -2819,11 +2825,11 @@ export default function App() {
                     autoComplete={(userProfile as any)?.hasPassword ? 'current-password' : 'off'}
                     value={deleteSecret}
                     onChange={e => setDeleteSecret(e.target.value)}
-                    className="w-full bg-[#1A1A1A] border border-[#3F3F42] focus:border-[#F16C75] outline-none rounded-xl px-3 py-2.5 text-sm text-[#F5F7FA]"
+                    className="w-full bg-[color:var(--color-main-bg)] border border-[color:var(--color-border)] focus:border-[color:var(--color-negative)] outline-none rounded-xl px-3 py-2.5 text-sm text-[color:var(--color-primary-text)]"
                   />
                 </label>
                 {deleteError && (
-                  <div role="alert" className="text-[#F16C75] bg-[#F16C75]/10 border border-[#F16C75]/30 rounded-xl px-3 py-2">
+                  <div role="alert" className="text-[color:var(--color-negative-text)] bg-[color:var(--color-negative)]/10 border border-[color:var(--color-negative)]/30 rounded-xl px-3 py-2">
                     {deleteError}
                   </div>
                 )}
@@ -2831,14 +2837,14 @@ export default function App() {
                   <button
                     type="submit"
                     disabled={deleting || !deleteSecret}
-                    className="flex-1 py-2.5 bg-[#F16C75] hover:bg-[#F16C75]/90 text-white font-bold rounded-xl disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-[color:var(--color-negative)] hover:bg-[color:var(--color-negative)]/90 text-white font-bold rounded-xl disabled:opacity-50"
                   >
                     {deleting ? 'Deleting…' : 'Delete my account'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveProfileDialog(null)}
-                    className="flex-1 py-2.5 bg-[#232325] border border-[#3F3F42] text-[#A4ADBC] font-bold rounded-xl"
+                    className="flex-1 py-2.5 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] text-[color:var(--color-secondary-text)] font-bold rounded-xl"
                   >
                     Cancel
                   </button>
@@ -2847,18 +2853,18 @@ export default function App() {
             )}
 
             {activeProfileDialog === 'signout' && (
-              <div className="space-y-3 text-xs text-[#A4ADBC] text-center py-2">
+              <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)] text-center py-2">
                 <p>Are you sure you want to sign out?</p>
                 <div className="flex gap-2">
                   <button
                     onClick={handleSignOut}
-                    className="flex-1 py-2.5 bg-[#F16C75] hover:bg-[#F16C75]/90 text-white font-bold rounded-xl"
+                    className="flex-1 py-2.5 bg-[color:var(--color-negative)] hover:bg-[color:var(--color-negative)]/90 text-white font-bold rounded-xl"
                   >
                     Confirm Sign Out
                   </button>
                   <button
                     onClick={() => setActiveProfileDialog(null)}
-                    className="flex-1 py-2.5 bg-[#232325] border border-[#3F3F42] text-[#A4ADBC] font-bold rounded-xl"
+                    className="flex-1 py-2.5 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] text-[color:var(--color-secondary-text)] font-bold rounded-xl"
                   >
                     Cancel
                   </button>

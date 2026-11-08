@@ -151,3 +151,7 @@ Android: the same slots show the upgrade card; real AdMob ads need an AdMob app 
 
 ## Deploying
 See [docs/DEPLOY.md](docs/DEPLOY.md) (Vercel, Render, Docker/Railway/Fly, Cloudflare Pages) and run `npm run check:env` to see missing settings.
+
+## Themes (Light / Dark / System)
+
+All colours are CSS variables in `src/index.css` (`--color-*`, dark by default, light under `:root[data-theme='light']`). Components use them (e.g. `bg-[color:var(--color-card-surface)]`), never raw hex. `src/theme-context.tsx` holds the preference (`localStorage` key `af-theme`, default System), follows the OS live, and renders the selector in Profile. An inline script in `index.html` (and `public/theme.js` for the static pages) sets the theme before first paint, so there is no flash.

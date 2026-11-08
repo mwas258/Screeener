@@ -29,13 +29,13 @@ export function AdSlot({ level, onUpgrade }: { level: AdLevel; onUpgrade: () => 
 
   if (level === 'none') return null;
   return (
-    <div className="bg-[#2C2C2E] border border-dashed border-[#3F3F42] rounded-3xl p-3 text-center" aria-label="Advertisement">
-      <div className="text-[9px] uppercase tracking-wider text-[#A4ADBC] mb-1">Sponsored</div>
+    <div className="bg-[color:var(--color-card-surface)] border border-dashed border-[color:var(--color-border)] rounded-3xl p-3 text-center" aria-label="Advertisement">
+      <div className="text-[9px] uppercase tracking-wider text-[color:var(--color-secondary-text)] mb-1">Sponsored</div>
       {CLIENT && SLOT ? (
         <ins ref={ref} className="adsbygoogle" style={{ display: 'block' }} data-ad-client={CLIENT} data-ad-slot={SLOT} data-ad-format="auto" data-full-width-responsive="true" />
       ) : (
-        <button type="button" onClick={onUpgrade} className="w-full text-xs text-[#F5F7FA]">
-          <span className="font-bold text-[#FFC107]">Tired of ads?</span> Go Pro Monthly to remove them all.
+        <button type="button" onClick={onUpgrade} className="w-full text-xs text-[color:var(--color-primary-text)]">
+          <span className="font-bold text-[color:var(--color-gold-text)]">Tired of ads?</span> Go Pro Monthly to remove them all.
         </button>
       )}
     </div>
