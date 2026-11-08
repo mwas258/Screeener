@@ -249,7 +249,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
     [password]
   );
   const strength = rules.filter((r) => r.ok).length;
-  const strengthColor = ['#3F3F42', '#F16C75', '#F0A83E', '#31C48D'][strength];
+  const strengthColor = ['var(--color-border)', 'var(--color-negative)', 'var(--color-warning)', 'var(--color-positive)'][strength];
 
   // ---------- Email form ----------
   const submit = async (e: React.FormEvent) => {
@@ -292,18 +292,18 @@ export default function AuthPage({ onAuthenticated }: Props) {
   };
 
   const inputCls =
-    'w-full bg-[#1A1A1A] border border-[#3F3F42] focus:border-[#FFC107] focus:ring-1 focus:ring-[#FFC107]/40 outline-none rounded-xl pl-10 pr-3 py-2.5 text-sm text-[#F5F7FA] placeholder:text-[#707B8D] transition-colors';
+    'w-full bg-[color:var(--color-main-bg)] border border-[color:var(--color-border)] focus:border-[color:var(--color-gold)] focus:ring-1 focus:ring-[color:var(--color-gold)]/40 outline-none rounded-xl pl-10 pr-3 py-2.5 text-sm text-[color:var(--color-primary-text)] placeholder:text-[color:var(--color-disabled-text)] transition-colors';
 
   const googleUnavailable = providers !== null && !providers.google?.enabled;
   const appleUnavailable = providers !== null && !providers.apple?.enabled;
 
   return (
-    <div className="min-h-screen bg-[#1A1A1A] text-[#F5F7FA] font-sans flex selection:bg-[#FFC107]/20 selection:text-[#FFC107]">
+    <div className="min-h-screen bg-[color:var(--color-main-bg)] text-[color:var(--color-primary-text)] font-sans flex selection:bg-[color:var(--color-gold)]/20 selection:text-[color:var(--color-gold-text)]">
       {/* ---------- Brand panel (desktop) ---------- */}
-      <aside className="hidden lg:flex flex-col justify-between w-[46%] relative overflow-hidden p-12 bg-gradient-to-br from-[#2C2C2E] via-[#232325] to-[#1A1A1A] border-r border-[#3F3F42]">
-        <div className="absolute -top-32 -left-32 w-[28rem] h-[28rem] rounded-full bg-[#FFC107]/10 blur-3xl" aria-hidden />
+      <aside className="hidden lg:flex flex-col justify-between w-[46%] relative overflow-hidden p-12 bg-gradient-to-br from-[color:var(--color-card-surface)] via-[color:var(--color-secondary-bg)] to-[color:var(--color-main-bg)] border-r border-[color:var(--color-border)]">
+        <div className="absolute -top-32 -left-32 w-[28rem] h-[28rem] rounded-full bg-[color:var(--color-gold)]/10 blur-3xl" aria-hidden />
         <div className="relative flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/35 flex items-center justify-center text-[#FFC107]">
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/35 flex items-center justify-center text-[color:var(--color-gold-text)]">
             <TrendingUp className="w-5 h-5" />
           </div>
           <span className="font-extrabold tracking-tight text-lg">Arbitrage Finder</span>
@@ -312,9 +312,9 @@ export default function AuthPage({ onAuthenticated }: Props) {
         <div className="relative space-y-8 max-w-md">
           <div className="space-y-3">
             <h1 className="text-4xl font-extrabold tracking-tight leading-tight">
-              See the spread <span className="text-[#FFC107]">before</span> it closes.
+              See the spread <span className="text-[color:var(--color-gold-text)]">before</span> it closes.
             </h1>
-            <p className="text-[#A4ADBC] leading-relaxed">
+            <p className="text-[color:var(--color-secondary-text)] leading-relaxed">
               Real-time cross-exchange crypto arbitrage with every fee, withdrawal cost and slippage already deducted, so the
               number you see is the number you'd keep.
             </p>
@@ -328,19 +328,19 @@ export default function AuthPage({ onAuthenticated }: Props) {
               { icon: Gift, title: 'Airdrops & daily rewards', body: 'Verified airdrop tracker plus a daily check-in streak.' },
             ].map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-3">
-                <div className="mt-0.5 w-8 h-8 shrink-0 rounded-lg bg-[#FFC107]/10 border border-[#FFC107]/25 flex items-center justify-center text-[#FFC107]">
+                <div className="mt-0.5 w-8 h-8 shrink-0 rounded-lg bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/25 flex items-center justify-center text-[color:var(--color-gold-text)]">
                   <Icon className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="font-semibold text-[#F5F7FA]">{title}</p>
-                  <p className="text-[#A4ADBC] text-[13px]">{body}</p>
+                  <p className="font-semibold text-[color:var(--color-primary-text)]">{title}</p>
+                  <p className="text-[color:var(--color-secondary-text)] text-[13px]">{body}</p>
                 </div>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="relative text-[11px] text-[#707B8D] max-w-md leading-relaxed">
+        <p className="relative text-[11px] text-[color:var(--color-disabled-text)] max-w-md leading-relaxed">
           Arbitrage involves transfer delays, fees and price movement. Displayed opportunities are estimates, not guaranteed
           profit. Not financial advice.
         </p>
@@ -350,15 +350,15 @@ export default function AuthPage({ onAuthenticated }: Props) {
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[420px] space-y-6">
           <div className="lg:hidden flex items-center justify-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/35 flex items-center justify-center text-[#FFC107]">
+            <div className="w-9 h-9 rounded-xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/35 flex items-center justify-center text-[color:var(--color-gold-text)]">
               <TrendingUp className="w-[18px] h-[18px]" />
             </div>
             <span className="font-extrabold tracking-tight">Arbitrage Finder</span>
           </div>
 
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-6 sm:p-7 shadow-2xl shadow-black/30 space-y-5">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-6 sm:p-7 shadow-2xl shadow-[color:var(--color-shadow-soft)] space-y-5">
             {/* Tabs */}
-            <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 p-1 bg-[#1A1A1A] border border-[#3F3F42] rounded-xl">
+            <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 p-1 bg-[color:var(--color-main-bg)] border border-[color:var(--color-border)] rounded-xl">
               {(['signin', 'signup'] as Mode[]).map((m) => (
                 <button
                   key={m}
@@ -367,7 +367,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                   type="button"
                   onClick={() => switchMode(m)}
                   className={`py-2 text-sm font-semibold rounded-lg transition-all ${
-                    mode === m ? 'bg-[#FFC107] text-[#1A1A1A] shadow-md shadow-[#FFC107]/20' : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+                    mode === m ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] shadow-md shadow-[color:var(--color-gold)]/20' : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
                   }`}
                 >
                   {m === 'signin' ? 'Sign in' : 'Create account'}
@@ -377,7 +377,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
 
             <div>
               <h2 className="text-xl font-bold tracking-tight">{mode === 'signin' ? 'Welcome back' : 'Start scanning in a minute'}</h2>
-              <p className="text-[13px] text-[#A4ADBC] mt-1">
+              <p className="text-[13px] text-[color:var(--color-secondary-text)] mt-1">
                 {mode === 'signin'
                   ? 'Sign in to your scanner, calculator and saved opportunities.'
                   : 'Free tier included. Upgrade to Normal or Pro any time.'}
@@ -390,8 +390,8 @@ export default function AuthPage({ onAuthenticated }: Props) {
                 <div className="relative">
                   <div ref={googleBtnRef} className="flex justify-center min-h-[44px]" />
                   {busy === 'google' && (
-                    <div className="absolute inset-0 bg-[#2C2C2E]/80 rounded-full flex items-center justify-center">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#FFC107]" />
+                    <div className="absolute inset-0 bg-[color:var(--color-card-surface)]/80 rounded-full flex items-center justify-center">
+                      <Loader2 className="w-4 h-4 animate-spin text-[color:var(--color-gold-text)]" />
                     </div>
                   )}
                 </div>
@@ -400,7 +400,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                   type="button"
                   disabled
                   title={googleUnavailable ? 'Google sign-in is not configured on this server (GOOGLE_CLIENT_ID)' : undefined}
-                  className="w-full h-11 rounded-full border border-[#3F3F42] bg-[#363639] text-[#707B8D] text-sm font-medium flex items-center justify-center gap-2.5 cursor-not-allowed"
+                  className="w-full h-11 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-elevated-surface)] text-[color:var(--color-disabled-text)] text-sm font-medium flex items-center justify-center gap-2.5 cursor-not-allowed"
                 >
                   <GoogleLogo /> {mode === 'signup' ? 'Sign up' : 'Sign in'} with Google
                 </button>
@@ -413,8 +413,8 @@ export default function AuthPage({ onAuthenticated }: Props) {
                 title={appleUnavailable ? 'Apple sign-in is not configured on this server (APPLE_CLIENT_ID / APPLE_REDIRECT_URI)' : undefined}
                 className={`w-full h-11 rounded-full text-sm font-medium flex items-center justify-center gap-2.5 transition-colors ${
                   providers?.apple?.enabled
-                    ? 'bg-white text-black hover:bg-[#E8EAED] disabled:opacity-60'
-                    : 'border border-[#3F3F42] bg-[#363639] text-[#707B8D] cursor-not-allowed'
+                    ? 'bg-white text-black hover:bg-[color:var(--color-primary-text)] disabled:opacity-60'
+                    : 'border border-[color:var(--color-border)] bg-[color:var(--color-elevated-surface)] text-[color:var(--color-disabled-text)] cursor-not-allowed'
                 }`}
               >
                 {busy === 'apple' ? <Loader2 className="w-4 h-4 animate-spin" /> : <AppleLogo />}
@@ -422,7 +422,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
               </button>
 
               {(googleUnavailable || appleUnavailable) && (
-                <p className="text-[11px] text-[#707B8D] text-center">
+                <p className="text-[11px] text-[color:var(--color-disabled-text)] text-center">
                   {googleUnavailable && appleUnavailable
                     ? 'Google and Apple sign-in are not set up on this server yet.'
                     : googleUnavailable
@@ -432,21 +432,21 @@ export default function AuthPage({ onAuthenticated }: Props) {
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[#707B8D]">
-              <span className="flex-1 h-px bg-[#3F3F42]" />
+            <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[color:var(--color-disabled-text)]">
+              <span className="flex-1 h-px bg-[color:var(--color-border)]" />
               or with email
-              <span className="flex-1 h-px bg-[#3F3F42]" />
+              <span className="flex-1 h-px bg-[color:var(--color-border)]" />
             </div>
 
             {/* Email form */}
             <form onSubmit={submit} noValidate className="space-y-3.5">
               {mode === 'signup' && (
                 <div>
-                  <label htmlFor="displayName" className="block text-xs font-medium text-[#A4ADBC] mb-1.5">
+                  <label htmlFor="displayName" className="block text-xs font-medium text-[color:var(--color-secondary-text)] mb-1.5">
                     Display name
                   </label>
                   <div className="relative">
-                    <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#707B8D]" />
+                    <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[color:var(--color-disabled-text)]" />
                     <input
                       id="displayName"
                       type="text"
@@ -462,11 +462,11 @@ export default function AuthPage({ onAuthenticated }: Props) {
               )}
 
               <div>
-                <label htmlFor="email" className="block text-xs font-medium text-[#A4ADBC] mb-1.5">
+                <label htmlFor="email" className="block text-xs font-medium text-[color:var(--color-secondary-text)] mb-1.5">
                   Email
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#707B8D]" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[color:var(--color-disabled-text)]" />
                   <input
                     id="email"
                     type="email"
@@ -480,11 +480,11 @@ export default function AuthPage({ onAuthenticated }: Props) {
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-xs font-medium text-[#A4ADBC] mb-1.5">
+                <label htmlFor="password" className="block text-xs font-medium text-[color:var(--color-secondary-text)] mb-1.5">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#707B8D]" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[color:var(--color-disabled-text)]" />
                   <input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
@@ -498,7 +498,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#707B8D] hover:text-[#F5F7FA]"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-disabled-text)] hover:text-[color:var(--color-primary-text)]"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -513,7 +513,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                     </div>
                     <ul className="grid grid-cols-1 gap-1">
                       {rules.map((r) => (
-                        <li key={r.label} className={`flex items-center gap-1.5 text-[11px] ${r.ok ? 'text-[#31C48D]' : 'text-[#707B8D]'}`}>
+                        <li key={r.label} className={`flex items-center gap-1.5 text-[11px] ${r.ok ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-disabled-text)]'}`}>
                           <Check className={`w-3 h-3 ${r.ok ? '' : 'opacity-30'}`} /> {r.label}
                         </li>
                       ))}
@@ -525,11 +525,11 @@ export default function AuthPage({ onAuthenticated }: Props) {
               {mode === 'signup' && (
                 <>
                   <div>
-                    <label htmlFor="confirm" className="block text-xs font-medium text-[#A4ADBC] mb-1.5">
+                    <label htmlFor="confirm" className="block text-xs font-medium text-[color:var(--color-secondary-text)] mb-1.5">
                       Confirm password
                     </label>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#707B8D]" />
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       <input
                         id="confirm"
                         type={showPassword ? 'text' : 'password'}
@@ -542,12 +542,12 @@ export default function AuthPage({ onAuthenticated }: Props) {
                     </div>
                   </div>
 
-                  <label className="flex items-start gap-2.5 text-[12px] text-[#A4ADBC] leading-snug cursor-pointer">
+                  <label className="flex items-start gap-2.5 text-[12px] text-[color:var(--color-secondary-text)] leading-snug cursor-pointer">
                     <input
                       type="checkbox"
                       checked={acceptTerms}
                       onChange={(e) => setAcceptTerms(e.target.checked)}
-                      className="mt-0.5 accent-[#FFC107]"
+                      className="mt-0.5 accent-[color:var(--color-gold)]"
                     />
                     <span>
                       I understand arbitrage carries risk and displayed profits are estimates, and I agree to the Terms of Service and
@@ -559,7 +559,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
 
               <div aria-live="polite">
                 {error && (
-                  <div role="alert" className="flex items-start gap-2 bg-[#F16C75]/10 border border-[#F16C75]/30 text-[#F16C75] text-[13px] rounded-xl px-3 py-2.5">
+                  <div role="alert" className="flex items-start gap-2 bg-[color:var(--color-negative)]/10 border border-[color:var(--color-negative)]/30 text-[color:var(--color-negative-text)] text-[13px] rounded-xl px-3 py-2.5">
                     <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
                     <span>{error}</span>
                   </div>
@@ -569,22 +569,22 @@ export default function AuthPage({ onAuthenticated }: Props) {
               <button
                 type="submit"
                 disabled={busy !== null}
-                className="w-full h-11 bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-bold text-sm rounded-xl transition-all shadow-md shadow-[#FFC107]/20 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full h-11 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] active:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold text-sm rounded-xl transition-all shadow-md shadow-[color:var(--color-gold)]/20 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {busy === 'form' && <Loader2 className="w-4 h-4 animate-spin" />}
                 {mode === 'signin' ? 'Sign in' : 'Create account'}
               </button>
             </form>
 
-            <p className="text-center text-[13px] text-[#A4ADBC]">
+            <p className="text-center text-[13px] text-[color:var(--color-secondary-text)]">
               {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-              <button type="button" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="text-[#FFC107] font-semibold hover:underline">
+              <button type="button" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="text-[color:var(--color-gold-text)] font-semibold hover:underline">
                 {mode === 'signin' ? 'Create one' : 'Sign in'}
               </button>
             </p>
           </div>
 
-          <p className="text-center text-[11px] text-[#707B8D] leading-relaxed px-4">
+          <p className="text-center text-[11px] text-[color:var(--color-disabled-text)] leading-relaxed px-4">
             Protected by salted password hashing and signed sessions. We never ask for exchange API keys with withdrawal permission.
           </p>
         </div>

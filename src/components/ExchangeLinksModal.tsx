@@ -52,48 +52,48 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
         role="dialog"
         aria-label="Exchange signup links"
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-md max-h-[85vh] flex flex-col bg-[#232325] border border-[#3F3F42] rounded-t-3xl sm:rounded-3xl shadow-2xl"
+        className="w-full max-w-md max-h-[85vh] flex flex-col bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-t-3xl sm:rounded-3xl shadow-2xl"
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#3F3F42]">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#F5F7FA]">
-            <Link2 className="w-4 h-4 text-[#FFC107]" /> Exchange signup links
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[color:var(--color-border)]">
+          <div className="flex items-center gap-2 text-sm font-bold text-[color:var(--color-primary-text)]">
+            <Link2 className="w-4 h-4 text-[color:var(--color-gold-text)]" /> Exchange signup links
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-1.5 text-[#A4ADBC] hover:text-[#F5F7FA]">
+          <button onClick={onClose} aria-label="Close" className="p-1.5 text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="px-4 pt-3 space-y-2">
-          <p className="text-[11px] text-[#A4ADBC] leading-relaxed">
+          <p className="text-[11px] text-[color:var(--color-secondary-text)] leading-relaxed">
             You need an account on both exchanges to trade a spread. Open each exchange&apos;s official site to register, and always complete identity
             verification there.
           </p>
           <div className="relative">
-            <Search className="w-4 h-4 text-[#707B8D] absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-[color:var(--color-disabled-text)] absolute left-3 top-2.5" />
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search exchanges…"
-              className="w-full bg-[#363639] border border-[#3F3F42] rounded-2xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#707B8D] focus:outline-none focus:border-[#FFC107]"
+              className="w-full bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-2xl pl-9 pr-3 py-2 text-xs text-[color:var(--color-primary-text)] placeholder-[color:var(--color-disabled-text)] focus:outline-none focus:border-[color:var(--color-gold)]"
             />
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
-          {loading && <div className="text-xs text-[#A4ADBC] text-center py-6">Loading…</div>}
-          {error && <div className="text-xs text-[#F0A83E] text-center py-6">{error}</div>}
-          {!loading && !error && shown.length === 0 && <div className="text-xs text-[#A4ADBC] text-center py-6">No exchanges match.</div>}
+          {loading && <div className="text-xs text-[color:var(--color-secondary-text)] text-center py-6">Loading…</div>}
+          {error && <div className="text-xs text-[color:var(--color-warning-text)] text-center py-6">{error}</div>}
+          {!loading && !error && shown.length === 0 && <div className="text-xs text-[color:var(--color-secondary-text)] text-center py-6">No exchanges match.</div>}
           {shown.map(l => (
-            <div key={l.id} className="flex items-center justify-between gap-3 bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl px-3 py-2.5">
+            <div key={l.id} className="flex items-center justify-between gap-3 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl px-3 py-2.5">
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#F5F7FA] truncate">{l.name}</div>
-                {l.active && <div className="text-[10px] text-[#31C48D]">Scanned live</div>}
+                <div className="text-sm font-bold text-[color:var(--color-primary-text)] truncate">{l.name}</div>
+                {l.active && <div className="text-[10px] text-[color:var(--color-positive-text)]">Scanned live</div>}
               </div>
               <a
                 href={l.url}
                 target="_blank"
                 rel={`noopener noreferrer${l.isReferral ? ' sponsored' : ''}`}
-                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] text-xs font-bold transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] text-xs font-bold transition-colors"
               >
                 Sign up <ExternalLink className="w-3.5 h-3.5" />
               </a>
@@ -102,7 +102,7 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
         </div>
 
         {hasReferrals && (
-          <div className="px-4 py-2.5 border-t border-[#3F3F42] text-[10px] text-[#707B8D]">
+          <div className="px-4 py-2.5 border-t border-[color:var(--color-border)] text-[10px] text-[color:var(--color-disabled-text)]">
             Some of these are referral links. If you register through them we may earn a commission, at no extra cost to you.
           </div>
         )}

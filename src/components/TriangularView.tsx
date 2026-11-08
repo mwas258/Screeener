@@ -93,13 +93,13 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
       <button
         type="button"
         onClick={onOpenExchangeLinks}
-        className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] text-xs font-bold text-[#FFC107] transition-colors"
+        className="w-full flex items-center justify-center gap-2 h-10 rounded-2xl bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] text-xs font-bold text-[color:var(--color-gold-text)] transition-colors"
       >
         <Link2 className="w-4 h-4" /> Exchange signup links
       </button>
 
-      <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3 text-[11px] text-[#A4ADBC] leading-relaxed">
-        Triangular arbitrage trades a loop <span className="text-[#F5F7FA] font-semibold">inside one exchange</span> (USDT → coin → coin → USDT).
+      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-3 text-[11px] text-[color:var(--color-secondary-text)] leading-relaxed">
+        Triangular arbitrage trades a loop <span className="text-[color:var(--color-primary-text)] font-semibold">inside one exchange</span> (USDT → coin → coin → USDT).
         Nothing is transferred between exchanges, so there are no withdrawal fees or delays. Profit shown is after three taker fees.
       </div>
 
@@ -110,8 +110,8 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
             onClick={() => setExchange(id)}
             className={`px-3 py-1.5 rounded-xl font-semibold shrink-0 capitalize transition-all ${
               exchange === id
-                ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-                : 'bg-[#2C2C2E] text-[#A4ADBC] border border-[#3F3F42] hover:text-[#F5F7FA]'
+                ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+                : 'bg-[color:var(--color-card-surface)] text-[color:var(--color-secondary-text)] border border-[color:var(--color-border)] hover:text-[color:var(--color-primary-text)]'
             }`}
           >
             {id === 'all' ? 'All exchanges' : id}
@@ -119,69 +119,69 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
         ))}
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-[#A4ADBC] px-1">
+      <div className="flex items-center justify-between text-[11px] text-[color:var(--color-secondary-text)] px-1">
         <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[#FFC107]" />
+          <input type="checkbox" checked={onlyProfitable} onChange={e => setOnlyProfitable(e.target.checked)} className="accent-[color:var(--color-gold)]" />
           Profitable only
         </label>
-        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[#FFC107] font-bold disabled:opacity-60">
+        <button onClick={load} disabled={loading} className="flex items-center gap-1 text-[color:var(--color-gold-text)] font-bold disabled:opacity-60">
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           {secs === null ? 'Loading…' : `Updated ${secs}s ago`}
         </button>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
+        <div className="flex items-center gap-2 text-xs text-[color:var(--color-warning-text)] bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 rounded-xl px-3 py-2">
           <AlertCircle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
 
       <div className="space-y-3">
         {shown.map(o => (
-          <div key={o.id} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 space-y-3">
+          <div key={o.id} className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#F5F7FA] flex flex-wrap items-center gap-x-1.5">
+                <div className="text-sm font-bold text-[color:var(--color-primary-text)] flex flex-wrap items-center gap-x-1.5">
                   {o.path.split(' -> ').map((step, i, arr) => (
                     <span key={i} className="inline-flex items-center gap-1.5">
                       {step}
-                      {i < arr.length - 1 && <ArrowRight className="w-3 h-3 text-[#707B8D]" />}
+                      {i < arr.length - 1 && <ArrowRight className="w-3 h-3 text-[color:var(--color-disabled-text)]" />}
                     </span>
                   ))}
                 </div>
-                <div className="text-[11px] text-[#A4ADBC] mt-0.5 capitalize">on {o.exchangeName}</div>
+                <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5 capitalize">on {o.exchangeName}</div>
               </div>
               <div className="text-right shrink-0">
-                <div className={`text-lg font-extrabold font-mono tabular-nums ${o.netPercent >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                <div className={`text-lg font-extrabold font-mono tabular-nums ${o.netPercent >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                   {o.netPercent >= 0 ? '+' : ''}
                   {o.netPercent}%
                 </div>
-                <div className="text-[10px] text-[#707B8D]">net of fees</div>
+                <div className="text-[10px] text-[color:var(--color-disabled-text)]">net of fees</div>
               </div>
             </div>
 
             <ol className="grid grid-cols-3 gap-1.5 text-[11px]">
               {o.legs.map((l, i) => (
-                <li key={i} className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2">
-                  <div className={`text-[9px] font-bold tracking-wider ${l.action === 'Buy' ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                <li key={i} className="bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-xl p-2">
+                  <div className={`text-[9px] font-bold tracking-wider ${l.action === 'Buy' ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                     {i + 1}. {l.action.toUpperCase()}
                   </div>
-                  <div className="font-bold text-[#F5F7FA] truncate">{l.symbol}</div>
-                  <div className="font-mono text-[#A4ADBC] tabular-nums">{fmtPrice(l.price)}</div>
+                  <div className="font-bold text-[color:var(--color-primary-text)] truncate">{l.symbol}</div>
+                  <div className="font-mono text-[color:var(--color-secondary-text)] tabular-nums">{fmtPrice(l.price)}</div>
                 </li>
               ))}
             </ol>
 
-            <div className="flex items-center justify-between text-[11px] text-[#A4ADBC]">
+            <div className="flex items-center justify-between text-[11px] text-[color:var(--color-secondary-text)]">
               <span>
-                Liquidity: <span className="font-mono font-semibold text-[#F5F7FA]">${o.liquidityUsd.toLocaleString()}</span>
+                Liquidity: <span className="font-mono font-semibold text-[color:var(--color-primary-text)]">${o.liquidityUsd.toLocaleString()}</span>
                 {' | '}Profit (per $1,000):{' '}
-                <span className={`font-mono font-bold ${o.estimatedProfitUsd >= 0 ? 'text-[#31C48D]' : 'text-[#F87171]'}`}>
+                <span className={`font-mono font-bold ${o.estimatedProfitUsd >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                   {o.estimatedProfitUsd >= 0 ? '+' : '-'}${Math.abs(o.estimatedProfitUsd).toFixed(2)}
                 </span>
               </span>
             </div>
-            <div className="text-[10px] text-[#707B8D]">Gross before fees: {o.grossPercent}%</div>
+            <div className="text-[10px] text-[color:var(--color-disabled-text)]">Gross before fees: {o.grossPercent}%</div>
           </div>
         ))}
 
@@ -192,24 +192,24 @@ export default function TriangularView({ token, isPaid, modeSwitch, onUpgrade, o
               key={`locked-${i}`}
               type="button"
               onClick={onUpgrade}
-              className="w-full flex items-center gap-3 bg-[#2C2C2E] border border-[#3F3F42] hover:border-[#FFC107]/40 rounded-3xl p-4 text-left transition-all"
+              className="w-full flex items-center gap-3 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] hover:border-[color:var(--color-gold)]/40 rounded-3xl p-4 text-left transition-all"
             >
-              <span className="w-11 h-11 rounded-2xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center text-[#FFC107] shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 flex items-center justify-center text-[color:var(--color-gold-text)] shrink-0">
                 <Lock className="w-5 h-5" />
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold text-[#F5F7FA]">Loop hidden</span>
-                <span className="block text-[11px] text-[#A4ADBC]">Upgrade to see {hidden} more triangular loop{hidden === 1 ? '' : 's'}</span>
+                <span className="block text-sm font-bold text-[color:var(--color-primary-text)]">Loop hidden</span>
+                <span className="block text-[11px] text-[color:var(--color-secondary-text)]">Upgrade to see {hidden} more triangular loop{hidden === 1 ? '' : 's'}</span>
               </span>
-              <span className="text-xs font-bold text-[#FFC107] shrink-0">Upgrade →</span>
+              <span className="text-xs font-bold text-[color:var(--color-gold-text)] shrink-0">Upgrade →</span>
             </button>
           ))}
 
         {shown.length === 0 && !loading && !error && (
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-8 text-center space-y-2">
-            <AlertCircle className="w-8 h-8 text-[#707B8D] mx-auto" />
-            <div className="text-xs font-bold text-[#F5F7FA]">No profitable loops right now</div>
-            <div className="text-[11px] text-[#A4ADBC] max-w-xs mx-auto">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-8 text-center space-y-2">
+            <AlertCircle className="w-8 h-8 text-[color:var(--color-disabled-text)] mx-auto" />
+            <div className="text-xs font-bold text-[color:var(--color-primary-text)]">No profitable loops right now</div>
+            <div className="text-[11px] text-[color:var(--color-secondary-text)] max-w-xs mx-auto">
               Single-exchange loops close within seconds, so most of the time none cover three fees. Untick &quot;Profitable only&quot; to see the nearest misses.
             </div>
           </div>

@@ -269,21 +269,21 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       {/* Sticky Glass Back Header */}
-      <div className="sticky top-0 z-20 bg-[#232325]/85 backdrop-blur-xl pb-3 pt-1 border-b border-[#3F3F42] flex items-center justify-between">
+      <div className="sticky top-0 z-20 bg-[color:var(--color-secondary-bg)]/85 backdrop-blur-xl pb-3 pt-1 border-b border-[color:var(--color-border)] flex items-center justify-between">
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-xs font-semibold text-[#FFC107] hover:text-[#E5AC00] transition-colors py-1 px-1 rounded-lg"
+          className="flex items-center gap-1.5 text-xs font-semibold text-[color:var(--color-gold-text)] hover:text-[color:var(--color-gold-text)] transition-colors py-1 px-1 rounded-lg"
         >
-          <ChevronLeft className="w-4 h-4 text-[#FFC107]" />
+          <ChevronLeft className="w-4 h-4 text-[color:var(--color-gold-text)]" />
           <span>Profile</span>
         </button>
 
         <div className="text-center">
-          <div className="text-sm font-bold text-[#F5F7FA] flex items-center gap-1.5 justify-center">
-            <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
+          <div className="text-sm font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5 justify-center">
+            <Sparkles className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
             <span>Daily Check-in & Diamonds</span>
           </div>
-          <div className="text-[11px] text-[#A4ADBC]">
+          <div className="text-[11px] text-[color:var(--color-secondary-text)]">
             Server UTC: {summary?.todayServerDate || new Date().toISOString().split('T')[0]}
           </div>
         </div>
@@ -291,32 +291,32 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
         <button
           onClick={fetchSummary}
           disabled={loading}
-          className="p-1.5 text-[#A4ADBC] hover:text-[#F5F7FA] transition-colors"
+          className="p-1.5 text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)] transition-colors"
           title="Refresh Rewards"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FFC107]' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[color:var(--color-gold-text)]' : ''}`} />
         </button>
       </div>
 
       {/* Diamonds Balance & Streak Banner with Dark Gold Glassmorphism */}
-      <div className="bg-[#2C2C2E] border border-[#3F3F42] p-5 rounded-2xl shadow-xl shadow-black/30 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-36 h-36 bg-[#FFC107]/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] p-5 rounded-2xl shadow-xl shadow-[color:var(--color-shadow-soft)] relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-36 h-36 bg-[color:var(--color-gold)]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="flex items-center justify-between relative z-10">
           <div>
-            <div className="text-[11px] font-semibold text-[#FFC107] uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#FFC107]" />
+            <div className="text-[11px] font-semibold text-[color:var(--color-gold-text)] uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
               <span>Virtual Diamonds Wallet</span>
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-3xl sm:text-4xl font-extrabold font-mono text-[#FFC107] tracking-tight tabular-nums">
+              <span className="text-3xl sm:text-4xl font-extrabold font-mono text-[color:var(--color-gold-text)] tracking-tight tabular-nums">
                 {summary ? summary.diamondBalance.toLocaleString() : '---'}
               </span>
-              <span className="text-xs font-bold text-[#FFC107] flex items-center gap-1">
+              <span className="text-xs font-bold text-[color:var(--color-gold-text)] flex items-center gap-1">
                 💎 Diamonds
               </span>
             </div>
-            <div className="text-xs text-[#A4ADBC] mt-1 flex items-center gap-2">
-              <span>Earned today: <strong className="text-[#31C48D]">+{summary?.todayEarnedDiamonds || 0}</strong></span>
+            <div className="text-xs text-[color:var(--color-secondary-text)] mt-1 flex items-center gap-2">
+              <span>Earned today: <strong className="text-[color:var(--color-positive-text)]">+{summary?.todayEarnedDiamonds || 0}</strong></span>
               <span>·</span>
               <span>1 Claim / UTC Day</span>
             </div>
@@ -324,24 +324,24 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
 
           {/* Streak Pill */}
           <div className="text-right">
-            <div className="inline-flex items-center gap-1.5 bg-[#FFC107]/10 border border-[#FFC107]/30 px-3 py-1.5 rounded-xl shadow-sm">
-              <Flame className="w-4 h-4 text-[#FFC107] fill-[#FFC107]/20" />
+            <div className="inline-flex items-center gap-1.5 bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 px-3 py-1.5 rounded-xl shadow-sm">
+              <Flame className="w-4 h-4 text-[color:var(--color-gold-text)] fill-[color:var(--color-gold)]/20" />
               <div>
-                <div className="text-xs font-bold font-mono text-[#FFC107] leading-none tabular-nums">
+                <div className="text-xs font-bold font-mono text-[color:var(--color-gold-text)] leading-none tabular-nums">
                   {summary?.currentStreak || 0} Days
                 </div>
-                <div className="text-[9px] text-[#A4ADBC] font-medium mt-0.5">Streak</div>
+                <div className="text-[9px] text-[color:var(--color-secondary-text)] font-medium mt-0.5">Streak</div>
               </div>
             </div>
-            <div className="text-[11px] text-[#707B8D] mt-1.5 font-mono">
+            <div className="text-[11px] text-[color:var(--color-disabled-text)] mt-1.5 font-mono">
               Longest: {summary?.longestStreak || 0}d
             </div>
           </div>
         </div>
 
         {/* Legal Disclaimer */}
-        <div className="mt-4 pt-3 border-t border-[#3F3F42]/70 text-[11px] text-[#A4ADBC] flex items-start gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#63A7F5] shrink-0 mt-0.5" />
+        <div className="mt-4 pt-3 border-t border-[color:var(--color-border)]/70 text-[11px] text-[color:var(--color-secondary-text)] flex items-start gap-1.5">
+          <ShieldCheck className="w-3.5 h-3.5 text-[color:var(--color-info-text)] shrink-0 mt-0.5" />
           <span>
             Diamonds are virtual in-app points, not cryptocurrency or fiat, and hold no monetary cash value.
           </span>
@@ -350,25 +350,25 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
 
       {/* Gold Reward Celebration Animation Box */}
       {claimCelebration?.show && (
-        <div className="p-5 bg-gradient-to-r from-[#FFC107]/15 via-[#FFC107]/25 to-[#FFC107]/15 border-2 border-[#FFC107] rounded-2xl text-center space-y-2 shadow-2xl shadow-[#FFC107]/20 animate-in zoom-in-95 duration-200">
-          <div className="w-14 h-14 mx-auto rounded-full bg-[#FFC107]/20 border-2 border-[#FFC107] flex items-center justify-center text-[#FFC107]">
-            <Sparkles className="w-7 h-7 text-[#FFC107] animate-spin" />
+        <div className="p-5 bg-gradient-to-r from-[color:var(--color-gold)]/15 via-[color:var(--color-gold)]/25 to-[color:var(--color-gold)]/15 border-2 border-[color:var(--color-gold)] rounded-2xl text-center space-y-2 shadow-2xl shadow-[color:var(--color-gold)]/20 animate-in zoom-in-95 duration-200">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[color:var(--color-gold)]/20 border-2 border-[color:var(--color-gold)] flex items-center justify-center text-[color:var(--color-gold-text)]">
+            <Sparkles className="w-7 h-7 text-[color:var(--color-gold-text)] animate-spin" />
           </div>
-          <div className="text-base font-extrabold text-[#F5F7FA]">Daily Reward Claimed!</div>
-          <div className="text-sm text-[#FFC107] font-bold font-mono tabular-nums">
+          <div className="text-base font-extrabold text-[color:var(--color-primary-text)]">Daily Reward Claimed!</div>
+          <div className="text-sm text-[color:var(--color-gold-text)] font-bold font-mono tabular-nums">
             +{claimCelebration.amount} Virtual Diamonds Credited
           </div>
           {claimCelebration.bonus > 0 && (
-            <div className="text-xs text-[#1A1A1A] font-bold bg-[#FFC107] py-1 px-3 rounded-lg inline-block shadow-sm">
+            <div className="text-xs text-[color:var(--color-on-gold)] font-bold bg-[color:var(--color-gold)] py-1 px-3 rounded-lg inline-block shadow-sm">
               🔥 Streak Bonus: +{claimCelebration.bonus} Extra Diamonds!
             </div>
           )}
-          <p className="text-xs text-[#A4ADBC] max-w-xs mx-auto leading-relaxed">
+          <p className="text-xs text-[color:var(--color-secondary-text)] max-w-xs mx-auto leading-relaxed">
             {claimCelebration.message} Come back tomorrow after 00:00 UTC for Day {claimCelebration.streak + 1}!
           </p>
           <button
             onClick={() => setClaimCelebration(null)}
-            className="mt-2 px-5 py-2 text-xs font-bold bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] rounded-xl transition-all shadow-md shadow-[#FFC107]/30"
+            className="mt-2 px-5 py-2 text-xs font-bold bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] active:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] rounded-xl transition-all shadow-md shadow-[color:var(--color-gold)]/30"
           >
             Collect Diamonds
           </button>
@@ -377,27 +377,27 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
 
       {/* Alert Messages */}
       {errorMessage && (
-        <div className="p-3.5 bg-[#F16C75]/10 border border-[#F16C75]/30 rounded-xl text-xs text-[#F16C75] flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-[#F16C75] shrink-0" />
+        <div className="p-3.5 bg-[color:var(--color-negative)]/10 border border-[color:var(--color-negative)]/30 rounded-xl text-xs text-[color:var(--color-negative-text)] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-[color:var(--color-negative-text)] shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {successMessage && !claimCelebration?.show && (
-        <div className="p-3.5 bg-[#31C48D]/10 border border-[#31C48D]/30 rounded-xl text-xs text-[#31C48D] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-[#31C48D] shrink-0" />
+        <div className="p-3.5 bg-[color:var(--color-positive)]/10 border border-[color:var(--color-positive)]/30 rounded-xl text-xs text-[color:var(--color-positive-text)] flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[color:var(--color-positive-text)] shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {/* Glass Sub-Navigation Tabs */}
-      <div className="flex bg-[#232325]/85 backdrop-blur-md p-1 rounded-2xl border border-[#3F3F42]">
+      <div className="flex bg-[color:var(--color-secondary-bg)]/85 backdrop-blur-md p-1 rounded-2xl border border-[color:var(--color-border)]">
         <button
           onClick={() => setActiveSubTab('checkin')}
           className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all ${
             activeSubTab === 'checkin'
-              ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-              : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+              ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+              : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
           }`}
         >
           Daily Check-in
@@ -406,13 +406,13 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
           onClick={() => setActiveSubTab('tasks')}
           className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all relative ${
             activeSubTab === 'tasks'
-              ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-              : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+              ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+              : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
           }`}
         >
           <span>Daily Tasks</span>
           {tasksReadyToClaimCount > 0 && (
-            <span className="ml-1.5 px-1.5 py-0.2 bg-[#FFC107] text-[#1A1A1A] text-[10px] font-black rounded-full">
+            <span className="ml-1.5 px-1.5 py-0.2 bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] text-[10px] font-black rounded-full">
               {tasksReadyToClaimCount}
             </span>
           )}
@@ -421,8 +421,8 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
           onClick={() => setActiveSubTab('quiz')}
           className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all ${
             activeSubTab === 'quiz'
-              ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-              : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+              ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+              : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
           }`}
         >
           Micro-Quiz
@@ -431,8 +431,8 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
           onClick={() => setActiveSubTab('ledger')}
           className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all ${
             activeSubTab === 'ledger'
-              ? 'bg-[#FFC107] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20'
-              : 'text-[#A4ADBC] hover:text-[#F5F7FA]'
+              ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20'
+              : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'
           }`}
         >
           Wallet Ledger
@@ -445,12 +445,12 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
           {/* Prominent Gold Claim Button */}
           <div>
             {summary?.todayClaimed ? (
-              <div className="w-full py-4 bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl text-center space-y-1 shadow-md">
-                <div className="text-xs font-bold text-[#31C48D] flex items-center justify-center gap-1.5">
+              <div className="w-full py-4 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl text-center space-y-1 shadow-md">
+                <div className="text-xs font-bold text-[color:var(--color-positive-text)] flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Today's Check-in Claimed!</span>
                 </div>
-                <p className="text-[12px] text-[#A4ADBC]">
+                <p className="text-[12px] text-[color:var(--color-secondary-text)]">
                   Your {summary?.currentStreak || 1}-day streak is secured. Next claim unlocks tomorrow at 00:00 UTC.
                 </p>
               </div>
@@ -458,7 +458,7 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
               <button
                 onClick={handleCheckInClaim}
                 disabled={claiming}
-                className="w-full py-3.5 bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-[#FFC107]/25 active:scale-[0.98] disabled:opacity-50"
+                className="w-full py-3.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] active:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-[color:var(--color-gold)]/25 active:scale-[0.98] disabled:opacity-50"
               >
                 {claiming ? (
                   <RefreshCw className="w-5 h-5 animate-spin" />
@@ -475,14 +475,14 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
           </div>
 
           {/* 7-Day Visual Streak Track */}
-          <div className="bg-[#2C2C2E] p-4 sm:p-5 rounded-2xl border border-[#3F3F42] space-y-3 shadow-md">
+          <div className="bg-[color:var(--color-card-surface)] p-4 sm:p-5 rounded-2xl border border-[color:var(--color-border)] space-y-3 shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#F5F7FA] uppercase tracking-wider flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-[#FFC107]" />
+              <span className="text-xs font-semibold text-[color:var(--color-primary-text)] uppercase tracking-wider flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                 7-Day Streak Calendar
               </span>
-              <span className="text-xs text-[#A4ADBC]">
-                Next: <strong className="text-[#FFC107]">+{summary?.nextRewardAmount} 💎</strong>
+              <span className="text-xs text-[color:var(--color-secondary-text)]">
+                Next: <strong className="text-[color:var(--color-gold-text)]">+{summary?.nextRewardAmount} 💎</strong>
               </span>
             </div>
 
@@ -495,23 +495,23 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
                     key={day.dayNumber}
                     className={`flex flex-col items-center justify-between p-2 rounded-xl border text-center transition-all ${
                       isCompleted
-                        ? 'bg-[#31C48D]/10 border-[#31C48D]/40 text-[#31C48D]'
+                        ? 'bg-[color:var(--color-positive)]/10 border-[color:var(--color-positive)]/40 text-[color:var(--color-positive-text)]'
                         : isCurrent
-                        ? 'bg-[#FFC107]/15 border-[#FFC107] shadow-lg shadow-[#FFC107]/20 text-[#FFC107]'
-                        : 'bg-[#363639] border-[#3F3F42] text-[#707B8D]'
+                        ? 'bg-[color:var(--color-gold)]/15 border-[color:var(--color-gold)] shadow-lg shadow-[color:var(--color-gold)]/20 text-[color:var(--color-gold-text)]'
+                        : 'bg-[color:var(--color-elevated-surface)] border-[color:var(--color-border)] text-[color:var(--color-disabled-text)]'
                     }`}
                   >
                     <span className="text-[10px] font-semibold">{day.label}</span>
                     <div className="my-1.5 flex items-center justify-center">
                       {isCompleted ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#31C48D]" />
+                        <CheckCircle2 className="w-4 h-4 text-[color:var(--color-positive-text)]" />
                       ) : day.isBonusMilestone ? (
-                        <Award className="w-4 h-4 text-[#FFC107]" />
+                        <Award className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                       ) : (
                         <span className="text-sm">💎</span>
                       )}
                     </div>
-                    <span className={`text-[10px] font-mono font-bold tabular-nums ${day.isBonusMilestone ? 'text-[#FFC107]' : ''}`}>
+                    <span className={`text-[10px] font-mono font-bold tabular-nums ${day.isBonusMilestone ? 'text-[color:var(--color-gold-text)]' : ''}`}>
                       +{day.rewardDiamonds}
                     </span>
                   </div>
@@ -519,33 +519,33 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
               })}
             </div>
 
-            <div className="text-[11px] text-[#A4ADBC] flex items-center justify-between pt-2 border-t border-[#3F3F42]">
-              <span className="text-[#FFC107] font-medium">Day 3: +15 Bonus · Day 7: +50 Bonus Diamonds</span>
-              <span className="text-[#707B8D] font-mono">Server: {summary?.todayServerDate} UTC</span>
+            <div className="text-[11px] text-[color:var(--color-secondary-text)] flex items-center justify-between pt-2 border-t border-[color:var(--color-border)]">
+              <span className="text-[color:var(--color-gold-text)] font-medium">Day 3: +15 Bonus · Day 7: +50 Bonus Diamonds</span>
+              <span className="text-[color:var(--color-disabled-text)] font-mono">Server: {summary?.todayServerDate} UTC</span>
             </div>
           </div>
 
           {/* Streak Bonus Rules Box */}
-          <div className="p-4 bg-[#2C2C2E] rounded-2xl border border-[#3F3F42] text-xs text-[#A4ADBC] space-y-2">
-            <div className="font-semibold text-[#F5F7FA] flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-[#FFC107]" />
+          <div className="p-4 bg-[color:var(--color-card-surface)] rounded-2xl border border-[color:var(--color-border)] text-xs text-[color:var(--color-secondary-text)] space-y-2">
+            <div className="font-semibold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-[color:var(--color-gold-text)]" />
               <span>Streak Bonus Rules & Missed Days Policy</span>
             </div>
-            <ul className="list-disc list-inside space-y-1.5 text-[12px] text-[#A4ADBC] pl-1">
+            <ul className="list-disc list-inside space-y-1.5 text-[12px] text-[color:var(--color-secondary-text)] pl-1">
               <li>
-                <strong className="text-[#F5F7FA]">Daily Base:</strong> Awarded 10 virtual diamonds once per UTC calendar day.
+                <strong className="text-[color:var(--color-primary-text)]">Daily Base:</strong> Awarded 10 virtual diamonds once per UTC calendar day.
               </li>
               <li>
-                <strong className="text-[#FFC107]">3-Day Streak Bonus:</strong> Unlocks +15 Bonus Diamonds (25 💎 total on Day 3).
+                <strong className="text-[color:var(--color-gold-text)]">3-Day Streak Bonus:</strong> Unlocks +15 Bonus Diamonds (25 💎 total on Day 3).
               </li>
               <li>
-                <strong className="text-[#FFC107]">7-Day Streak Bonus:</strong> Unlocks +50 Bonus Diamonds (60 💎 total on Day 7 milestone).
+                <strong className="text-[color:var(--color-gold-text)]">7-Day Streak Bonus:</strong> Unlocks +50 Bonus Diamonds (60 💎 total on Day 7 milestone).
               </li>
               <li>
-                <strong className="text-[#F5F7FA]">Missed Day Rule:</strong> If you miss a full UTC calendar day (00:00 to 23:59 UTC), your streak resets back to Day 1.
+                <strong className="text-[color:var(--color-primary-text)]">Missed Day Rule:</strong> If you miss a full UTC calendar day (00:00 to 23:59 UTC), your streak resets back to Day 1.
               </li>
               <li>
-                <strong className="text-[#F5F7FA]">Anti-Spam Verification:</strong> Server-side timestamps prevent duplicate claims or balance tampering.
+                <strong className="text-[color:var(--color-primary-text)]">Anti-Spam Verification:</strong> Server-side timestamps prevent duplicate claims or balance tampering.
               </li>
             </ul>
           </div>
@@ -555,7 +555,7 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
       {/* ----------------- SUBTAB 2: DAILY TASKS ----------------- */}
       {activeSubTab === 'tasks' && (
         <div className="space-y-3">
-          <div className="text-xs text-[#A4ADBC] px-1">
+          <div className="text-xs text-[color:var(--color-secondary-text)] px-1">
             Complete daily crypto tasks to earn virtual diamonds. Tasks reset daily at 00:00 UTC.
           </div>
 
@@ -564,40 +564,40 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
               key={task.id}
               className={`p-4 rounded-2xl border transition-all ${
                 task.isClaimed
-                  ? 'bg-[#2C2C2E]/50 border-[#3F3F42]/60 opacity-60'
+                  ? 'bg-[color:var(--color-card-surface)]/50 border-[color:var(--color-border)]/60 opacity-60'
                   : task.isCompleted
-                  ? 'bg-[#2C2C2E] border-[#FFC107]/40 shadow-sm'
-                  : 'bg-[#2C2C2E] border-[#3F3F42]'
+                  ? 'bg-[color:var(--color-card-surface)] border-[color:var(--color-gold)]/40 shadow-sm'
+                  : 'bg-[color:var(--color-card-surface)] border-[color:var(--color-border)]'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[#F5F7FA]">{task.title}</span>
-                    <span className="text-[10px] font-mono font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-1.5 py-0.2 rounded-lg tabular-nums">
+                    <span className="text-xs font-semibold text-[color:var(--color-primary-text)]">{task.title}</span>
+                    <span className="text-[10px] font-mono font-bold text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 px-1.5 py-0.2 rounded-lg tabular-nums">
                       +{task.rewardDiamonds} 💎
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#A4ADBC] leading-relaxed">{task.description}</p>
+                  <p className="text-[12px] text-[color:var(--color-secondary-text)] leading-relaxed">{task.description}</p>
                 </div>
 
                 <div>
                   {task.isClaimed ? (
-                    <span className="text-[10px] font-bold text-[#31C48D] bg-[#31C48D]/10 border border-[#31C48D]/30 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-[color:var(--color-positive-text)] bg-[color:var(--color-positive)]/10 border border-[color:var(--color-positive)]/30 px-2.5 py-1 rounded-lg flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3" /> Claimed
                     </span>
                   ) : task.isCompleted ? (
                     <button
                       onClick={() => handleClaimTask(task.id)}
                       disabled={claiming}
-                      className="px-3.5 py-1.5 bg-[#FFC107] hover:bg-[#E5AC00] text-[#1A1A1A] font-bold text-xs rounded-xl shadow-md shadow-[#FFC107]/20 transition-all"
+                      className="px-3.5 py-1.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold text-xs rounded-xl shadow-md shadow-[color:var(--color-gold)]/20 transition-all"
                     >
                       Claim 💎
                     </button>
                   ) : (
                     <button
                       onClick={() => handleTriggerTaskAction(task)}
-                      className="px-3.5 py-1.5 bg-[#363639] hover:bg-[#3F3F42] text-[#F5F7FA] font-medium text-xs rounded-xl border border-[#3F3F42] transition-all"
+                      className="px-3.5 py-1.5 bg-[color:var(--color-elevated-surface)] hover:bg-[color:var(--color-border)] text-[color:var(--color-primary-text)] font-medium text-xs rounded-xl border border-[color:var(--color-border)] transition-all"
                     >
                       {task.actionLabel}
                     </button>
@@ -612,18 +612,18 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
       {/* ----------------- SUBTAB 3: MICRO-QUIZ ----------------- */}
       {activeSubTab === 'quiz' && (
         <div className="space-y-4">
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-5 space-y-3 shadow-md">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-5 space-y-3 shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#F5F7FA] flex items-center gap-1.5">
-                <HelpCircle className="w-4 h-4 text-[#FFC107]" />
+              <span className="text-xs font-semibold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
+                <HelpCircle className="w-4 h-4 text-[color:var(--color-gold-text)]" />
                 Crypto Arbitrage Knowledge Check
               </span>
-              <span className="text-[10px] font-mono font-bold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 px-2 py-0.5 rounded-lg tabular-nums">
+              <span className="text-[10px] font-mono font-bold text-[color:var(--color-gold-text)] bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/30 px-2 py-0.5 rounded-lg tabular-nums">
                 Reward: +20 💎
               </span>
             </div>
 
-            <p className="text-xs text-[#F5F7FA] leading-relaxed">
+            <p className="text-xs text-[color:var(--color-primary-text)] leading-relaxed">
               {quizQuestion?.question || 'Why must a trader account for exchange taker fees and blockchain withdrawal fees before executing an arbitrage transfer?'}
             </p>
 
@@ -635,12 +635,12 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
                   disabled={quizFeedback?.success}
                   className={`w-full p-3 rounded-xl border text-left text-xs transition-all flex items-start gap-2.5 ${
                     selectedQuizOption === option.id
-                      ? 'bg-[#FFC107]/10 border-[#FFC107] text-[#FFC107] font-medium'
-                      : 'bg-[#363639] border-[#3F3F42] hover:border-[#3F3F42] text-[#A4ADBC]'
+                      ? 'bg-[color:var(--color-gold)]/10 border-[color:var(--color-gold)] text-[color:var(--color-gold-text)] font-medium'
+                      : 'bg-[color:var(--color-elevated-surface)] border-[color:var(--color-border)] hover:border-[color:var(--color-border)] text-[color:var(--color-secondary-text)]'
                   }`}
                 >
                   <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 text-[9px] ${
-                    selectedQuizOption === option.id ? 'border-[#FFC107] bg-[#FFC107] text-[#1A1A1A] font-bold' : 'border-[#707B8D]'
+                    selectedQuizOption === option.id ? 'border-[color:var(--color-gold)] bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] font-bold' : 'border-[color:var(--color-disabled-text)]'
                   }`}>
                     {selectedQuizOption === option.id ? '✓' : ''}
                   </span>
@@ -652,14 +652,14 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
             {quizFeedback && (
               <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${
                 quizFeedback.success
-                  ? 'bg-[#31C48D]/10 border-[#31C48D]/30 text-[#31C48D]'
-                  : 'bg-[#F16C75]/10 border-[#F16C75]/30 text-[#F16C75]'
+                  ? 'bg-[color:var(--color-positive)]/10 border-[color:var(--color-positive)]/30 text-[color:var(--color-positive-text)]'
+                  : 'bg-[color:var(--color-negative)]/10 border-[color:var(--color-negative)]/30 text-[color:var(--color-negative-text)]'
               }`}>
                 <div className="font-bold flex items-center gap-1.5">
-                  {quizFeedback.success ? <CheckCircle2 className="w-4 h-4 text-[#31C48D]" /> : <AlertCircle className="w-4 h-4 text-[#F16C75]" />}
+                  {quizFeedback.success ? <CheckCircle2 className="w-4 h-4 text-[color:var(--color-positive-text)]" /> : <AlertCircle className="w-4 h-4 text-[color:var(--color-negative-text)]" />}
                   <span>{quizFeedback.message}</span>
                 </div>
-                <p className="text-[11px] text-[#A4ADBC] leading-relaxed">
+                <p className="text-[11px] text-[color:var(--color-secondary-text)] leading-relaxed">
                   {quizFeedback.explanation}
                 </p>
               </div>
@@ -669,7 +669,7 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
               <button
                 onClick={handleQuizSubmit}
                 disabled={!selectedQuizOption || quizSubmitting}
-                className="w-full py-2.5 bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] disabled:opacity-50 text-[#1A1A1A] font-bold text-xs rounded-xl transition-all shadow-md shadow-[#FFC107]/20"
+                className="w-full py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] active:bg-[color:var(--color-pressed-gold)] disabled:opacity-50 text-[color:var(--color-on-gold)] font-bold text-xs rounded-xl transition-all shadow-md shadow-[color:var(--color-gold)]/20"
               >
                 {quizSubmitting ? 'Checking answer...' : 'Submit Answer'}
               </button>
@@ -681,22 +681,22 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
       {/* ----------------- SUBTAB 4: WALLET LEDGER ----------------- */}
       {activeSubTab === 'ledger' && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-[#A4ADBC] px-1">
+          <div className="flex items-center justify-between text-xs text-[color:var(--color-secondary-text)] px-1">
             <span>Authoritative Balance History</span>
-            <span className="font-mono text-[#FFC107] tabular-nums">{summary?.recentTransactions.length || 0} Transactions</span>
+            <span className="font-mono text-[color:var(--color-gold-text)] tabular-nums">{summary?.recentTransactions.length || 0} Transactions</span>
           </div>
 
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl divide-y divide-[#3F3F42] overflow-hidden text-xs shadow-md">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl divide-y divide-[color:var(--color-border)] overflow-hidden text-xs shadow-md">
             {summary?.recentTransactions.map(tx => (
-              <div key={tx.id} className="p-3.5 flex items-center justify-between hover:bg-[#363639]/60 transition-colors">
+              <div key={tx.id} className="p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)]/60 transition-colors">
                 <div className="space-y-0.5">
-                  <div className="text-[#F5F7FA] font-medium">{tx.description}</div>
-                  <div className="text-[11px] text-[#707B8D] font-mono">
+                  <div className="text-[color:var(--color-primary-text)] font-medium">{tx.description}</div>
+                  <div className="text-[11px] text-[color:var(--color-disabled-text)] font-mono">
                     {new Date(tx.timestamp).toLocaleString()}
                   </div>
                 </div>
 
-                <div className="font-mono font-bold text-[#FFC107] flex items-center gap-1 tabular-nums">
+                <div className="font-mono font-bold text-[color:var(--color-gold-text)] flex items-center gap-1 tabular-nums">
                   <span>+{tx.amount}</span>
                   <span className="text-[10px]">💎</span>
                 </div>
@@ -704,7 +704,7 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
             ))}
 
             {(!summary?.recentTransactions || summary.recentTransactions.length === 0) && (
-              <div className="p-8 text-center text-[#707B8D] text-xs">
+              <div className="p-8 text-center text-[color:var(--color-disabled-text)] text-xs">
                 No transactions recorded yet. Check in above to earn your first diamonds!
               </div>
             )}

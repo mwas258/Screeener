@@ -50,8 +50,8 @@ export const THEME = {
       sectionHeading: 'text-lg sm:text-xl font-semibold',
       cardTitle: 'text-[15px] sm:text-base font-medium',
       body: 'text-[14px] leading-relaxed',
-      caption: 'text-xs text-[#A4ADBC]',
-      tiny: 'text-[11px] text-[#A4ADBC]',
+      caption: 'text-xs text-[color:var(--color-secondary-text)]',
+      tiny: 'text-[11px] text-[color:var(--color-secondary-text)]',
     },
   },
 
@@ -65,14 +65,14 @@ export const THEME = {
   },
 
   glass: {
-    nav: 'bg-[#232325]/85 backdrop-blur-xl border border-[#3F3F42]/80 shadow-2xl shadow-black/60',
-    card: 'bg-[#2C2C2E] border border-[#3F3F42] shadow-lg shadow-black/20',
-    interactiveCard: 'bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] hover:border-[#FFC107]/40 transition-all duration-200',
-    elevated: 'bg-[#363639] border border-[#3F3F42]',
-    tabContainer: 'bg-[#232325]/90 backdrop-blur-md border border-[#3F3F42]/90 p-1',
-    input: 'bg-[#363639] border border-[#3F3F42] text-[#F5F7FA] placeholder-[#707B8D] focus:border-[#FFC107] focus:outline-none transition-colors',
-    goldButton: 'bg-[#FFC107] hover:bg-[#E5AC00] active:bg-[#E5AC00] text-[#1A1A1A] font-bold shadow-md shadow-[#FFC107]/20 transition-all',
-    secondaryButton: 'bg-[#363639] hover:bg-[#3F3F42] text-[#F5F7FA] border border-[#3F3F42] transition-all',
+    nav: 'bg-[color:var(--color-secondary-bg)]/85 backdrop-blur-xl border border-[color:var(--color-border)]/80 shadow-2xl shadow-[color:var(--color-shadow-strong)]',
+    card: 'bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] shadow-lg shadow-[color:var(--color-shadow-soft)]',
+    interactiveCard: 'bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] hover:border-[color:var(--color-gold)]/40 transition-all duration-200',
+    elevated: 'bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)]',
+    tabContainer: 'bg-[color:var(--color-secondary-bg)]/90 backdrop-blur-md border border-[color:var(--color-border)]/90 p-1',
+    input: 'bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] text-[color:var(--color-primary-text)] placeholder-[color:var(--color-disabled-text)] focus:border-[color:var(--color-gold)] focus:outline-none transition-colors',
+    goldButton: 'bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] active:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold shadow-md shadow-[color:var(--color-gold)]/20 transition-all',
+    secondaryButton: 'bg-[color:var(--color-elevated-surface)] hover:bg-[color:var(--color-border)] text-[color:var(--color-primary-text)] border border-[color:var(--color-border)] transition-all',
   },
 } as const;
 

@@ -75,8 +75,8 @@ function fmtNum(v: number | null | undefined): string {
   return v.toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 function Change({ v }: { v: number | null | undefined }) {
-  if (v == null || !Number.isFinite(v)) return <span className="text-[#707B8D]">-</span>;
-  return <span className={v >= 0 ? 'text-[#31C48D]' : 'text-[#F16C75]'}>{v >= 0 ? '+' : ''}{v.toFixed(2)}%</span>;
+  if (v == null || !Number.isFinite(v)) return <span className="text-[color:var(--color-disabled-text)]">-</span>;
+  return <span className={v >= 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}>{v >= 0 ? '+' : ''}{v.toFixed(2)}%</span>;
 }
 
 const FILTERS = [
@@ -153,17 +153,17 @@ export default function MarketsView() {
     const st = detail?.stats;
     return (
       <div className="space-y-3">
-        <button onClick={() => { setSelected(null); setDetail(null); }} className="flex items-center gap-1.5 text-xs font-bold text-[#FFC107]">
+        <button onClick={() => { setSelected(null); setDetail(null); }} className="flex items-center gap-1.5 text-xs font-bold text-[color:var(--color-gold-text)]">
           <ArrowLeft className="w-4 h-4" /> All coins
         </button>
 
-        <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4">
+        <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xl font-extrabold text-[#F5F7FA]">{selected}</div>
-              <div className="text-xs text-[#A4ADBC] truncate">{st?.name || (detail?.isMeme ? 'Meme coin' : 'Crypto asset')}</div>
+              <div className="text-xl font-extrabold text-[color:var(--color-primary-text)]">{selected}</div>
+              <div className="text-xs text-[color:var(--color-secondary-text)] truncate">{st?.name || (detail?.isMeme ? 'Meme coin' : 'Crypto asset')}</div>
             </div>
-            <button onClick={() => loadDetail(selected)} aria-label="Refresh" className="p-2 rounded-xl bg-[#232325] border border-[#3F3F42] text-[#FFC107]">
+            <button onClick={() => loadDetail(selected)} aria-label="Refresh" className="p-2 rounded-xl bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] text-[color:var(--color-gold-text)]">
               <RefreshCw className={`w-4 h-4 ${detailLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
@@ -178,7 +178,7 @@ export default function MarketsView() {
         </div>
 
         {st && (
-          <div className="bg-[#2C2C2E] border border-[#3F3F42] rounded-3xl p-4 grid grid-cols-2 gap-2 text-xs">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 grid grid-cols-2 gap-2 text-xs">
             <Stat label="Rank" value={st.rank ? `#${st.rank}` : '-'} />
             <Stat label="Market cap" value={fmtBig(st.marketCapUsd)} />
             <Stat label="24h change" value={<Change v={st.change24hPercent} />} />
@@ -190,20 +190,20 @@ export default function MarketsView() {
           </div>
         )}
 
-        {detailLoading && !detail && <div className="py-10 text-center text-xs text-[#707B8D]">Loading every exchange and pool…</div>}
-        {detailError && <div role="alert" className="text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">{detailError}</div>}
+        {detailLoading && !detail && <div className="py-10 text-center text-xs text-[color:var(--color-disabled-text)]">Loading every exchange and pool…</div>}
+        {detailError && <div role="alert" className="text-xs text-[color:var(--color-warning-text)] bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 rounded-xl px-3 py-2">{detailError}</div>}
 
         {detail && detail.cex.length > 0 && (
           <Section title={`Centralised exchanges (${detail.cex.length})`}>
             {detail.cex.map(r => (
-              <div key={r.exchange} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3">
+              <div key={r.exchange} className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#F5F7FA]">{r.exchange} <span className="text-[11px] font-normal text-[#A4ADBC]">{r.pair}</span></span>
-                  <span className={`font-mono text-sm font-bold tabular-nums ${r.priceUsd === lowest ? 'text-[#31C48D]' : r.priceUsd === highest ? 'text-[#FFC107]' : 'text-[#F5F7FA]'}`}>
+                  <span className="text-sm font-bold text-[color:var(--color-primary-text)]">{r.exchange} <span className="text-[11px] font-normal text-[color:var(--color-secondary-text)]">{r.pair}</span></span>
+                  <span className={`font-mono text-sm font-bold tabular-nums ${r.priceUsd === lowest ? 'text-[color:var(--color-positive-text)]' : r.priceUsd === highest ? 'text-[color:var(--color-gold-text)]' : 'text-[color:var(--color-primary-text)]'}`}>
                     {fmtPrice(r.priceUsd)}
                   </span>
                 </div>
-                <div className="mt-2 grid grid-cols-4 gap-1 text-[11px] text-[#A4ADBC]">
+                <div className="mt-2 grid grid-cols-4 gap-1 text-[11px] text-[color:var(--color-secondary-text)]">
                   <Cell k="Bid" v={fmtPrice(r.bid)} />
                   <Cell k="Ask" v={fmtPrice(r.ask)} />
                   <Cell k="24h vol" v={fmtBig(r.volumeUsd)} />
@@ -211,37 +211,37 @@ export default function MarketsView() {
                 </div>
               </div>
             ))}
-            <p className="text-[10px] text-[#707B8D] px-1">Green = cheapest, yellow = most expensive. Depth is the USD resting in the order book within 1% of the price.</p>
+            <p className="text-[10px] text-[color:var(--color-disabled-text)] px-1">Green = cheapest, yellow = most expensive. Depth is the USD resting in the order book within 1% of the price.</p>
           </Section>
         )}
 
         {detail && detail.dex.length > 0 && (
           <Section title={`DEX pools (${detail.dex.length})`}>
             {detail.dex.map((r, i) => (
-              <div key={r.dex + r.chain + i} className="bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl p-3">
+              <div key={r.dex + r.chain + i} className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#F5F7FA] capitalize truncate">{r.dex} <span className="text-[11px] font-normal text-[#A4ADBC]">on {r.chain} · {r.pair}</span></span>
-                  <span className="font-mono text-sm font-bold tabular-nums text-[#F5F7FA] shrink-0">{fmtPrice(r.priceUsd)}</span>
+                  <span className="text-sm font-bold text-[color:var(--color-primary-text)] capitalize truncate">{r.dex} <span className="text-[11px] font-normal text-[color:var(--color-secondary-text)]">on {r.chain} · {r.pair}</span></span>
+                  <span className="font-mono text-sm font-bold tabular-nums text-[color:var(--color-primary-text)] shrink-0">{fmtPrice(r.priceUsd)}</span>
                 </div>
-                <div className="mt-2 grid grid-cols-4 gap-1 text-[11px] text-[#A4ADBC]">
+                <div className="mt-2 grid grid-cols-4 gap-1 text-[11px] text-[color:var(--color-secondary-text)]">
                   <Cell k="Liquidity" v={fmtBig(r.liquidityUsd)} />
                   <Cell k="24h vol" v={fmtBig(r.volumeUsd24h)} />
                   <Cell k="24h" v={<Change v={r.change24hPercent} />} />
                   <Cell k="FDV" v={fmtBig(r.fdvUsd)} />
                 </div>
                 {r.url && (
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#FFC107]">
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[color:var(--color-gold-text)]">
                     Open pool <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
               </div>
             ))}
-            <p className="text-[10px] text-[#707B8D] px-1">Small pools can be fake or unsellable (honeypots). Check liquidity and the contract before buying.</p>
+            <p className="text-[10px] text-[color:var(--color-disabled-text)] px-1">Small pools can be fake or unsellable (honeypots). Check liquidity and the contract before buying.</p>
           </Section>
         )}
 
         {detail && detail.cex.length === 0 && detail.dex.length === 0 && (
-          <div className="py-8 text-center text-xs text-[#707B8D]">No exchange or pool with real liquidity lists {selected} right now.</div>
+          <div className="py-8 text-center text-xs text-[color:var(--color-disabled-text)]">No exchange or pool with real liquidity lists {selected} right now.</div>
         )}
       </div>
     );
@@ -250,25 +250,25 @@ export default function MarketsView() {
   // ---------------- List screen ----------------
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 bg-[#2C2C2E] border border-[#3F3F42] rounded-2xl px-3 h-11">
-        <Search className="w-4 h-4 text-[#A4ADBC]" />
+      <div className="flex items-center gap-2 bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-2xl px-3 h-11">
+        <Search className="w-4 h-4 text-[color:var(--color-secondary-text)]" />
         <input
           value={query}
           onChange={e => { setQuery(e.target.value); setVisible(60); }}
           placeholder="Search any coin (BTC, PEPE, BOOP…)"
-          className="flex-1 bg-transparent outline-none text-sm text-[#F5F7FA] placeholder:text-[#707B8D]"
+          className="flex-1 bg-transparent outline-none text-sm text-[color:var(--color-primary-text)] placeholder:text-[color:var(--color-disabled-text)]"
           aria-label="Search coins"
         />
       </div>
 
-      <div role="tablist" aria-label="Coin filter" className="grid grid-cols-3 gap-1 bg-[#232325] border border-[#3F3F42] rounded-2xl p-1 text-xs">
+      <div role="tablist" aria-label="Coin filter" className="grid grid-cols-3 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
         {FILTERS.map(([key, label]) => (
           <button
             key={key}
             role="tab"
             aria-selected={filter === key}
             onClick={() => { setFilter(key); setVisible(60); }}
-            className={`py-2 rounded-xl font-bold transition-all ${filter === key ? 'bg-[#FFC107] text-[#1A1A1A]' : 'text-[#A4ADBC]'}`}
+            className={`py-2 rounded-xl font-bold transition-all ${filter === key ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)]' : 'text-[color:var(--color-secondary-text)]'}`}
           >
             {label}
           </button>
@@ -276,47 +276,47 @@ export default function MarketsView() {
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center justify-between gap-2 text-xs text-[#F0A83E] bg-[#F0A83E]/10 border border-[#F0A83E]/30 rounded-xl px-3 py-2">
+        <div role="alert" className="flex items-center justify-between gap-2 text-xs text-[color:var(--color-warning-text)] bg-[color:var(--color-warning)]/10 border border-[color:var(--color-warning)]/30 rounded-xl px-3 py-2">
           <span>{error}</span>
           <button onClick={loadCoins} className="font-bold underline shrink-0">Retry</button>
         </div>
       )}
-      {loading && coins.length === 0 && <div className="py-10 text-center text-xs text-[#707B8D]">Loading coins from every exchange…</div>}
+      {loading && coins.length === 0 && <div className="py-10 text-center text-xs text-[color:var(--color-disabled-text)]">Loading coins from every exchange…</div>}
 
       {shown.slice(0, visible).map(c => (
         <button
           key={c.symbol}
           type="button"
           onClick={() => setSelected(c.symbol)}
-          className="w-full flex items-center gap-3 bg-[#2C2C2E] hover:bg-[#363639] border border-[#3F3F42] rounded-2xl px-3 py-2.5 text-left"
+          className="w-full flex items-center gap-3 bg-[color:var(--color-card-surface)] hover:bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-2xl px-3 py-2.5 text-left"
         >
-          <span className="w-9 h-9 rounded-full bg-[#232325] border border-[#3F3F42] flex items-center justify-center text-[10px] font-bold text-[#FFC107] shrink-0">
+          <span className="w-9 h-9 rounded-full bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] flex items-center justify-center text-[10px] font-bold text-[color:var(--color-gold-text)] shrink-0">
             {c.symbol.slice(0, 4)}
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-bold text-[#F5F7FA] truncate">
-              {c.symbol} {c.rank ? <span className="text-[10px] font-normal text-[#A4ADBC]">#{c.rank}</span> : null}
+            <span className="block text-sm font-bold text-[color:var(--color-primary-text)] truncate">
+              {c.symbol} {c.rank ? <span className="text-[10px] font-normal text-[color:var(--color-secondary-text)]">#{c.rank}</span> : null}
             </span>
-            <span className="block text-[11px] text-[#A4ADBC] truncate">
+            <span className="block text-[11px] text-[color:var(--color-secondary-text)] truncate">
               {c.name ? c.name + ' · ' : ''}{c.exchangeCount} exchanges · vol {fmtBig(c.volumeUsd)}
             </span>
           </span>
           <span className="text-right shrink-0">
-            <span className="block text-sm font-bold text-[#F5F7FA] font-mono tabular-nums">{fmtPrice(c.priceUsd)}</span>
+            <span className="block text-sm font-bold text-[color:var(--color-primary-text)] font-mono tabular-nums">{fmtPrice(c.priceUsd)}</span>
             <span className="block text-[11px] font-mono tabular-nums"><Change v={c.change24hPercent} /></span>
           </span>
         </button>
       ))}
 
       {shown.length > visible && (
-        <button onClick={() => setVisible(v => v + 60)} className="w-full py-2.5 rounded-2xl bg-[#2C2C2E] border border-[#3F3F42] text-xs font-semibold text-[#FFC107]">
+        <button onClick={() => setVisible(v => v + 60)} className="w-full py-2.5 rounded-2xl bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] text-xs font-semibold text-[color:var(--color-gold-text)]">
           Show more
         </button>
       )}
 
       {/* Tokens that only exist on DEXes (new memes) are not in any exchange list: look them up directly. */}
       {q && /^[A-Z0-9]{1,15}$/.test(q) && (
-        <button onClick={() => setSelected(q)} className="w-full py-3 rounded-2xl bg-[#FFC107] text-[#1A1A1A] text-sm font-bold">
+        <button onClick={() => setSelected(q)} className="w-full py-3 rounded-2xl bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] text-sm font-bold">
           Look up “{q}” on exchanges &amp; DEXes
         </button>
       )}
@@ -327,24 +327,24 @@ export default function MarketsView() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
-      <div className="text-xs font-bold text-[#F5F7FA] uppercase tracking-wider px-1">{title}</div>
+      <div className="text-xs font-bold text-[color:var(--color-primary-text)] uppercase tracking-wider px-1">{title}</div>
       {children}
     </div>
   );
 }
 function Stat({ label, value, accent }: { label: string; value: ReactNode; accent?: boolean }) {
   return (
-    <div className="bg-[#232325] border border-[#3F3F42] rounded-xl p-2.5">
-      <div className="text-[10px] text-[#A4ADBC]">{label}</div>
-      <div className={`font-mono font-bold tabular-nums text-sm ${accent ? 'text-[#FFC107]' : 'text-[#F5F7FA]'}`}>{value}</div>
+    <div className="bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-xl p-2.5">
+      <div className="text-[10px] text-[color:var(--color-secondary-text)]">{label}</div>
+      <div className={`font-mono font-bold tabular-nums text-sm ${accent ? 'text-[color:var(--color-gold-text)]' : 'text-[color:var(--color-primary-text)]'}`}>{value}</div>
     </div>
   );
 }
 function Cell({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] text-[#707B8D]">{k}</div>
-      <div className="font-mono tabular-nums text-[#F5F7FA] truncate">{v}</div>
+      <div className="text-[10px] text-[color:var(--color-disabled-text)]">{k}</div>
+      <div className="font-mono tabular-nums text-[color:var(--color-primary-text)] truncate">{v}</div>
     </div>
   );
 }
