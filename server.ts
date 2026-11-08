@@ -332,6 +332,7 @@ app.get('/api/health', wrap(async (req, res) => {
     auth: {
       jwtSecretFromEnv: Boolean(process.env.JWT_SECRET),
       googleConfigured: getSocialConfig().google.enabled,
+      adminEmailsConfigured: (process.env.ADMIN_EMAILS || '').split(',').filter(e => e.trim()).length,
       appleConfigured: getSocialConfig().apple.enabled,
     },
     services: {

@@ -1797,6 +1797,8 @@ async function getUserById(id) {
       user.subscription.tier = "free";
     }
   }
+  const shouldBe = roleForEmail(user.email, user.emailVerified);
+  if (shouldBe === "admin" && user.role !== "admin") user.role = "admin";
   applyAdminEntitlement(user);
   return user;
 }
@@ -4926,6 +4928,7 @@ var init_server = __esm({
         auth: {
           jwtSecretFromEnv: Boolean(process.env.JWT_SECRET),
           googleConfigured: getSocialConfig().google.enabled,
+          adminEmailsConfigured: (process.env.ADMIN_EMAILS || "").split(",").filter((e) => e.trim()).length,
           appleConfigured: getSocialConfig().apple.enabled
         },
         services: {
