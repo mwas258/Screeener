@@ -244,7 +244,30 @@ export async function getUserById(id: string): Promise<StoredUser | undefined> {
     }
   }
 
+  applyAdminEntitlement(user);
   return user;
+}
+
+// Administrators get everything Pro offers (unlimited spreads, no ads, top limits) without a purchase. The grant is
+// in-memory only: saveUser() writes the account's real subscription back, never the grant.
+const adminGrants = new WeakMap<StoredUser, { real: UserSubscription; grant: UserSubscription }>();
+function applyAdminEntitlement(user: StoredUser) {
+  if (user.role !== 'admin') return;
+  const existing = adminGrants.get(user);
+  if (existing && user.subscription === existing.grant) return;
+  const real = user.subscription;
+  const grant: UserSubscription = {
+    id: `admin_${user.id}`,
+    userId: user.id,
+    tier: 'pro',
+    billingPeriod: 'yearly',
+    status: 'active',
+    startsAt: real.startsAt || new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 10 * 365 * 24 * 3600 * 1000).toISOString(),
+    autoRenew: false,
+  };
+  adminGrants.set(user, { real, grant });
+  user.subscription = grant;
 }
 
 /** Create a brand-new account. Throws DbConflictError if the email is already registered. */
@@ -262,6 +285,14 @@ export async function createUser(user: StoredUser): Promise<StoredUser> {
 
 /** Persist changes to an existing account (profile, subscription, saved items, linked providers). */
 export async function saveUser(user: StoredUser): Promise<void> {
+  const g = adminGrants.get(user);
+  // If the subscription is still the admin grant, persist the real one. A genuine change (e.g. a purchase) is kept.
+  if (g && user.subscription === g.grant) {
+    if (isDbEnabled()) await dbUpsert('app_users', userToRow({ ...user, subscription: g.real }), 'id');
+    usersStore.set(user.id, user);
+    cachedAt.set(user.id, Date.now());
+    return;
+  }
   if (isDbEnabled()) await dbUpsert('app_users', userToRow(user), 'id');
   usersStore.set(user.id, user);
   cachedAt.set(user.id, Date.now());

@@ -1797,7 +1797,26 @@ async function getUserById(id) {
       user.subscription.tier = "free";
     }
   }
+  applyAdminEntitlement(user);
   return user;
+}
+function applyAdminEntitlement(user) {
+  if (user.role !== "admin") return;
+  const existing = adminGrants.get(user);
+  if (existing && user.subscription === existing.grant) return;
+  const real = user.subscription;
+  const grant = {
+    id: `admin_${user.id}`,
+    userId: user.id,
+    tier: "pro",
+    billingPeriod: "yearly",
+    status: "active",
+    startsAt: real.startsAt || (/* @__PURE__ */ new Date()).toISOString(),
+    expiresAt: new Date(Date.now() + 10 * 365 * 24 * 3600 * 1e3).toISOString(),
+    autoRenew: false
+  };
+  adminGrants.set(user, { real, grant });
+  user.subscription = grant;
 }
 async function createUser(user) {
   user.email = user.email.toLowerCase();
@@ -1811,6 +1830,13 @@ async function createUser(user) {
   return user;
 }
 async function saveUser(user) {
+  const g = adminGrants.get(user);
+  if (g && user.subscription === g.grant) {
+    if (isDbEnabled()) await dbUpsert("app_users", userToRow({ ...user, subscription: g.real }), "id");
+    usersStore.set(user.id, user);
+    cachedAt.set(user.id, Date.now());
+    return;
+  }
   if (isDbEnabled()) await dbUpsert("app_users", userToRow(user), "id");
   usersStore.set(user.id, user);
   cachedAt.set(user.id, Date.now());
@@ -1932,7 +1958,7 @@ async function findOrCreateSocialUser(profile, displayNameHint) {
   }
   return { user, isNew: true };
 }
-var devSecret, ADMIN_EMAILS, usersStore, CACHE_TTL_MS2, cachedAt;
+var devSecret, ADMIN_EMAILS, usersStore, CACHE_TTL_MS2, cachedAt, adminGrants;
 var init_auth_service = __esm({
   "apps/api/src/services/auth-service.ts"() {
     init_db();
@@ -1941,6 +1967,7 @@ var init_auth_service = __esm({
     seedDefaultUsers();
     CACHE_TTL_MS2 = 1e4;
     cachedAt = /* @__PURE__ */ new Map();
+    adminGrants = /* @__PURE__ */ new WeakMap();
   }
 });
 
@@ -4804,7 +4831,7 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, alertRulesStore, notificationsStore, wrap, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, fillCheckLimiter, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, fillCheckLimiter, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -4848,6 +4875,20 @@ var init_server = __esm({
           )
         );
       };
+    }
+    allowedOrigins = (process.env.ALLOWED_ORIGINS || "").split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
+    if (allowedOrigins.length) {
+      app.use((req, res, next) => {
+        const origin = req.headers.origin;
+        if (origin && allowedOrigins.includes(origin)) {
+          res.setHeader("Access-Control-Allow-Origin", origin);
+          res.setHeader("Vary", "Origin");
+          res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+          res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+        }
+        if (req.method === "OPTIONS") return res.sendStatus(204);
+        next();
+      });
     }
     app.use(express.json({ verify: (req, _res, buf) => {
       req.rawBody = buf;
