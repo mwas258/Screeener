@@ -5,17 +5,17 @@
       "developmentClient": true,
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://arbitragefinderpro.vercel.app/api" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://screeneri.vercel.app/api" }
     },
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://arbitragefinderpro.vercel.app/api" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://screeneri.vercel.app/api" }
     },
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://arbitragefinderpro.vercel.app/api" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://screeneri.vercel.app/api" }
     }
   },
   "submit": {

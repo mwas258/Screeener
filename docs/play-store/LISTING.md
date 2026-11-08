@@ -21,7 +21,7 @@ WHAT YOU GET
 IMPORTANT
 Arbitrage Finder is an information tool. It does not trade for you and never asks for exchange API keys with withdrawal permission or for your wallet keys. Profits shown are estimates; prices change within seconds and transfers take time. Cryptocurrency trading carries a risk of loss.
 
-**Privacy policy URL:** https://arbitragefinderpro.vercel.app/privacy.html  (edit the support email in `public/privacy.html` first)
+**Privacy policy URL:** https://screeneri.vercel.app/privacy.html  (edit the support email in `public/privacy.html` first)
 
 ## Graphics
 - App icon 512x512: `play-icon-512.png`
@@ -31,7 +31,7 @@ Arbitrage Finder is an information tool. It does not trade for you and never ask
 ## App content answers (Play Console > Policy > App content)
 - **Target audience:** 18+ only.
 - **Ads:** No ads.
-- **Account deletion (Policy > App content > Data deletion):** in-app path is Profile > Delete Account; web URL is https://arbitragefinderpro.vercel.app/delete-account.html
+- **Account deletion (Policy > App content > Data deletion):** in-app path is Profile > Delete Account; web URL is https://screeneri.vercel.app/delete-account.html
 - **App access:** Login required. Create a test account and enter its email and password for the reviewers.
 - **Data safety:** collects Email, Name, User IDs, Purchase history (payments), App activity. Encrypted in transit: Yes. Users can request deletion: Yes. Data is not sold. Shared with service providers (hosting, payments) only.
 - **Financial features:** Select "crypto" and state that the app only displays market information and does not trade, hold funds, or facilitate transactions. Some countries require extra proof for crypto apps, so read Google's Financial Services policy for your target countries before choosing them.
