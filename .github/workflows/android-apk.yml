@@ -76,6 +76,11 @@ jobs:
           python3 apps/mobile/scripts/patch-signing.py apps/mobile/android/app/build.gradle
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Record the app signing fingerprint (public info, needed to register Google sign-in)
+        if: steps.sign.outputs.signed == 'true'
+        run: |
+          keytool -list -v -keystore android-signing/release.keystore -alias "$KS_ALIAS" -storepass "$KS_PASS" 2>/dev/null | grep -E "SHA1|SHA256|Owner" > /tmp/fingerprint.txt || true
+
       - name: Build release APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a 2>&1 | tee -a ../../../build.log
@@ -105,6 +110,7 @@ jobs:
           git checkout --orphan ci-logs
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/report/android-build.log .
-          git add android-build.log
+          cp /tmp/fingerprint.txt signing-fingerprint.txt 2>/dev/null || true
+          git add android-build.log signing-fingerprint.txt
           git commit -m "build report $GITHUB_RUN_NUMBER" >/dev/null
           git push -f origin ci-logs

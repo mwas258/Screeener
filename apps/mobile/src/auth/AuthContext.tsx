@@ -9,6 +9,7 @@ interface AuthValue {
   user: any | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Permanently deletes the account on the server, then signs out. */
   deleteAccount: (secret: { password?: string; confirm?: string }) => Promise<void>;
@@ -81,6 +82,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       signIn: async (email, password) => finish(await api.login(email.trim(), password)),
       signUp: async (email, password, displayName) => finish(await api.register(email.trim(), password, displayName.trim())),
+      signInWithGoogle: async () => {
+        // Native Google account picker; the ID token is verified by our server (same as the website).
+        const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+        const cfg = await api.getAuthProviders();
+        if (!cfg.google?.enabled) throw new Error('Google sign-in is not set up yet.');
+        GoogleSignin.configure({ webClientId: cfg.google.clientId });
+        await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+        let res: any;
+        try {
+          res = await GoogleSignin.signIn();
+        } catch (e: any) {
+          if (e?.code === '12501' || e?.code === 'SIGN_IN_CANCELLED') throw new Error('Sign-in cancelled.');
+          if (e?.code === '10' || /DEVELOPER_ERROR/.test(e?.message || '')) throw new Error('Google sign-in is not finished being set up for this app (Android client ID / SHA-1).');
+          throw new Error(e?.message || 'Google sign-in failed.');
+        }
+        const data = res?.data ?? res;
+        const idToken = data?.idToken;
+        if (!idToken) throw new Error('Google did not return an identity token. Try again.');
+        finish(await api.googleLogin(idToken, data?.user?.name || undefined));
+      },
       signOut: clearSession,
       deleteAccount: async secret => {
         await api.deleteAccount(secret);
