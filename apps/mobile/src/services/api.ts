@@ -135,6 +135,13 @@ export const api = {
       body: JSON.stringify({ email, password, displayName }),
     }),
 
+  getAuthProviders: () => request<{ google: { enabled: boolean; clientId: string } }>('/auth/providers'),
+  googleLogin: (idToken: string, displayName?: string) =>
+    request<{ token: string; user: any }>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken, displayName }),
+    }),
+
   deleteAccount: (secret: { password?: string; confirm?: string }) =>
     request<{ success: boolean }>('/auth/account', { method: 'DELETE', body: JSON.stringify(secret) }),
 

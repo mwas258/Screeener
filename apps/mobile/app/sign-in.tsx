@@ -24,7 +24,7 @@ const rules = [
 ];
 
 export default function SignInScreen() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -55,6 +55,18 @@ export default function SignInScreen() {
       // On success the root layout sees the new session and moves to the app
     } catch (err: any) {
       setError(err?.message || 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const google = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err: any) {
+      setError(err?.message || 'Google sign-in failed.');
     } finally {
       setBusy(false);
     }
@@ -220,6 +232,20 @@ export default function SignInScreen() {
         >
           {busy && <ActivityIndicator color="#2C2C2E" />}
           <Text className="text-slate-950 font-bold text-sm">{isSignUp ? 'Create account' : 'Sign in'}</Text>
+        </Pressable>
+
+        <View className="flex-row items-center my-4">
+          <View className="flex-1 h-px bg-slate-800" />
+          <Text className="text-slate-500 text-xs mx-3">or</Text>
+          <View className="flex-1 h-px bg-slate-800" />
+        </View>
+        <Pressable
+          onPress={google}
+          disabled={busy}
+          style={{ opacity: busy ? 0.6 : 1 }}
+          className="rounded-xl py-3.5 items-center border border-slate-700 bg-slate-900 flex-row justify-center gap-2"
+        >
+          <Text className="text-white font-bold text-sm">G  Continue with Google</Text>
         </Pressable>
 
         <Text className="text-slate-500 text-[11px] text-center mt-6 leading-4">
