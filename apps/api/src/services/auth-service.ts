@@ -244,6 +244,9 @@ export async function getUserById(id: string): Promise<StoredUser | undefined> {
     }
   }
 
+  // Role follows ADMIN_EMAILS live (verified emails only), so adding yourself to the list works without a new sign-up.
+  const shouldBe = roleForEmail(user.email, user.emailVerified);
+  if (shouldBe === 'admin' && user.role !== 'admin') user.role = 'admin';
   applyAdminEntitlement(user);
   return user;
 }
