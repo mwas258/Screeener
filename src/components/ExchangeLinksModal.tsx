@@ -52,7 +52,7 @@ export default function ExchangeLinksModal({ onClose }: { onClose: () => void })
         role="dialog"
         aria-label="Exchange signup links"
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-md max-h-[85vh] flex flex-col bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-t-3xl sm:rounded-3xl shadow-2xl"
+        className="w-full max-w-md max-h-[85dvh] flex flex-col bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-t-3xl sm:rounded-3xl shadow-2xl"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-[color:var(--color-border)]">
           <div className="flex items-center gap-2 text-sm font-bold text-[color:var(--color-primary-text)]">

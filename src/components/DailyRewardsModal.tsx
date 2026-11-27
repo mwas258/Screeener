@@ -250,7 +250,7 @@ export const DailyRewardsModal: React.FC<DailyRewardsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl shadow-[color:var(--color-shadow-strong)] overflow-hidden text-[color:var(--color-primary-text)]">
+      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl w-full max-w-xl max-h-[92dvh] flex flex-col shadow-2xl shadow-[color:var(--color-shadow-strong)] overflow-hidden text-[color:var(--color-primary-text)]">
         {/* Modal Header */}
         <div className="p-4 sm:p-5 border-b border-[color:var(--color-border)] flex items-center justify-between sticky top-0 bg-[color:var(--color-card-surface)]/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">

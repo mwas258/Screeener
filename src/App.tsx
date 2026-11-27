@@ -100,7 +100,6 @@ function fmtPrice(v: number): string {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
-  const [viewMode, setViewMode] = useState<'mobile' | 'desktop'>('mobile');
 
   // Scanner State
   const [opportunities, setOpportunities] = useState<CryptoArbitrageOpportunity[]>([]);
@@ -601,9 +600,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[color:var(--color-main-bg)] text-[color:var(--color-primary-text)] flex flex-col font-sans selection:bg-[color:var(--color-gold)]/20 selection:text-[color:var(--color-gold-text)]">
+    <div className="min-h-dvh bg-[color:var(--color-main-bg)] text-[color:var(--color-primary-text)] flex flex-col font-sans selection:bg-[color:var(--color-gold)]/20 selection:text-[color:var(--color-gold-text)]">
       {/* Top bar: centered brand */}
-      <header className="sticky top-0 z-40 bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] rounded-b-[28px] px-4 md:px-8 py-3.5 flex items-center justify-center gap-2.5">
+      <header className="app-header sticky top-0 z-40 bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] rounded-b-[28px] px-4 md:px-8 py-3.5 flex items-center justify-center gap-2.5">
         <Rocket className="w-6 h-6 shrink-0" strokeWidth={2.4} />
         <span className="font-extrabold text-xl tracking-tight">Arbitrage Finder</span>
       </header>
@@ -616,29 +615,13 @@ export default function App() {
       )}
 
       {/* Main Container */}
-      <main className="flex-1 flex justify-center p-0 md:p-6 overflow-x-hidden bg-[color:var(--color-main-bg)]">
-        {/* Mobile Device Frame or Desktop Container */}
+      <main className="app-main flex-1 flex justify-center p-0 md:p-6 lg:pl-32 lg:pr-8 overflow-x-hidden bg-[color:var(--color-main-bg)]">
+        {/* Fluid container: widens at md / lg / 2xl */}
         <div
-          className={`w-full transition-all duration-300 relative ${
-            viewMode === 'mobile'
-              ? 'max-w-[420px] bg-[color:var(--color-main-bg)] md:rounded-[40px] md:border-[8px] md:border-[color:var(--color-elevated-surface)] md:shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col min-h-[844px] my-auto'
-              : 'max-w-6xl w-full flex flex-col'
-          }`}
+          className="w-full mx-auto relative flex flex-col max-w-xl md:max-w-3xl lg:max-w-6xl 2xl:max-w-[1500px]"
         >
-          {/* Mobile Status Bar (Visible only in mobile simulator frame) */}
-          {viewMode === 'mobile' && (
-            <div className="hidden md:flex items-center justify-between px-6 pt-3 pb-2 text-[11px] text-[color:var(--color-secondary-text)] select-none">
-              <span className="font-semibold text-[color:var(--color-primary-text)]">9:41</span>
-              <div className="w-20 h-3.5 bg-[color:var(--color-elevated-surface)] rounded-full mx-auto" />
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] text-[color:var(--color-secondary-text)]">CCXT</span>
-                <span className="text-[color:var(--color-positive-text)] font-bold text-[10px]">LIVE</span>
-              </div>
-            </div>
-          )}
-
           {/* Body Content Area */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 pb-32 md:pb-28">
+          <div className="flex-1 p-4 sm:p-5 lg:p-6 space-y-4 pb-32 lg:pb-10">
             {/* ----------------- TAB: HOME ----------------- */}
             {activeTab === 'home' && (
               <div className="space-y-4">
@@ -2283,10 +2266,10 @@ export default function App() {
 
           {/* ----------------- FLOATING GLASS BOTTOM NAVIGATION (6 tabs: Home, Scanner, Saved, Go PRO, Chat Room, Profile) ----------------- */}
           <div
-            className="fixed inset-x-0 z-30 px-4 pointer-events-none transition-transform duration-300 ease-out"
-            style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', transform: navVisible ? 'translateY(0)' : 'translateY(160%)' }}
+            className="nav-dock fixed z-30 pointer-events-none"
+            data-hidden={navVisible ? 'false' : 'true'}
           >
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[color:var(--color-gold)] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
+            <nav className="pointer-events-auto mx-auto max-w-[390px] md:max-w-lg lg:max-w-none bg-[color:var(--color-gold)] rounded-full lg:rounded-3xl grid grid-cols-6 lg:grid-cols-1 lg:gap-1 py-1.5 px-2 lg:py-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
               {[
                 { id: 'home', label: 'Home', icon: Zap },
                 { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
@@ -2311,7 +2294,7 @@ export default function App() {
                     }}
                     aria-label={tab.label}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full transition-all ${
+                    className={`relative flex flex-col items-center justify-center py-1.5 lg:py-2.5 px-0.5 min-h-11 rounded-full lg:rounded-2xl transition-all ${
                       isActive
                         ? 'bg-black/15 text-[color:var(--color-on-gold)]'
                         : 'text-[color:var(--color-on-gold)]/70'
@@ -2328,7 +2311,7 @@ export default function App() {
                       </span>
                     )}
                     <span
-                      className={`text-[9px] mt-0.5 font-medium whitespace-nowrap transition-colors ${
+                      className={`text-[9px] sm:text-[10px] lg:text-[11px] mt-0.5 font-medium whitespace-nowrap transition-colors ${
                         isActive ? 'text-[color:var(--color-on-gold)] font-bold' : 'text-[color:var(--color-on-gold)]/70'
                       }`}
                     >
@@ -2409,7 +2392,7 @@ export default function App() {
       {/* 50+ Exchanges Manager Modal */}
       {isExchangesModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col text-[color:var(--color-primary-text)]">
+          <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-xl w-full max-h-[85dvh] overflow-y-auto shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col text-[color:var(--color-primary-text)]">
             <div className="flex items-center justify-between p-5 border-b border-[color:var(--color-border)] sticky top-0 bg-[color:var(--color-card-surface)]/95 backdrop-blur-md z-10">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[color:var(--color-gold)]/10 border border-[color:var(--color-gold)]/20 flex items-center justify-center text-[color:var(--color-gold-text)]">
@@ -2741,20 +2724,11 @@ export default function App() {
             {activeProfileDialog === 'dashboard' && (
               <div className="space-y-3 text-xs text-[color:var(--color-secondary-text)]">
                 <p>
-                  Arbitrage Finder runs seamlessly across mobile and desktop. Access the multi-column desktop terminal by visiting:
+                  Arbitrage Finder adapts automatically to your screen — phone, tablet, laptop or large desktop. On wide screens you get a side navigation rail and multi-column layouts. Open it on any device at:
                 </p>
                 <div className="p-3 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)] font-mono text-[color:var(--color-gold-text)] text-center select-all">
                   https://app.arbitragefinder.pro
                 </div>
-                <button
-                  onClick={() => {
-                    setViewMode('desktop');
-                    setActiveProfileDialog(null);
-                  }}
-                  className="w-full py-2.5 bg-[color:var(--color-gold)] hover:bg-[color:var(--color-pressed-gold)] text-[color:var(--color-on-gold)] font-bold rounded-xl"
-                >
-                  Switch to Desktop View Mode
-                </button>
               </div>
             )}
 

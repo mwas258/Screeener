@@ -11,7 +11,7 @@ export const SecurityGuideModal: React.FC<SecurityGuideModalProps> = ({ isOpen, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl shadow-[color:var(--color-shadow-strong)] max-h-[90vh] flex flex-col text-[color:var(--color-primary-text)]">
+      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl shadow-[color:var(--color-shadow-strong)] max-h-[90dvh] flex flex-col text-[color:var(--color-primary-text)]">
         {/* Modal Header */}
         <div className="p-4 bg-[color:var(--color-card-surface)]/95 backdrop-blur-md border-b border-[color:var(--color-border)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">

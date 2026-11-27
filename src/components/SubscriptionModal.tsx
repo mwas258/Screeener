@@ -261,7 +261,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color:var(--color-main-bg)]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col text-[color:var(--color-primary-text)]">
+      <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto shadow-2xl shadow-[color:var(--color-shadow-strong)] flex flex-col text-[color:var(--color-primary-text)]">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-[color:var(--color-border)] sticky top-0 bg-[color:var(--color-card-surface)]/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">

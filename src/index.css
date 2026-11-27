@@ -144,3 +144,45 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
+
+/* ------------------------------------------------------------------
+   Responsive shell: phones, tablets, laptops, large/ultrawide, notches
+   and landscape. Bottom pill nav below 1024px, left rail from 1024px.
+   ------------------------------------------------------------------ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, svg, video, canvas { max-width: 100%; }
+body { min-height: 100dvh; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+.app-header { padding-top: calc(0.875rem + env(safe-area-inset-top)); }
+
+.nav-dock {
+  left: 0; right: 0; padding: 0 1rem;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transition: transform 300ms ease-out;
+}
+.nav-dock[data-hidden='true'] { transform: translateY(160%); }
+
+@media (min-width: 1024px) {
+  .nav-dock {
+    left: max(1rem, env(safe-area-inset-left)); right: auto; bottom: auto;
+    top: 50%; width: 5.5rem; padding: 0;
+    transform: translateY(-50%);
+  }
+  .nav-dock[data-hidden='true'] { transform: translateY(-50%); } /* rail never auto-hides */
+}
+
+/* Short landscape phones: tighter chrome so content stays visible */
+@media (max-height: 480px) and (orientation: landscape) {
+  .app-header { padding-top: calc(0.4rem + env(safe-area-inset-top)); padding-bottom: 0.4rem; }
+  .nav-dock { bottom: max(6px, env(safe-area-inset-bottom)); }
+}
+
+/* Very narrow phones (<=360px) and large text settings */
+@media (max-width: 360px) {
+  .nav-dock { padding: 0 0.5rem; }
+}
+
+/* Touch devices: comfortable hit targets */
+@media (pointer: coarse) {
+  button, [role='tab'], select { min-height: 40px; }
+}
