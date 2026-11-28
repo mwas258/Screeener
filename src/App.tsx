@@ -62,6 +62,7 @@ import { calculateCryptoArbitrage } from '../packages/shared/src/arbitrage';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { AdSlot } from './components/AdSlot';
 import { ThemeSelector } from './theme-context';
+import { ExchangeLogo } from './components/ExchangeLogo';
 import { adLevelFor, AD_EVERY_N } from '../packages/shared/src/pricing';
 import { TestRunnerModal } from './components/TestRunnerModal';
 import { AirdropsView } from './components/AirdropsView';
@@ -720,6 +721,9 @@ export default function App() {
                     )}
                     {exchangesList.filter((ex: any) => ex.enabled).map((ex: any) => (
                       <div key={ex.id} className="snap-start shrink-0 w-[104px] bg-[color:var(--color-card-surface)] p-2.5 rounded-2xl border border-[color:var(--color-border)] text-center">
+                        <div className="flex justify-center mb-1.5">
+                          <ExchangeLogo name={ex.name} websiteUrl={ex.websiteUrl} size={28} />
+                        </div>
                         <div className="flex items-center justify-center gap-1">
                           <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[color:var(--color-negative)]' : 'bg-[color:var(--color-positive)]'}`} />
                           <span className="text-xs font-bold text-[color:var(--color-primary-text)] truncate">{ex.name}</span>
@@ -753,8 +757,12 @@ export default function App() {
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm font-bold text-[color:var(--color-primary-text)] truncate">{opp.pair}</span>
-                        <span className="block text-[11px] text-[color:var(--color-secondary-text)] truncate">
-                          {opp.buyExchange.name} → {opp.sellExchange.name}
+                        <span className="flex items-center gap-1 text-[11px] text-[color:var(--color-secondary-text)] truncate">
+                          <ExchangeLogo name={opp.buyExchange.name} websiteUrl={exchangesList.find((e: any) => e.id === opp.buyExchange.id)?.websiteUrl} size={14} />
+                          <span className="truncate">{opp.buyExchange.name}</span>
+                          <span>→</span>
+                          <ExchangeLogo name={opp.sellExchange.name} websiteUrl={exchangesList.find((e: any) => e.id === opp.sellExchange.id)?.websiteUrl} size={14} />
+                          <span className="truncate">{opp.sellExchange.name}</span>
                         </span>
                       </span>
                       <span className="text-right shrink-0">
@@ -1466,6 +1474,26 @@ export default function App() {
                     <div className="text-[11px] text-[color:var(--color-negative-text)]">{fillError}</div>
                   ) : fillCheck ? (
                     <>
+                      <div className="space-y-1.5" role="list" aria-label="Trade checks">
+                        {([
+                          ['Liquidity', fillCheck.checks?.liquidity],
+                          ['Volume', fillCheck.checks?.volume],
+                          ['Good to trade', fillCheck.checks?.trade],
+                        ] as const).map(([label, c]) => c && (
+                          <div key={label} role="listitem" className="flex items-start gap-2 text-[11px]">
+                            <span
+                              className={`mt-px w-4 h-4 shrink-0 rounded-full flex items-center justify-center text-[10px] font-black ${c.ok ? 'bg-[color:var(--color-positive)] text-[color:var(--color-on-gold)]' : 'bg-[color:var(--color-negative)] text-white'}`}
+                              aria-label={c.ok ? 'Pass' : 'Fail'}
+                            >
+                              {c.ok ? '✓' : '✕'}
+                            </span>
+                            <span>
+                              <span className="font-bold text-[color:var(--color-primary-text)]">{label}</span>
+                              <span className="block text-[color:var(--color-secondary-text)]">{c.detail}</span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                       <div className={`text-xs font-bold ${fillCheck.verdict === 'enough' ? 'text-[color:var(--color-positive-text)]' : fillCheck.verdict === 'partial' ? 'text-[color:var(--color-gold-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
                         {fillCheck.verdict === 'enough' ? '✅' : fillCheck.verdict === 'partial' ? '⚠️' : '⛔'} {fillCheck.message}
                       </div>
@@ -2412,7 +2440,9 @@ export default function App() {
                     key={ex.id}
                     className="p-3 bg-[color:var(--color-secondary-bg)] rounded-2xl border border-[color:var(--color-border)] flex items-center justify-between"
                   >
-                    <div>
+                    <div className="flex items-center gap-2.5">
+                     <ExchangeLogo name={ex.name} websiteUrl={ex.websiteUrl} size={26} />
+                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-[color:var(--color-primary-text)]">{ex.name}</span>
                         {ex.isInitialTesting && (
@@ -2424,6 +2454,7 @@ export default function App() {
                       <div className="text-[11px] text-[color:var(--color-secondary-text)] mt-0.5">
                         Taker Fee: {ex.takerFeePercent}% · Avg Withdrawal: ${ex.withdrawalFeeUsd}
                       </div>
+                     </div>
                     </div>
 
                     <button

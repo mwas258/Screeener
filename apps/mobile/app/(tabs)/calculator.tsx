@@ -1,8 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { api } from '../../src/services/api';
 import { View, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { calculateCryptoArbitrage } from '../../../../packages/shared/src/arbitrage';
 
 export default function CalculatorScreen() {
+  const params = useLocalSearchParams<Record<string, string>>();
   const [pair, setPair] = useState('BTC/USDT');
   const [capital, setCapital] = useState('1000');
   const [buyExchange, setBuyExchange] = useState('Binance');
@@ -12,6 +15,43 @@ export default function CalculatorScreen() {
   const [sellBidPrice, setSellBidPrice] = useState('80820');
   const [sellFee, setSellFee] = useState('0.10');
   const [networkFee, setNetworkFee] = useState('1.0');
+
+  // Opened from a spread: prefill everything and remember the exchange ids for the liquidity check.
+  const [buyId, setBuyId] = useState('');
+  const [sellId, setSellId] = useState('');
+  useEffect(() => {
+    if (!params.pair) return;
+    setPair(params.pair);
+    if (params.buyName) setBuyExchange(params.buyName);
+    if (params.sellName) setSellExchange(params.sellName);
+    if (params.buyAsk) setBuyAskPrice(params.buyAsk);
+    if (params.sellBid) setSellBidPrice(params.sellBid);
+    if (params.buyFee) setBuyFee(params.buyFee);
+    if (params.sellFee) setSellFee(params.sellFee);
+    setBuyId(params.buyId || '');
+    setSellId(params.sellId || '');
+  }, [params.pair, params.buyId, params.sellId]);
+
+  const [fill, setFill] = useState<any>(null);
+  const [fillBusy, setFillBusy] = useState(false);
+  const [fillErr, setFillErr] = useState<string | null>(null);
+  useEffect(() => {
+    const cap = parseFloat(capital);
+    if (!buyId || !sellId || !(cap >= 10)) { setFill(null); setFillErr(null); return; }
+    let cancelled = false;
+    setFillBusy(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await api.fillCheck({ pair, buyExchangeId: buyId, sellExchangeId: sellId, capitalUsd: cap, buyFeePercent: parseFloat(buyFee) || 0, sellFeePercent: parseFloat(sellFee) || 0 });
+        if (!cancelled) { setFill(r); setFillErr(null); }
+      } catch (e: any) {
+        if (!cancelled) { setFill(null); setFillErr(e?.message || 'Could not check liquidity.'); }
+      } finally {
+        if (!cancelled) setFillBusy(false);
+      }
+    }, 700);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [pair, capital, buyId, sellId, buyFee, sellFee]);
 
   const calculation = useMemo(() => {
     return calculateCryptoArbitrage({
@@ -71,7 +111,7 @@ export default function CalculatorScreen() {
           <Text className="text-white text-xs font-bold mb-2">Buy (Ask)</Text>
           <TextInput
             value={buyExchange}
-            onChangeText={setBuyExchange}
+            onChangeText={v => { setBuyExchange(v); setBuyId(''); }}
             className="text-white text-xs bg-slate-950 px-2 py-1 rounded border border-slate-800 mb-2"
           />
           <Text className="text-slate-500 text-[10px] mb-1">Ask Price ($)</Text>
@@ -95,7 +135,7 @@ export default function CalculatorScreen() {
           <Text className="text-white text-xs font-bold mb-2">Sell (Bid)</Text>
           <TextInput
             value={sellExchange}
-            onChangeText={setSellExchange}
+            onChangeText={v => { setSellExchange(v); setSellId(''); }}
             className="text-white text-xs bg-slate-950 px-2 py-1 rounded border border-slate-800 mb-2"
           />
           <Text className="text-slate-500 text-[10px] mb-1">Bid Price ($)</Text>
@@ -113,6 +153,31 @@ export default function CalculatorScreen() {
             className="bg-slate-950 text-slate-300 font-mono text-xs px-2 py-1 rounded border border-slate-800"
           />
         </View>
+      </View>
+
+      {/* Liquidity / volume / good-to-trade ticks (real order books) */}
+      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-4">
+        <View className="flex-row justify-between items-center mb-2">
+          <Text className="text-slate-400 text-xs uppercase font-semibold">Trade checks</Text>
+          {fillBusy && <Text className="text-slate-500 text-[10px]">Checking order books…</Text>}
+        </View>
+        {!buyId || !sellId ? (
+          <Text className="text-slate-400 text-xs">Open a spread from Home or Scanner to check whether the order books can fill your size.</Text>
+        ) : fillErr ? (
+          <Text className="text-rose-400 text-xs">{fillErr}</Text>
+        ) : fill ? (
+          [['Liquidity', fill.checks.liquidity], ['Volume', fill.checks.volume], ['Good to trade', fill.checks.trade]].map(([label, c]: any) => (
+            <View key={label} className="flex-row items-start gap-2 mb-1.5">
+              <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: c.ok ? '#31C48D' : '#F16C75', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+                <Text style={{ color: c.ok ? '#1A1A1A' : '#fff', fontSize: 11, fontWeight: '900' }}>{c.ok ? '✓' : '✕'}</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-white text-xs font-bold">{label}</Text>
+                <Text className="text-slate-400 text-[11px]">{c.detail}</Text>
+              </View>
+            </View>
+          ))
+        ) : null}
       </View>
 
       {/* Calculated Results Summary */}

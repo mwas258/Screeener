@@ -1223,7 +1223,7 @@ function simulateFill(asks, bids, capitalQuote) {
     receivedQuote: received
   };
 }
-function analyseFill(asks, bids, capitalUsd, quoteUsd, buyFeePct, sellFeePct, quoteAsset = "USDT") {
+function analyseFill(asks, bids, capitalUsd, quoteUsd, buyFeePct, sellFeePct, quoteAsset = "USDT", volumeBuyUsd = null, volumeSellUsd = null) {
   const bestAsk = asks[0]?.[0] || 0;
   const bestBid = bids[0]?.[0] || 0;
   const capQuote = capitalUsd / quoteUsd;
@@ -1244,6 +1244,23 @@ function analyseFill(asks, bids, capitalUsd, quoteUsd, buyFeePct, sellFeePct, qu
   const fillableUsd = Math.round(capitalUsd * fillable / 100);
   const message = verdict === "enough" ? `Enough liquidity: the full $${capitalUsd.toLocaleString()} fills on both exchanges.` : verdict === "partial" ? `Not enough liquidity for the full size: only about $${fillableUsd.toLocaleString()} (${fillable.toFixed(0)}%) can be filled.` : `Too thin: only about ${fillable.toFixed(0)}% of this size can be filled. Reduce your trade size.`;
   const note = verdict !== "insufficient" && maxProfitableUsd < capitalUsd ? ` After fees and price impact this size ${profitAt(sim) > 0 ? "earns less per dollar" : "loses money"}; it stays profitable only up to about $${maxProfitableUsd.toLocaleString()}.` : "";
+  const money = (n) => `$${Math.round(n).toLocaleString()}`;
+  const minVol = volumeBuyUsd != null && volumeSellUsd != null ? Math.min(volumeBuyUsd, volumeSellUsd) : null;
+  const needVol = Math.max(1e5, capitalUsd * 50);
+  const volOk = minVol != null && minVol >= needVol;
+  const liqOk = verdict === "enough";
+  const profitable = profitAt(sim) > 0 && maxProfitableUsd >= capitalUsd;
+  const checks = {
+    liquidity: { ok: liqOk, detail: liqOk ? `Order books fill the full ${money(capitalUsd)}` : `Only ${fillable.toFixed(0)}% fills (about ${money(fillableUsd)})` },
+    volume: {
+      ok: volOk,
+      detail: minVol == null ? "Daily volume unavailable right now" : volOk ? `${money(minVol)} traded in 24h on the thinner side` : `Only ${money(minVol)} traded in 24h (want ${money(needVol)}+)`
+    },
+    trade: {
+      ok: liqOk && volOk && profitable,
+      detail: !profitable ? `Not profitable at this size after fees and price impact (max ${money(maxProfitableUsd)})` : liqOk && volOk ? `Profit ${profitAt(sim) > 0 ? "+" : "-"}${money(Math.abs(profitAt(sim)))} after fees and slippage` : "Profitable on paper, but liquidity or volume is too low"
+    }
+  };
   return {
     verdict,
     message: message + note,
@@ -1260,7 +1277,11 @@ function analyseFill(asks, bids, capitalUsd, quoteUsd, buyFeePct, sellFeePct, qu
     sellSlippagePercent: bestBid > 0 && sim.avgSell > 0 ? Number(((bestBid - sim.avgSell) / bestBid * 100).toFixed(3)) : 0,
     netProfitUsd: Number(profitAt(sim).toFixed(2)),
     maxProfitableUsd,
-    quoteAsset
+    quoteAsset,
+    volumeBuyUsd,
+    volumeSellUsd,
+    checks,
+    allGood: checks.liquidity.ok && checks.volume.ok && checks.trade.ok
   };
 }
 async function book(exchangeId, pair) {
@@ -1276,6 +1297,8 @@ async function book(exchangeId, pair) {
 }
 async function runFillCheck(p) {
   const [buy, sell] = await Promise.all([book(p.buyExchangeId, p.pair), book(p.sellExchangeId, p.pair)]);
+  const tick = (c) => Promise.race([c.fetchTicker(p.pair), new Promise((r) => setTimeout(() => r(null), 4e3))]).catch(() => null);
+  const [tb, ts] = await Promise.all([tick(buy.client), tick(sell.client)]);
   const quote = p.pair.split("/")[1] || "USDT";
   let quoteUsd = 1;
   if (!["USDT", "USDC"].includes(quote)) {
@@ -1287,7 +1310,12 @@ async function runFillCheck(p) {
     }
     if (!(quoteUsd > 0)) throw new Error(`Could not price ${quote} in USD right now.`);
   }
-  return analyseFill(buy.asks, sell.bids, p.capitalUsd, quoteUsd, p.buyFeePercent, p.sellFeePercent, quote);
+  const volUsd = (t) => {
+    if (!t) return null;
+    const qv = Number(t.quoteVolume) || (Number(t.baseVolume) && Number(t.last) ? Number(t.baseVolume) * Number(t.last) : 0);
+    return qv > 0 ? qv * quoteUsd : null;
+  };
+  return analyseFill(buy.asks, sell.bids, p.capitalUsd, quoteUsd, p.buyFeePercent, p.sellFeePercent, quote, volUsd(tb), volUsd(ts));
 }
 var init_fill_check_service = __esm({
   "apps/api/src/services/fill-check-service.ts"() {
