@@ -2285,17 +2285,18 @@ export default function App() {
             className="fixed inset-x-0 z-30 px-4 pointer-events-none transition-transform duration-300 ease-out"
             style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', transform: navVisible ? 'translateY(0)' : 'translateY(160%)' }}
           >
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[color:var(--color-gold)] rounded-full grid grid-cols-5 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
+            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[color:var(--color-gold)] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
               {[
                 { id: 'home', label: 'Home', icon: LayoutDashboard },
                 { id: 'markets', label: 'Markets', icon: TrendingUp },
+                { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
                 { id: 'chat', label: 'Chat Room', icon: MessageSquare },
                 { id: 'saved', label: 'Saved', icon: Bookmark },
                 { id: 'profile', label: 'Profile', icon: User },
               ].map(tab => {
                 const Icon = tab.icon;
                 const isActive =
-                  (tab.id === 'home' && (activeTab === 'home' || activeTab === 'scanner' || activeTab === 'calculator' || activeTab === 'airdrops')) ||
+                  (tab.id === 'home' && (activeTab === 'home' || activeTab === 'calculator' || activeTab === 'airdrops')) ||
                   activeTab === tab.id;
                 const badge = tab.id === 'saved' ? watchlist.length : 0;
                 return (

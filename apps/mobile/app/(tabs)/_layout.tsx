@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { LayoutDashboard, Bookmark, User } from 'lucide-react-native';
+import { LayoutDashboard, Radar, Bookmark, User } from 'lucide-react-native';
 import React from 'react';
 
 export default function TabLayout() {
@@ -34,6 +34,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="scanner"
+        options={{
+          title: 'Scanner',
+          tabBarIcon: ({ color }) => <Radar color={color} size={22} />,
+        }}
+      />
+      <Tabs.Screen
         name="saved"
         options={{
           title: 'Saved',
@@ -47,8 +54,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => <User color={color} size={22} />,
         }}
       />
-      {/* Scanner, Airdrops and Calculator open from the Home shortcuts, so they are not in the tab bar */}
-      <Tabs.Screen name="scanner" options={{ title: 'Scanner', href: null }} />
+      {/* Airdrops and Calculator open from the Home shortcuts, so they are not in the tab bar */}
       <Tabs.Screen name="airdrops" options={{ title: 'Airdrops', href: null }} />
       <Tabs.Screen name="calculator" options={{ title: 'Calculator', href: null }} />
     </Tabs>
