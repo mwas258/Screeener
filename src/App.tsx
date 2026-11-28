@@ -2108,6 +2108,17 @@ export default function App() {
 
                     <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl overflow-hidden divide-y divide-[color:var(--color-border)] text-xs shadow-xl">
                       <a
+                        href="/contact.html"
+                        className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left"
+                      >
+                        <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                          <MessageSquare className="w-4 h-4 text-[color:var(--color-secondary-text)]" />
+                          <span>Contact Support</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
+                      </a>
+
+                      <a
                         href="/help.html"
                         target="_blank"
                         rel="noopener noreferrer"

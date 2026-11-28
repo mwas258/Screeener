@@ -40,7 +40,7 @@ Arbitrage Finder is an information tool. It does not trade for you and never ask
 ## Before you can publish: checklist
 1. Google Play developer account (one-time $25 fee, identity verification).
 2. Run `supabase/migrations/003_account_deletion.sql` in Supabase (adds the column account deletion needs).
-3. Fill in `REPLACE_WITH_SUPPORT_EMAIL` in `public/privacy.html` and `public/delete-account.html`.
+3. Support contact is the form at `/contact.html` (set `RESEND_API_KEY` and `SUPPORT_EMAIL` in Vercel so it emails you).
 4. Sign-in/sign-up and account deletion are built into the app (email and password). Google and Apple sign-in are web-only for now.
 5. Confirm the package name `com.arbitragefinder.pro` is yours to use. It must be unique on Play and can never change after the first upload.
 6. Build and upload (see below). Google requires closed testing with 12+ testers for 14 days for new personal developer accounts before production release.

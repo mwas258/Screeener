@@ -1323,6 +1323,188 @@ var init_fill_check_service = __esm({
   }
 });
 
+// apps/api/src/services/db.ts
+function baseUrl() {
+  return (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+}
+function isDbEnabled() {
+  return Boolean(baseUrl() && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+function headers(extra = {}) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...extra };
+}
+async function request(path2, init) {
+  if (!isDbEnabled()) throw new DbError("Database is not configured");
+  try {
+    return await fetch(`${baseUrl()}/rest/v1/${path2}`, { ...init, signal: AbortSignal.timeout(8e3) });
+  } catch (err) {
+    throw new DbError(`Cannot reach the database (${err?.name === "TimeoutError" ? "timeout" : "network error"})`);
+  }
+}
+async function failure(res) {
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 409 || body?.code === "23505") {
+    return new DbConflictError(body?.message || "Duplicate record");
+  }
+  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations, in order, in the SQL editor)" : "";
+  return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
+}
+async function dbSelect(table, filters, limit = 1) {
+  const params = new URLSearchParams({ select: "*", limit: String(limit) });
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
+  if (!res.ok) throw await failure(res);
+  return await res.json();
+}
+async function dbSelectRecent(table, orderCol, limit, filters = {}) {
+  const params = new URLSearchParams({ select: "*", order: `${orderCol}.desc`, limit: String(limit) });
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
+  if (!res.ok) throw await failure(res);
+  return await res.json();
+}
+async function dbInsert(table, row) {
+  const res = await request(table, { method: "POST", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify(row) });
+  if (!res.ok) throw await failure(res);
+}
+async function dbUpsert(table, row, onConflict = "id") {
+  const res = await request(`${table}?on_conflict=${encodeURIComponent(onConflict)}`, {
+    method: "POST",
+    headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+    body: JSON.stringify(row)
+  });
+  if (!res.ok) throw await failure(res);
+}
+async function dbDelete(table, filters) {
+  if (Object.keys(filters).length === 0) throw new DbError("Refusing to delete without a filter");
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, { method: "DELETE", headers: headers({ Prefer: "return=minimal" }) });
+  if (!res.ok) throw await failure(res);
+}
+async function dbUpdateWhere(table, filters, patch) {
+  const params = new URLSearchParams();
+  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
+  const res = await request(`${table}?${params.toString()}`, {
+    method: "PATCH",
+    headers: headers({ Prefer: "return=representation" }),
+    body: JSON.stringify(patch)
+  });
+  if (!res.ok) throw await failure(res);
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows.length : 0;
+}
+async function getDbStatus(force = false) {
+  if (!isDbEnabled()) {
+    return { provider: "in-memory", persistent: false, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  }
+  if (!force && lastStatus && Date.now() - lastStatus.at < 3e4) return lastStatus.value;
+  let value;
+  try {
+    await dbSelect("app_users", {}, 1);
+    await dbSelect("payment_attempts", {}, 1);
+    await dbSelect("user_state", {}, 1);
+    value = { provider: "supabase", persistent: true, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  } catch (err) {
+    value = { provider: "supabase", persistent: true, connected: false, error: err?.message || "Unknown error", checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  }
+  lastStatus = { at: Date.now(), value };
+  return value;
+}
+var DbError, DbConflictError, lastStatus;
+var init_db = __esm({
+  "apps/api/src/services/db.ts"() {
+    DbError = class extends Error {
+      constructor(message, status, code) {
+        super(message);
+        this.name = "DbError";
+        this.status = status;
+        this.code = code;
+      }
+    };
+    DbConflictError = class extends DbError {
+      constructor(message) {
+        super(message, 409, "23505");
+        this.name = "DbConflictError";
+      }
+    };
+    lastStatus = null;
+  }
+});
+
+// apps/api/src/services/support-service.ts
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+function supportConfigured() {
+  return isDbEnabled() || Boolean(process.env.RESEND_API_KEY && process.env.SUPPORT_EMAIL);
+}
+async function sendEmail(t) {
+  const key = process.env.RESEND_API_KEY;
+  const to = process.env.SUPPORT_EMAIL;
+  if (!key || !to) return false;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.SUPPORT_FROM || "Arbitrage Finder Support <onboarding@resend.dev>",
+        to: [to],
+        reply_to: t.email,
+        subject: `[Support] ${t.category} - ${t.name}`,
+        html: `<p><b>${esc(t.name)}</b> &lt;${esc(t.email)}&gt;</p><p><b>Category:</b> ${esc(t.category)}</p><p style="white-space:pre-wrap">${esc(t.message)}</p><hr><p style="color:#666;font-size:12px">Ticket ${esc(t.id)} \xB7 ${esc(t.platform || "unknown platform")} \xB7 ${esc(t.appInfo || "")} \xB7 user ${esc(t.userId || "not signed in")}</p>`
+      })
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+async function createSupportTicket(input, userId) {
+  const id = `T-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const row = { id, name: input.name, email: input.email, category: input.category, message: input.message, platform: input.platform, appInfo: input.appInfo, userId };
+  const emailed = await sendEmail(row);
+  let saved = false;
+  if (isDbEnabled()) {
+    try {
+      await dbInsert("support_tickets", {
+        id,
+        user_id: userId ?? null,
+        name: input.name,
+        email: input.email,
+        category: input.category,
+        message: input.message,
+        platform: input.platform ?? null,
+        app_info: input.appInfo ?? null,
+        email_sent: emailed
+      });
+      saved = true;
+    } catch (err) {
+      console.error("support ticket not saved (is migration 006 run?):", err?.message);
+    }
+  }
+  if (!saved && !emailed) throw new Error("Support is not set up on this server yet.");
+  return { id, emailed };
+}
+var SUPPORT_CATEGORIES, supportSchema, esc;
+var init_support_service = __esm({
+  "apps/api/src/services/support-service.ts"() {
+    init_db();
+    SUPPORT_CATEGORIES = ["Payment or subscription", "Account or sign-in", "Scanner or prices", "Airdrops", "Rewards", "Bug or crash", "Other"];
+    supportSchema = z.object({
+      name: z.string().trim().min(1, "Please enter your name.").max(80),
+      email: z.string().trim().email("Please enter a valid email so we can reply.").max(160),
+      category: z.enum(SUPPORT_CATEGORIES),
+      message: z.string().trim().min(10, "Please describe the issue (at least 10 characters).").max(4e3),
+      platform: z.string().trim().max(40).optional(),
+      appInfo: z.string().trim().max(200).optional(),
+      website: z.string().optional()
+      // honeypot: real people never fill this
+    });
+    esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  }
+});
+
 // packages/shared/src/pricing.ts
 function getAuthoritativePlanPrice(tier, period) {
   const planKey = `${tier}-${period}`;
@@ -1476,7 +1658,7 @@ var init_pricing = __esm({
 });
 
 // packages/shared/src/validation.ts
-import { z } from "zod";
+import { z as z2 } from "zod";
 function normalizeMpesaPhone(phone) {
   const clean = phone.replace(/[\s\-\+]/g, "");
   const match = clean.match(/^(?:254|0)?([17]\d{8})$/);
@@ -1488,179 +1670,69 @@ function normalizeMpesaPhone(phone) {
 var registerSchema, loginSchema, socialLoginSchema, forgotPasswordSchema, resetPasswordSchema, calculationInputSchema, mpesaPhoneRegex, mpesaInitiateSchema, wiseInitiateSchema, cryptoInitiateSchema, alertRuleSchema;
 var init_validation = __esm({
   "packages/shared/src/validation.ts"() {
-    registerSchema = z.object({
-      email: z.string().email("Please enter a valid email address"),
-      password: z.string().min(8, "Password must be at least 8 characters").regex(/[A-Z]/, "Must contain at least one uppercase letter").regex(/[0-9]/, "Must contain at least one number"),
-      displayName: z.string().min(2, "Display name must be at least 2 characters").max(50)
+    registerSchema = z2.object({
+      email: z2.string().email("Please enter a valid email address"),
+      password: z2.string().min(8, "Password must be at least 8 characters").regex(/[A-Z]/, "Must contain at least one uppercase letter").regex(/[0-9]/, "Must contain at least one number"),
+      displayName: z2.string().min(2, "Display name must be at least 2 characters").max(50)
     });
-    loginSchema = z.object({
-      email: z.string().email("Please enter a valid email address"),
-      password: z.string().min(1, "Password is required")
+    loginSchema = z2.object({
+      email: z2.string().email("Please enter a valid email address"),
+      password: z2.string().min(1, "Password is required")
     });
-    socialLoginSchema = z.object({
+    socialLoginSchema = z2.object({
       // Signed OIDC ID token issued by Google or Apple
-      idToken: z.string().min(20, "Missing identity token").max(8192),
+      idToken: z2.string().min(20, "Missing identity token").max(8192),
       // Apple only returns the user's name on first authorization; the client forwards it
-      displayName: z.string().min(1).max(50).optional()
+      displayName: z2.string().min(1).max(50).optional()
     });
-    forgotPasswordSchema = z.object({
-      email: z.string().email("Please enter a valid email address")
+    forgotPasswordSchema = z2.object({
+      email: z2.string().email("Please enter a valid email address")
     });
-    resetPasswordSchema = z.object({
-      token: z.string().min(1, "Reset token is required"),
-      newPassword: z.string().min(8, "Password must be at least 8 characters").regex(/[A-Z]/, "Must contain at least one uppercase letter").regex(/[0-9]/, "Must contain at least one number")
+    resetPasswordSchema = z2.object({
+      token: z2.string().min(1, "Reset token is required"),
+      newPassword: z2.string().min(8, "Password must be at least 8 characters").regex(/[A-Z]/, "Must contain at least one uppercase letter").regex(/[0-9]/, "Must contain at least one number")
     });
-    calculationInputSchema = z.object({
-      totalStake: z.number().positive("Total stake must be greater than zero"),
-      roundStakeTo: z.number().min(0).max(100).default(0.01),
-      minStake: z.number().min(0).default(0),
-      outcomes: z.array(
-        z.object({
-          name: z.string().min(1),
-          odds: z.number().gt(1, "Decimal odds must be strictly greater than 1.00"),
-          bookmaker: z.string().default("Bookmaker"),
-          commissionPercent: z.number().min(0).max(90).default(0),
-          customStake: z.number().optional()
+    calculationInputSchema = z2.object({
+      totalStake: z2.number().positive("Total stake must be greater than zero"),
+      roundStakeTo: z2.number().min(0).max(100).default(0.01),
+      minStake: z2.number().min(0).default(0),
+      outcomes: z2.array(
+        z2.object({
+          name: z2.string().min(1),
+          odds: z2.number().gt(1, "Decimal odds must be strictly greater than 1.00"),
+          bookmaker: z2.string().default("Bookmaker"),
+          commissionPercent: z2.number().min(0).max(90).default(0),
+          customStake: z2.number().optional()
         })
       ).min(2, "At least 2 outcomes required").max(5, "Maximum 5 outcomes supported")
     });
     mpesaPhoneRegex = /^(?:254|\+254|0)?([17]\d{8})$/;
-    mpesaInitiateSchema = z.object({
-      tier: z.enum(["pro"]),
+    mpesaInitiateSchema = z2.object({
+      tier: z2.enum(["pro"]),
       // Normal is no longer sold; existing Normal subscriptions keep running until they expire
-      billingPeriod: z.enum(["weekly", "monthly", "yearly"]),
-      phoneNumber: z.string().refine((val) => mpesaPhoneRegex.test(val.replace(/[\s\-\+]/g, "")), {
+      billingPeriod: z2.enum(["weekly", "monthly", "yearly"]),
+      phoneNumber: z2.string().refine((val) => mpesaPhoneRegex.test(val.replace(/[\s\-\+]/g, "")), {
         message: "Invalid Safaricom phone number. Provide valid Kenyan mobile format."
       })
     });
-    wiseInitiateSchema = z.object({
-      tier: z.enum(["pro"]),
+    wiseInitiateSchema = z2.object({
+      tier: z2.enum(["pro"]),
       // Normal is no longer sold; existing Normal subscriptions keep running until they expire
-      billingPeriod: z.enum(["weekly", "monthly", "yearly"]),
-      currency: z.enum(["USD", "EUR", "GBP"]).default("USD")
+      billingPeriod: z2.enum(["weekly", "monthly", "yearly"]),
+      currency: z2.enum(["USD", "EUR", "GBP"]).default("USD")
     });
-    cryptoInitiateSchema = z.object({
-      tier: z.enum(["pro"]),
+    cryptoInitiateSchema = z2.object({
+      tier: z2.enum(["pro"]),
       // Normal is no longer sold; existing Normal subscriptions keep running until they expire
-      billingPeriod: z.enum(["weekly", "monthly", "yearly"])
+      billingPeriod: z2.enum(["weekly", "monthly", "yearly"])
     });
-    alertRuleSchema = z.object({
-      name: z.string().min(1, "Name is required").max(50),
-      sport: z.enum(["all", "football", "basketball", "tennis", "baseball", "icehockey", "mma", "cricket"]).default("all"),
-      minMarginPercent: z.number().min(0.1, "Min margin must be at least 0.1%").max(50),
-      bookmakerId: z.string().optional(),
-      market: z.enum(["all", "h2h", "totals", "spreads", "outrights"]).default("all")
+    alertRuleSchema = z2.object({
+      name: z2.string().min(1, "Name is required").max(50),
+      sport: z2.enum(["all", "football", "basketball", "tennis", "baseball", "icehockey", "mma", "cricket"]).default("all"),
+      minMarginPercent: z2.number().min(0.1, "Min margin must be at least 0.1%").max(50),
+      bookmakerId: z2.string().optional(),
+      market: z2.enum(["all", "h2h", "totals", "spreads", "outrights"]).default("all")
     });
-  }
-});
-
-// apps/api/src/services/db.ts
-function baseUrl() {
-  return (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
-}
-function isDbEnabled() {
-  return Boolean(baseUrl() && process.env.SUPABASE_SERVICE_ROLE_KEY);
-}
-function headers(extra = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...extra };
-}
-async function request(path2, init) {
-  if (!isDbEnabled()) throw new DbError("Database is not configured");
-  try {
-    return await fetch(`${baseUrl()}/rest/v1/${path2}`, { ...init, signal: AbortSignal.timeout(8e3) });
-  } catch (err) {
-    throw new DbError(`Cannot reach the database (${err?.name === "TimeoutError" ? "timeout" : "network error"})`);
-  }
-}
-async function failure(res) {
-  const body = await res.json().catch(() => ({}));
-  if (res.status === 409 || body?.code === "23505") {
-    return new DbConflictError(body?.message || "Duplicate record");
-  }
-  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations, in order, in the SQL editor)" : "";
-  return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
-}
-async function dbSelect(table, filters, limit = 1) {
-  const params = new URLSearchParams({ select: "*", limit: String(limit) });
-  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
-  const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
-  if (!res.ok) throw await failure(res);
-  return await res.json();
-}
-async function dbSelectRecent(table, orderCol, limit, filters = {}) {
-  const params = new URLSearchParams({ select: "*", order: `${orderCol}.desc`, limit: String(limit) });
-  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
-  const res = await request(`${table}?${params.toString()}`, { method: "GET", headers: headers() });
-  if (!res.ok) throw await failure(res);
-  return await res.json();
-}
-async function dbInsert(table, row) {
-  const res = await request(table, { method: "POST", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify(row) });
-  if (!res.ok) throw await failure(res);
-}
-async function dbUpsert(table, row, onConflict = "id") {
-  const res = await request(`${table}?on_conflict=${encodeURIComponent(onConflict)}`, {
-    method: "POST",
-    headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }),
-    body: JSON.stringify(row)
-  });
-  if (!res.ok) throw await failure(res);
-}
-async function dbDelete(table, filters) {
-  if (Object.keys(filters).length === 0) throw new DbError("Refusing to delete without a filter");
-  const params = new URLSearchParams();
-  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
-  const res = await request(`${table}?${params.toString()}`, { method: "DELETE", headers: headers({ Prefer: "return=minimal" }) });
-  if (!res.ok) throw await failure(res);
-}
-async function dbUpdateWhere(table, filters, patch) {
-  const params = new URLSearchParams();
-  for (const [col, val] of Object.entries(filters)) params.set(col, `eq.${val}`);
-  const res = await request(`${table}?${params.toString()}`, {
-    method: "PATCH",
-    headers: headers({ Prefer: "return=representation" }),
-    body: JSON.stringify(patch)
-  });
-  if (!res.ok) throw await failure(res);
-  const rows = await res.json().catch(() => []);
-  return Array.isArray(rows) ? rows.length : 0;
-}
-async function getDbStatus(force = false) {
-  if (!isDbEnabled()) {
-    return { provider: "in-memory", persistent: false, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
-  }
-  if (!force && lastStatus && Date.now() - lastStatus.at < 3e4) return lastStatus.value;
-  let value;
-  try {
-    await dbSelect("app_users", {}, 1);
-    await dbSelect("payment_attempts", {}, 1);
-    await dbSelect("user_state", {}, 1);
-    value = { provider: "supabase", persistent: true, connected: true, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
-  } catch (err) {
-    value = { provider: "supabase", persistent: true, connected: false, error: err?.message || "Unknown error", checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
-  }
-  lastStatus = { at: Date.now(), value };
-  return value;
-}
-var DbError, DbConflictError, lastStatus;
-var init_db = __esm({
-  "apps/api/src/services/db.ts"() {
-    DbError = class extends Error {
-      constructor(message, status, code) {
-        super(message);
-        this.name = "DbError";
-        this.status = status;
-        this.code = code;
-      }
-    };
-    DbConflictError = class extends DbError {
-      constructor(message) {
-        super(message, 409, "23505");
-        this.name = "DbConflictError";
-      }
-    };
-    lastStatus = null;
   }
 });
 
@@ -4868,12 +4940,13 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, fillCheckLimiter, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, fillCheckLimiter, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
     init_crypto_arbitrage_service();
     init_fill_check_service();
+    init_support_service();
     init_pricing();
     init_validation();
     init_auth_service();
@@ -5247,6 +5320,27 @@ var init_server = __esm({
         slippagePercent: parseFloat(slippagePercent) || 0.05
       });
       res.json(result);
+    });
+    supportLimiter = /* @__PURE__ */ new Map();
+    app.get("/api/support/categories", (_req, res) => res.json({ categories: SUPPORT_CATEGORIES, available: supportConfigured() }));
+    app.post("/api/support", optionalAuthMiddleware, async (req, res) => {
+      const ip = String(req.ip || "x");
+      const now = Date.now();
+      const recent = (supportLimiter.get(ip) || []).filter((t) => now - t < 36e5);
+      if (recent.length >= 5) return res.status(429).json({ error: "You have sent several messages already. Please wait an hour or reply to our earlier email." });
+      const parsed = supportSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Please check the form." });
+      if (parsed.data.website) return res.status(201).json({ ok: true, id: "T-OK" });
+      recent.push(now);
+      supportLimiter.set(ip, recent);
+      try {
+        const user = req.user;
+        const { id } = await createSupportTicket(parsed.data, user?.id);
+        res.status(201).json({ ok: true, id });
+      } catch (err) {
+        console.error("support ticket failed:", err?.message);
+        res.status(503).json({ error: "We could not send your message right now. Please try again in a few minutes." });
+      }
     });
     fillCheckLimiter = /* @__PURE__ */ new Map();
     app.post("/api/fill-check", wrap(async (req, res) => {
