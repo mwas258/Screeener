@@ -1,139 +1,122 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { TrendingUp, ShieldCheck, Zap, ArrowRight, Bell, Sparkles } from 'lucide-react-native';
-import { useQuery } from '@tanstack/react-query';
+import { TrendingUp, Gift, Calculator } from 'lucide-react-native';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
+import { adLevelFor, AD_EVERY_N } from '../../../../packages/shared/src/pricing';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { data: meData } = useQuery({ queryKey: ['me'], queryFn: () => api.getMe() });
+  const adLevel = adLevelFor(meData?.user?.subscription);
 
+  // Live feed: keeps showing the previous scan while the next one loads, and refreshes by itself.
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['opportunities_home'],
-    queryFn: () => api.getOpportunities({ minMargin: 1.0 }),
+    queryFn: () => api.getOpportunities({}),
+    refetchInterval: 8000,
+    staleTime: 4000,
+    placeholderData: keepPreviousData,
   });
 
-  const opportunities = data?.opportunities || [];
-  const topArb = opportunities[0];
+  const opportunities: any[] = (data?.opportunities as any[]) || [];
+  const exchanges: any[] = ((data as any)?.exchanges || []).filter((e: any) => e.enabled);
+  const total = (data as any)?.totalFound ?? opportunities.length;
+
+  const shortcuts = [
+    { label: 'Scanner', sub: 'Top Spreads', Icon: TrendingUp, color: '#63A7F5', to: '/(tabs)/scanner' },
+    { label: 'Airdrops', sub: 'Waves Radar', Icon: Gift, color: '#FFC107', to: '/(tabs)/airdrops' },
+    { label: 'Calculator', sub: 'Net Profit', Icon: Calculator, color: '#31C48D', to: '/(tabs)/calculator' },
+  ];
 
   return (
     <ScrollView
       className="flex-1 bg-slate-950 px-4 pt-4"
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#10b981" />}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#FFC107" />}
     >
-      {/* Top Banner / Hero Metric */}
-      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-5 shadow-lg">
-        <View className="flex-row items-center justify-between mb-3">
-          <View className="flex-row items-center gap-2">
-            <Zap color="#10b981" size={18} />
-            <Text className="text-emerald-400 font-semibold text-xs tracking-wider uppercase">
-              Live Arbitrage Scanner
+      {/* 1. Shortcuts */}
+      <View className="flex-row gap-2 mb-5">
+        {shortcuts.map(({ label, sub, Icon, color, to }) => (
+          <TouchableOpacity
+            key={label}
+            activeOpacity={0.8}
+            onPress={() => router.push(to as any)}
+            className="flex-1 bg-slate-900 border border-slate-800 rounded-2xl p-3"
+          >
+            <Icon color={color} size={20} />
+            <Text className="text-white font-bold text-xs mt-2">{label}</Text>
+            <Text className="text-slate-400 text-[10px] mt-0.5">{sub}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* 2. Exchanges: swipe sideways */}
+      <Text className="text-white font-bold text-xs uppercase tracking-wider mb-2">Exchanges</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-5" contentContainerStyle={{ gap: 8 }}>
+        {exchanges.length === 0 && <Text className="text-slate-400 text-xs py-3">Connecting to exchanges…</Text>}
+        {exchanges.map((ex: any) => (
+          <View key={ex.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 items-center" style={{ width: 104 }}>
+            <View className="flex-row items-center gap-1">
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ex.status === 'error' ? '#F16C75' : '#31C48D' }} />
+              <Text className="text-white font-bold text-xs" numberOfLines={1}>{ex.name}</Text>
+            </View>
+            <Text className="text-slate-400 text-[10px] mt-0.5">
+              {ex.status === 'error' ? 'offline' : ex.lastPingMs ? `${ex.lastPingMs}ms` : 'live'}
             </Text>
           </View>
-          <Text className="text-slate-400 text-xs">
-            {opportunities.length} Active Opportunities
-          </Text>
-        </View>
+        ))}
+      </ScrollView>
 
-        {topArb ? (
+      {/* 3. Live opportunities: vertical list */}
+      <View className="flex-row items-center justify-between mb-2">
+        <Text className="text-white font-bold text-xs uppercase tracking-wider">Live Opportunities</Text>
+        <Text className="text-slate-400 text-[11px]">
+          {Math.min(opportunities.length, 60)} shown{total > opportunities.length ? ` of ${total}` : ''}
+        </Text>
+      </View>
+
+      {isLoading && opportunities.length === 0 && <ActivityIndicator color="#FFC107" className="my-6" />}
+
+      {opportunities.slice(0, 60).map((opp: any, idx: number) => (
+        <React.Fragment key={opp.id}>
+          {adLevel !== 'none' && idx > 0 && idx % AD_EVERY_N[adLevel] === 0 && (
+            <TouchableOpacity
+              onPress={() => router.push('/subscription' as any)}
+              className="border border-dashed border-slate-700 rounded-2xl p-3 mb-2 items-center"
+            >
+              <Text className="text-slate-500 text-[9px] uppercase mb-1">Sponsored</Text>
+              <Text className="text-white text-xs"><Text className="text-[#FFC107] font-bold">Tired of ads? </Text>Go Pro Monthly to remove them all.</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push(`/opportunity/${topArb.id}` as any)}
-            className="bg-slate-950/80 border border-emerald-500/30 rounded-xl p-4 mt-2"
+            activeOpacity={0.85}
+            onPress={() => router.push(`/opportunity/${opp.id}` as any)}
+            className="flex-row items-center gap-3 bg-slate-900 border border-slate-800 rounded-2xl px-3 py-3 mb-2"
           >
-            <View className="flex-row items-center justify-between">
-              <Text className="text-slate-400 text-xs">{topArb.sportTitle} · {topArb.league}</Text>
-              <View className="bg-emerald-500/10 px-2 py-0.5 rounded">
-                <Text className="text-emerald-400 font-bold text-xs">+{topArb.marginPercent}% Margin</Text>
-              </View>
+            <View className="w-9 h-9 rounded-full bg-slate-950 border border-slate-800 items-center justify-center">
+              <Text className="text-[#FFC107] text-[10px] font-bold">{String(opp.baseAsset || '').slice(0, 4)}</Text>
             </View>
-            <Text className="text-white font-bold text-base mt-1.5">{topArb.eventName}</Text>
-            <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-slate-800">
-              <Text className="text-slate-400 text-xs">{topArb.marketTitle}</Text>
-              <Text className="text-emerald-400 font-semibold text-xs flex-row items-center">
-                Calculate Stakes →
+            <View className="flex-1">
+              <Text className="text-white font-bold text-sm" numberOfLines={1}>{opp.pair}</Text>
+              <Text className="text-slate-400 text-[11px]" numberOfLines={1}>
+                {opp.buyExchange?.name} → {opp.sellExchange?.name}
+              </Text>
+            </View>
+            <View className="items-end">
+              <Text className="text-emerald-400 font-bold text-sm">+{opp.grossSpreadPercent}%</Text>
+              <Text className="text-slate-400 text-[11px]">
+                net {opp.netSpreadPercent >= 0 ? '+' : ''}{Number(opp.netSpreadPercent).toFixed(2)}%
               </Text>
             </View>
           </TouchableOpacity>
-        ) : (
-          <Text className="text-slate-400 text-sm py-4">Scanning sportsbooks for mathematical discrepancies...</Text>
-        )}
-      </View>
-
-      {/* Quick Action Cards */}
-      <View className="flex-row gap-3 mb-6">
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => router.push('/(tabs)/scanner' as any)}
-          className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-4"
-        >
-          <TrendingUp color="#FFC107" size={24} />
-          <Text className="text-white font-bold text-sm mt-2">Scanner</Text>
-          <Text className="text-slate-400 text-xs mt-1">Filter by bookmaker & sport</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => router.push('/(tabs)/calculator' as any)}
-          className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-4"
-        >
-          <Zap color="#10b981" size={24} />
-          <Text className="text-white font-bold text-sm mt-2">Calculator</Text>
-          <Text className="text-slate-400 text-xs mt-1">2-way & 3-way stake math</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Top Live Opportunities Feed */}
-      <View className="flex-row items-center justify-between mb-3">
-        <Text className="text-white font-bold text-base">Top Opportunities</Text>
-        <TouchableOpacity onPress={() => router.push('/(tabs)/scanner' as any)}>
-          <Text className="text-emerald-400 text-xs font-semibold">View All ({opportunities.length})</Text>
-        </TouchableOpacity>
-      </View>
-
-      {opportunities.slice(0, 3).map((opp) => (
-        <TouchableOpacity
-          key={opp.id}
-          activeOpacity={0.85}
-          onPress={() => router.push(`/opportunity/${opp.id}` as any)}
-          className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-3"
-        >
-          <View className="flex-row justify-between items-center mb-1.5">
-            <Text className="text-slate-400 text-xs">{opp.league}</Text>
-            <Text className="text-emerald-400 font-bold text-sm">+{opp.marginPercent}%</Text>
-          </View>
-          <Text className="text-white font-semibold text-sm mb-2">{opp.eventName}</Text>
-
-          {/* Bookmakers and Odds */}
-          <View className="flex-row flex-wrap gap-2 pt-2 border-t border-slate-800/80">
-            {opp.outcomes.map((out, idx) => (
-              <View key={idx} className="bg-slate-950 px-2.5 py-1 rounded border border-slate-800">
-                <Text className="text-slate-400 text-[11px]">{out.bookmakerName}: <Text className="text-white font-bold">{out.odds.toFixed(2)}</Text></Text>
-              </View>
-            ))}
-          </View>
-        </TouchableOpacity>
+        </React.Fragment>
       ))}
 
-      {/* Subscription Callout */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => router.push('/subscription' as any)}
-        className="bg-gradient-to-r from-emerald-950/40 to-slate-900 border border-emerald-500/20 rounded-2xl p-4 my-4"
-      >
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center gap-2">
-            <Sparkles color="#10b981" size={18} />
-            <Text className="text-white font-bold text-sm">Upgrade to Pro</Text>
-          </View>
-          <Text className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-2 py-0.5 rounded">
-            Save 10% Yearly
-          </Text>
-        </View>
-        <Text className="text-slate-300 text-xs mt-1.5">
-          Unlock instant 5-second scanner updates, M-Pesa Buy Goods checkout, and custom push alert rules.
-        </Text>
-      </TouchableOpacity>
+      {!isLoading && opportunities.length === 0 && (
+        <Text className="text-slate-400 text-xs text-center py-8">No spreads right now. Pull down to refresh.</Text>
+      )}
+      <View className="h-8" />
     </ScrollView>
   );
 }
