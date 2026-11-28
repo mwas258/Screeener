@@ -239,7 +239,9 @@ async function refreshMarketData(now) {
   const activeExchangeIds = Object.keys(EXCHANGES_REGISTRY).filter(
     (id) => EXCHANGES_REGISTRY[id].enabled
   );
-  const fetchPromises = activeExchangeIds.map((id) => fetchExchangeQuotes(id));
+  const fetchPromises = activeExchangeIds.map(
+    (id) => Promise.race([fetchExchangeQuotes(id), new Promise((resolve) => setTimeout(() => resolve([]), 7e3))])
+  );
   const allQuotesResults = await Promise.all(fetchPromises);
   const newQuotesByPair = /* @__PURE__ */ new Map();
   for (const exchangeQuotes of allQuotesResults) {
@@ -346,6 +348,10 @@ async function ensureMarketDataFresh() {
     refreshInFlight ??= refreshMarketData(now).finally(() => {
       refreshInFlight = void 0;
     });
+    if (cachedCryptoOpportunities.length > 0 && now - lastFetchedAt < STALE_OK_MS) {
+      refreshInFlight.catch(() => void 0);
+      return;
+    }
     await refreshInFlight;
   }
 }
@@ -552,7 +558,7 @@ async function verifyCryptoOpportunity(id) {
   }
   return opp;
 }
-var EXCHANGES_REGISTRY, TRACKED_PAIRS, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, QUOTE_ASSETS, STABLE_QUOTES, rawTickersByExchange, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight, TRI_MAX_BOOK_SPREAD_PERCENT, TRI_MAX_PLAUSIBLE_GROSS_PERCENT, TRI_MAX_TICKER_AGE_MS, TRI_MAX_RESULTS;
+var EXCHANGES_REGISTRY, TRACKED_PAIRS, MIN_QUOTE_VOLUME_USD, MAX_BOOK_SPREAD_PERCENT, MAX_PLAUSIBLE_GROSS_PERCENT, MAX_OPPORTUNITIES, QUOTE_ASSETS, STABLE_QUOTES, rawTickersByExchange, latestQuotes, cachedCryptoOpportunities, lastFetchedAt, CACHE_TTL_MS, STALE_OK_MS, ccxtModule, ccxtClients, DEFAULT_CCXT_IDS, refreshInFlight, TRI_MAX_BOOK_SPREAD_PERCENT, TRI_MAX_PLAUSIBLE_GROSS_PERCENT, TRI_MAX_TICKER_AGE_MS, TRI_MAX_RESULTS;
 var init_crypto_arbitrage_service = __esm({
   "apps/api/src/services/crypto-arbitrage-service.ts"() {
     init_arbitrage();
@@ -1167,6 +1173,7 @@ var init_crypto_arbitrage_service = __esm({
     cachedCryptoOpportunities = [];
     lastFetchedAt = 0;
     CACHE_TTL_MS = 3e3;
+    STALE_OK_MS = 3e4;
     ccxtClients = {};
     DEFAULT_CCXT_IDS = ["binance", "bybit", "okx"];
     TRI_MAX_BOOK_SPREAD_PERCENT = 1.5;

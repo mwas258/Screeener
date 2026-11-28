@@ -646,6 +646,7 @@ let latestQuotes: Map<string, Map<string, CryptoExchangeQuote>> = new Map();
 let cachedCryptoOpportunities: CryptoArbitrageOpportunity[] = [];
 let lastFetchedAt: number = 0;
 const CACHE_TTL_MS = 3000; // 3 seconds refresh
+const STALE_OK_MS = 30_000; // serve a scan up to this old instantly while a fresh one loads
 
 // ccxt is large (100+ exchange classes). Load it on first use, never at import time: on serverless hosts a heavy
 // top-level import slows every cold start and, if it fails, would take down unrelated routes such as sign-in.
@@ -795,7 +796,10 @@ async function refreshMarketData(now: number): Promise<void> {
     );
 
     // Fetch in parallel from all enabled exchanges
-    const fetchPromises = activeExchangeIds.map(id => fetchExchangeQuotes(id));
+    // A slow exchange must not hold everyone else up: each gets 7 s, then it is skipped for this round.
+    const fetchPromises = activeExchangeIds.map(id =>
+      Promise.race([fetchExchangeQuotes(id), new Promise<never[]>(resolve => setTimeout(() => resolve([]), 7000))])
+    );
     const allQuotesResults = await Promise.all(fetchPromises);
 
     // Group by pair: Map<pair, Map<exchangeId, quote>>
@@ -925,6 +929,11 @@ async function ensureMarketDataFresh(): Promise<void> {
     refreshInFlight ??= refreshMarketData(now).finally(() => {
       refreshInFlight = undefined;
     });
+    // Stale-while-revalidate: if we already have a recent scan (< 30 s old), answer instantly from it and refresh behind the scenes.
+    if (cachedCryptoOpportunities.length > 0 && now - lastFetchedAt < STALE_OK_MS) {
+      refreshInFlight.catch(() => undefined);
+      return;
+    }
     await refreshInFlight;
   }
 }
