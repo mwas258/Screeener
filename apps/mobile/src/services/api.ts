@@ -135,6 +135,8 @@ export const api = {
       body: JSON.stringify({ email, password, displayName }),
     }),
 
+  fillCheck: (body: { pair: string; buyExchangeId: string; sellExchangeId: string; capitalUsd: number; buyFeePercent: number; sellFeePercent: number }) =>
+    request<any>('/fill-check', { method: 'POST', body: JSON.stringify(body) }),
   getAuthProviders: () => request<{ google: { enabled: boolean; clientId: string } }>('/auth/providers'),
   googleLogin: (idToken: string, displayName?: string) =>
     request<{ token: string; user: any }>('/auth/google', {

@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Search, AlertCircle, RefreshCw, Bookmark, ArrowUpRight, Coins } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
+import { openInCalculator } from '../../src/navigation';
 import { adLevelFor, AD_EVERY_N } from '../../../../packages/shared/src/pricing';
 
 const CRYPTO_PAIRS = [
@@ -98,7 +99,7 @@ export default function ScannerScreen() {
           <TouchableOpacity
             key={opp.id}
             activeOpacity={0.85}
-            onPress={() => router.push(`/opportunity/${opp.id}` as any)}
+            onPress={() => openInCalculator(router, opp)}
             className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-3"
           >
             <View className="flex-row justify-between items-center mb-1">

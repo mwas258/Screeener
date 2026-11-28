@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { TrendingUp, Gift, Calculator } from 'lucide-react-native';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
+import { openInCalculator } from '../../src/navigation';
+import { ExchangeLogo } from '../../src/components/ExchangeLogo';
 import { adLevelFor, AD_EVERY_N } from '../../../../packages/shared/src/pricing';
 
 export default function HomeScreen() {
@@ -23,6 +25,8 @@ export default function HomeScreen() {
   const opportunities: any[] = (data?.opportunities as any[]) || [];
   const exchanges: any[] = ((data as any)?.exchanges || []).filter((e: any) => e.enabled);
   const total = (data as any)?.totalFound ?? opportunities.length;
+
+  const urlOf = (id?: string) => ((data as any)?.exchanges || []).find((e: any) => e.id === id)?.websiteUrl as string | undefined;
 
   const shortcuts = [
     { label: 'Scanner', sub: 'Top Spreads', Icon: TrendingUp, color: '#63A7F5', to: '/(tabs)/scanner' },
@@ -57,6 +61,7 @@ export default function HomeScreen() {
         {exchanges.length === 0 && <Text className="text-slate-400 text-xs py-3">Connecting to exchanges…</Text>}
         {exchanges.map((ex: any) => (
           <View key={ex.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 items-center" style={{ width: 104 }}>
+            <View className="mb-1.5"><ExchangeLogo name={ex.name} websiteUrl={ex.websiteUrl} size={28} /></View>
             <View className="flex-row items-center gap-1">
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ex.status === 'error' ? '#F16C75' : '#31C48D' }} />
               <Text className="text-white font-bold text-xs" numberOfLines={1}>{ex.name}</Text>
@@ -91,7 +96,7 @@ export default function HomeScreen() {
           )}
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => router.push(`/opportunity/${opp.id}` as any)}
+            onPress={() => openInCalculator(router, opp)}
             className="flex-row items-center gap-3 bg-slate-900 border border-slate-800 rounded-2xl px-3 py-3 mb-2"
           >
             <View className="w-9 h-9 rounded-full bg-slate-950 border border-slate-800 items-center justify-center">
@@ -99,9 +104,12 @@ export default function HomeScreen() {
             </View>
             <View className="flex-1">
               <Text className="text-white font-bold text-sm" numberOfLines={1}>{opp.pair}</Text>
-              <Text className="text-slate-400 text-[11px]" numberOfLines={1}>
-                {opp.buyExchange?.name} → {opp.sellExchange?.name}
-              </Text>
+              <View className="flex-row items-center gap-1">
+                <ExchangeLogo name={opp.buyExchange?.name} websiteUrl={urlOf(opp.buyExchange?.id)} size={14} />
+                <Text className="text-slate-400 text-[11px]" numberOfLines={1}>{opp.buyExchange?.name} →</Text>
+                <ExchangeLogo name={opp.sellExchange?.name} websiteUrl={urlOf(opp.sellExchange?.id)} size={14} />
+                <Text className="text-slate-400 text-[11px]" numberOfLines={1}>{opp.sellExchange?.name}</Text>
+              </View>
             </View>
             <View className="items-end">
               <Text className="text-emerald-400 font-bold text-sm">+{opp.grossSpreadPercent}%</Text>
