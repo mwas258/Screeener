@@ -12,6 +12,7 @@ import DexView from './components/DexView';
 import ExchangeLinksModal from './components/ExchangeLinksModal';
 import {
   TrendingUp,
+  LayoutDashboard,
   Calculator,
   Bookmark,
   User,
@@ -103,13 +104,22 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'mobile' | 'desktop'>('mobile');
 
   // Scanner State
-  const [opportunities, setOpportunities] = useState<CryptoArbitrageOpportunity[]>([]);
+  // Paint the last good scan immediately (then refresh in the background) so Home never starts empty.
+  const OPPS_CACHE_KEY = 'afp_opps_cache';
+  const cachedScan = (() => {
+    try {
+      const c = JSON.parse(localStorage.getItem(OPPS_CACHE_KEY) || 'null');
+      if (c && Array.isArray(c.opportunities) && Date.now() - c.at < 10 * 60 * 1000 && localStorage.getItem('afp_token')) return c;
+    } catch { /* ignore */ }
+    return null;
+  })();
+  const [opportunities, setOpportunities] = useState<CryptoArbitrageOpportunity[]>(cachedScan?.opportunities || []);
   const [loadingOpps, setLoadingOpps] = useState(false);
   const [oppsError, setOppsError] = useState<string | null>(null);
   const [freeLimit, setFreeLimit] = useState<number>(1);
   const [homeVisible, setHomeVisible] = useState<number>(40);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
-  const [totalFound, setTotalFound] = useState(0);
+  const [totalFound, setTotalFound] = useState<number>(cachedScan?.totalFound || 0);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [nextRefreshIn, setNextRefreshIn] = useState(0);
@@ -155,7 +165,7 @@ export default function App() {
     (filters.profitableOnly ? 1 : 0);
   const [minSpreadFilter, setMinSpreadFilter] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [exchangesList, setExchangesList] = useState<any[]>([]);
+  const [exchangesList, setExchangesList] = useState<any[]>(cachedScan?.exchanges || []);
 
   // Watchlist State
   const [watchlist, setWatchlist] = useState<string[]>([]);
@@ -184,6 +194,7 @@ export default function App() {
   const handleSignOut = () => {
     try {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem('afp_opps_cache');
     } catch {
       /* ignore */
     }
@@ -345,6 +356,11 @@ export default function App() {
       setTrialEndsAt(data.trialActive ? data.trialEndsAt ?? null : null);
       setLastSyncAt(Date.now());
       setOppsError(null);
+      if (pairParam === 'all') {
+        try {
+          localStorage.setItem(OPPS_CACHE_KEY, JSON.stringify({ at: Date.now(), opportunities: (data.opportunities || []).slice(0, 80), totalFound: data.totalFound, exchanges: data.exchanges || [] }));
+        } catch { /* storage full or blocked */ }
+      }
       if (data.exchanges) {
         setExchangesList(data.exchanges);
       }
@@ -642,83 +658,6 @@ export default function App() {
             {/* ----------------- TAB: HOME ----------------- */}
             {activeTab === 'home' && (
               <div className="space-y-4">
-                {/* Hero Stat Box */}
-                <div className="bg-gradient-to-br from-[color:var(--color-card-surface)] to-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-3xl p-4.5 shadow-xl relative overflow-hidden">
-                  {topArb ? (
-                    <div
-                      onClick={() => setActiveDetailOpp(topArb)}
-                      className="cursor-pointer bg-[color:var(--color-main-bg)] hover:bg-[color:var(--color-main-bg)]/80 border border-[color:var(--color-gold)]/30 hover:border-[color:var(--color-gold)]/70 rounded-2xl p-4 transition-all mt-2.5 shadow-md"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[color:var(--color-primary-text)] flex items-center gap-1.5">
-                          <Coins className="w-3.5 h-3.5 text-[color:var(--color-gold-text)]" />
-                          {topArb.pair}
-                        </span>
-                        <span className="text-xs font-bold text-[color:var(--color-positive-text)] font-mono tabular-nums bg-[color:var(--color-positive)]/15 border border-[color:var(--color-positive)]/30 px-2 py-0.5 rounded-lg">
-                          +{topArb.grossSpreadPercent}% Spread
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-[color:var(--color-border)] text-xs">
-                        <div className="bg-[color:var(--color-card-surface)] p-2.5 rounded-xl border border-[color:var(--color-border)]">
-                          <div className="text-[10px] text-[color:var(--color-secondary-text)]">Buy Low on</div>
-                          <div className="font-bold text-[color:var(--color-primary-text)]">{topArb.buyExchange.name}</div>
-                          <div className="font-mono text-[color:var(--color-positive-text)] text-xs mt-0.5 tabular-nums font-bold">
-                            ${fmtPrice(topArb.buyExchange.askPrice)}
-                          </div>
-                        </div>
-
-                        <div className="bg-[color:var(--color-card-surface)] p-2.5 rounded-xl border border-[color:var(--color-border)]">
-                          <div className="text-[10px] text-[color:var(--color-secondary-text)]">Sell High on</div>
-                          <div className="font-bold text-[color:var(--color-primary-text)]">{topArb.sellExchange.name}</div>
-                          <div className="font-mono text-[color:var(--color-positive-text)] text-xs mt-0.5 tabular-nums font-bold">
-                            ${fmtPrice(topArb.sellExchange.bidPrice)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[color:var(--color-border)] text-xs">
-                        <span className="text-[color:var(--color-secondary-text)] text-[11px]">
-                          Est. Net ROI: <strong className="text-[color:var(--color-positive-text)] font-mono tabular-nums">+{topArb.netSpreadPercent}%</strong>
-                        </span>
-                        <span className="text-[color:var(--color-gold-text)] font-bold flex items-center gap-1 text-[11px]">
-                          Calculate Net Profit <ChevronRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="py-6 text-center text-[color:var(--color-disabled-text)] text-xs">
-                      Fetching live orderbooks from every connected exchange...
-                    </div>
-                  )}
-                </div>
-
-                {/* Initial Testing Exchanges Status Strip */}
-                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-end text-xs">
-                    <button
-                      onClick={() => setIsExchangesModalOpen(true)}
-                      className="text-[color:var(--color-gold-text)] text-[11px] font-semibold hover:underline"
-                    >
-                      All exchanges →
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    {exchangesList.filter((ex: any) => ex.enabled).map((ex: any) => (
-                      <div key={ex.id} className="bg-[color:var(--color-secondary-bg)] p-2 rounded-2xl border border-[color:var(--color-border)] text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[color:var(--color-negative)]' : 'bg-[color:var(--color-positive)]'}`} />
-                          <span className="text-xs font-bold text-[color:var(--color-primary-text)] truncate">{ex.name}</span>
-                        </div>
-                        <div className="text-[10px] text-[color:var(--color-secondary-text)] font-mono mt-0.5">
-                          {ex.status === 'error' ? 'offline' : ex.lastPingMs ? `${ex.lastPingMs}ms` : 'live'}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Quick Shortcuts */}
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -759,6 +698,38 @@ export default function App() {
                     <div className="text-xs font-bold text-[color:var(--color-primary-text)]">Calculator</div>
                     <div className="text-[10px] text-[color:var(--color-secondary-text)] mt-0.5">Net Profit</div>
                   </button>
+                </div>
+
+                {/* Exchanges: swipe sideways */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-xs font-bold text-[color:var(--color-primary-text)] uppercase tracking-wider">Exchanges</span>
+                    <button
+                      onClick={() => setIsExchangesModalOpen(true)}
+                      className="text-[color:var(--color-gold-text)] text-[11px] font-semibold hover:underline"
+                    >
+                      All exchanges →
+                    </button>
+                  </div>
+                  <div
+                    className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    style={{ WebkitOverflowScrolling: 'touch' }}
+                  >
+                    {exchangesList.length === 0 && (
+                      <div className="text-[11px] text-[color:var(--color-secondary-text)] px-1 py-3">Connecting to exchanges…</div>
+                    )}
+                    {exchangesList.filter((ex: any) => ex.enabled).map((ex: any) => (
+                      <div key={ex.id} className="snap-start shrink-0 w-[104px] bg-[color:var(--color-card-surface)] p-2.5 rounded-2xl border border-[color:var(--color-border)] text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <span className={`w-1.5 h-1.5 rounded-full ${ex.status === 'error' ? 'bg-[color:var(--color-negative)]' : 'bg-[color:var(--color-positive)]'}`} />
+                          <span className="text-xs font-bold text-[color:var(--color-primary-text)] truncate">{ex.name}</span>
+                        </div>
+                        <div className="text-[10px] text-[color:var(--color-secondary-text)] font-mono mt-0.5">
+                          {ex.status === 'error' ? 'offline' : ex.lastPingMs ? `${ex.lastPingMs}ms` : 'live'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Live feed: every spread, scrolling */}
@@ -2286,18 +2257,17 @@ export default function App() {
             className="fixed inset-x-0 z-30 px-4 pointer-events-none transition-transform duration-300 ease-out"
             style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', transform: navVisible ? 'translateY(0)' : 'translateY(160%)' }}
           >
-            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[color:var(--color-gold)] rounded-full grid grid-cols-6 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
+            <nav className="pointer-events-auto mx-auto max-w-[390px] bg-[color:var(--color-gold)] rounded-full grid grid-cols-5 py-1.5 px-2 shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-black/10">
               {[
-                { id: 'home', label: 'Home', icon: Zap },
-                { id: 'scanner', label: 'Scanner', icon: ArrowRightLeft },
-                { id: 'saved', label: 'Saved', icon: Bookmark },
+                { id: 'home', label: 'Home', icon: LayoutDashboard },
                 { id: 'markets', label: 'Markets', icon: TrendingUp },
                 { id: 'chat', label: 'Chat Room', icon: MessageSquare },
+                { id: 'saved', label: 'Saved', icon: Bookmark },
                 { id: 'profile', label: 'Profile', icon: User },
               ].map(tab => {
                 const Icon = tab.icon;
                 const isActive =
-                  (tab.id === 'home' && (activeTab === 'home' || activeTab === 'calculator' || activeTab === 'airdrops')) ||
+                  (tab.id === 'home' && (activeTab === 'home' || activeTab === 'scanner' || activeTab === 'calculator' || activeTab === 'airdrops')) ||
                   activeTab === tab.id;
                 const badge = tab.id === 'saved' ? watchlist.length : 0;
                 return (
