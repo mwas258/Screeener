@@ -22,6 +22,7 @@ import {
   scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
+import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
 import {
   SUBSCRIPTION_PLANS,
   getAuthoritativePlanPrice,
@@ -750,6 +751,29 @@ app.post('/api/calculations', (req, res) => {
   });
 
   res.json(result);
+});
+
+// Customer support form (public; signed-in users are linked automatically)
+const supportLimiter = new Map<string, number[]>();
+app.get('/api/support/categories', (_req, res) => res.json({ categories: SUPPORT_CATEGORIES, available: supportConfigured() }));
+app.post('/api/support', optionalAuthMiddleware, async (req, res) => {
+  const ip = String(req.ip || 'x');
+  const now = Date.now();
+  const recent = (supportLimiter.get(ip) || []).filter(t => now - t < 3600_000);
+  if (recent.length >= 5) return res.status(429).json({ error: 'You have sent several messages already. Please wait an hour or reply to our earlier email.' });
+  const parsed = supportSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Please check the form.' });
+  if (parsed.data.website) return res.status(201).json({ ok: true, id: 'T-OK' }); // bots: pretend success, store nothing
+  recent.push(now);
+  supportLimiter.set(ip, recent);
+  try {
+    const user: StoredUser | undefined = (req as any).user;
+    const { id } = await createSupportTicket(parsed.data, user?.id);
+    res.status(201).json({ ok: true, id });
+  } catch (err: any) {
+    console.error('support ticket failed:', err?.message);
+    res.status(503).json({ error: 'We could not send your message right now. Please try again in a few minutes.' });
+  }
 });
 
 // Order-book liquidity check for a trade size (public, read-only market data)
