@@ -21,6 +21,11 @@ import {
   pingExchange,
   scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
+import { getEngine, dashboard as fastDashboard, saveConnection as fastSaveConnection, testConnection as fastTestConnection, removeConnection as fastRemoveConnection, fastStatusFlags } from './apps/api/src/services/fast/runtime.js';
+import { EngineError } from './apps/api/src/services/fast/engine.js';
+import { getStore as getFastStore } from './apps/api/src/services/fast/store.js';
+import { validateSettings, SettingsError } from './apps/api/src/services/fast/settings.js';
+import { InvalidTransitionError } from './apps/api/src/services/fast/state-machine.js';
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
 import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
 import {
@@ -837,6 +842,92 @@ app.post('/api/support', optionalAuthMiddleware, async (req, res) => {
     res.status(503).json({ error: 'We could not send your message right now. Please try again in a few minutes.' });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Screener Fast: owner-only, execution-only console. Every route needs an administrator account.
+// Mutations require a JSON body (a cross-site form post cannot send one) and the session cookie is SameSite=Lax.
+// ---------------------------------------------------------------------------
+const fastHits = new Map<string, number[]>();
+function fastGuard(req: Request, res: Response, next: NextFunction) {
+  adminMiddleware(req, res, () => {
+    const user: StoredUser = (req as any).user;
+    const now = Date.now();
+    const recent = (fastHits.get(user.id) || []).filter(t => now - t < 60_000);
+    if (recent.length >= 60) return res.status(429).json({ error: 'Too many requests. Wait a minute.' });
+    recent.push(now); fastHits.set(user.id, recent);
+    if (req.method !== 'GET' && !req.is('application/json')) return res.status(415).json({ error: 'JSON body required' });
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+}
+function fastError(res: Response, err: any) {
+  if (err instanceof EngineError) return res.status(err.status).json({ error: err.message });
+  if (err instanceof SettingsError) return res.status(400).json({ error: err.message });
+  if (err instanceof InvalidTransitionError) return res.status(409).json({ error: err.message });
+  return sendServerError(res, err);
+}
+const fastUid = (req: Request) => ((req as any).user as StoredUser).id;
+const fastMode = (v: unknown): 'paper' | 'live' => (v === 'live' ? 'live' : 'paper');
+
+app.get('/api/fast/state', fastGuard, wrap(async (req, res) => {
+  try { res.json(await fastDashboard(fastUid(req), fastMode(req.query.mode))); } catch (e) { fastError(res, e); }
+}));
+app.put('/api/fast/settings', fastGuard, wrap(async (req, res) => {
+  try {
+    const store = getFastStore();
+    const next = validateSettings(req.body, await store.getSettings(fastUid(req)));
+    await store.saveSettings(fastUid(req), next);
+    res.json({ settings: next });
+  } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/connections', fastGuard, wrap(async (req, res) => {
+  try {
+    const b = req.body || {};
+    const connection = await fastSaveConnection(fastUid(req), {
+      exchange: String(b.exchange || ''), apiKey: String(b.apiKey || ''), secret: String(b.secret || ''),
+      password: b.password ? String(b.password) : undefined, withdrawAttested: b.withdrawAttested === true,
+    });
+    res.status(201).json({ connection });
+  } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/connections/:exchange/test', fastGuard, wrap(async (req, res) => {
+  try { res.json({ connection: await fastTestConnection(fastUid(req), req.params.exchange) }); } catch (e) { fastError(res, e); }
+}));
+app.delete('/api/fast/connections/:exchange', fastGuard, wrap(async (req, res) => {
+  try { await fastRemoveConnection(fastUid(req), req.params.exchange); res.json({ ok: true }); } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/requests', fastGuard, wrap(async (req, res) => {
+  try {
+    const b = req.body || {};
+    const out = await getEngine().request(fastUid(req), {
+      pair: String(b.pair || ''), buyExchange: String(b.buyExchange || ''), sellExchange: String(b.sellExchange || ''),
+      investment: Number(b.investment), idempotencyKey: String(b.idempotencyKey || ''), mode: fastMode(b.mode),
+    });
+    res.status(201).json(out);
+  } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/requests/:id/refresh', fastGuard, wrap(async (req, res) => {
+  try { res.json(await getEngine().refresh(fastUid(req), req.params.id)); } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/requests/:id/confirm', fastGuard, wrap(async (req, res) => {
+  try { res.json({ execution: await getEngine().confirm(fastUid(req), req.params.id, String(req.body?.token || '')) }); } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/requests/:id/cancel', fastGuard, wrap(async (req, res) => {
+  try { res.json({ execution: await getEngine().cancel(fastUid(req), req.params.id) }); } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/requests/:id/reconcile', fastGuard, wrap(async (req, res) => {
+  try { res.json({ execution: await getEngine().reconcile(fastUid(req), req.params.id) }); } catch (e) { fastError(res, e); }
+}));
+app.get('/api/fast/executions', fastGuard, wrap(async (req, res) => {
+  try { res.json({ executions: await getEngine().history(fastUid(req), 50) }); } catch (e) { fastError(res, e); }
+}));
+app.get('/api/fast/executions/:id', fastGuard, wrap(async (req, res) => {
+  try { res.json({ execution: await getEngine().get(fastUid(req), req.params.id) }); } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/stop', fastGuard, wrap(async (req, res) => {
+  try { res.json(await getEngine().emergencyStop(fastUid(req), req.body?.stopped !== false)); } catch (e) { fastError(res, e); }
+}));
+void fastStatusFlags;
 
 // Order-book liquidity check for a trade size (public, read-only market data)
 const fillCheckLimiter = new Map<string, number[]>();

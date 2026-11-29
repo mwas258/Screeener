@@ -67,6 +67,7 @@ import { adLevelFor, AD_EVERY_N } from '../packages/shared/src/pricing';
 const TestRunnerModal = lazy(() => import('./components/TestRunnerModal').then((m) => ({ default: m.TestRunnerModal })));
 const AirdropsView = lazy(() => import('./components/AirdropsView').then((m) => ({ default: m.AirdropsView })));
 const DailyRewardsModal = lazy(() => import('./components/DailyRewardsModal').then((m) => ({ default: m.DailyRewardsModal })));
+const ScreenerFastView = lazy(() => import('./components/ScreenerFastView').then((m) => ({ default: m.ScreenerFastView })));
 const DailyRewardsScreen = lazy(() => import('./components/DailyRewardsScreen').then((m) => ({ default: m.DailyRewardsScreen })));
 // Warm the lazy chunks once the browser is idle so opening them later doesn't flash a loader.
 if (typeof window !== 'undefined') {
@@ -79,7 +80,7 @@ if (typeof window !== 'undefined') {
   (window as any).requestIdleCallback ? (window as any).requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 3000);
 }
 
-type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'markets' | 'chat' | 'profile';
+type TabType = 'fast' | 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'markets' | 'chat' | 'profile';
 
 // Always-visible chips; every other USDT market the server finds on 2+ exchanges is added automatically.
 const MAJOR_CRYPTO_PAIRS = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT', 'BNB/USDT', 'DOGE/USDT'];
@@ -1940,6 +1941,20 @@ export default function App() {
                         <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                       </button>
 
+                      {/* Screener Fast (owner only) */}
+                      {userProfile?.role === 'admin' && (
+                        <button
+                          onClick={() => setActiveTab('fast')}
+                          className="w-full p-3.5 flex items-center justify-between hover:bg-[color:var(--color-elevated-surface)] transition-colors text-left border-b border-[color:var(--color-border)]"
+                        >
+                          <div className="flex items-center gap-2.5 text-[color:var(--color-primary-text)]">
+                            <Zap className="w-4 h-4 text-[color:var(--color-gold-text)]" />
+                            <span>Screener Fast</span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
+                        </button>
+                      )}
+
                       {/* Contact Support */}
                       <button
                         onClick={() => setActiveProfileDialog('support')}
@@ -2221,6 +2236,9 @@ export default function App() {
 
             {/* ----------------- TAB: MARKETS ----------------- */}
             {activeTab === 'markets' && <MarketsView />}
+            {activeTab === 'fast' && userProfile?.role === 'admin' && (
+              <ScreenerFastView token={token} opportunities={opportunities as any} onBack={() => setActiveTab('profile')} />
+            )}
 
             {/* ----------------- TAB: CHAT ROOM ----------------- */}
             {activeTab === 'chat' && (
