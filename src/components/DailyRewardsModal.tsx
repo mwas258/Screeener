@@ -262,7 +262,7 @@ export const DailyRewardsModal: React.FC<DailyRewardsModalProps> = ({
               <p className="text-xs text-[color:var(--color-secondary-text)]">Claim daily rewards, streaks &amp; promotional tasks</p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-[color:var(--color-elevated-surface)] hover:bg-[color:var(--color-border)] flex items-center justify-center text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)] transition-colors"
           >
