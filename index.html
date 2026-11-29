@@ -4,20 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script>
-      // Runs before first paint so the page never flashes the wrong theme.
-      (function () {
-        try {
-          var pref = localStorage.getItem('af-theme');
-          if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'system';
-          var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var t = dark ? 'dark' : 'light';
-          var r = document.documentElement;
-          r.setAttribute('data-theme', t);
-          r.style.colorScheme = t;
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <meta name="theme-color" content="#FFC107" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

@@ -1,6 +1,6 @@
 // Minimal service worker: makes the site installable and shows the cached app shell when offline.
 // Live data (/api/*) is never cached, so prices and account data are always fresh.
-const CACHE = 'afp-shell-v1';
+const CACHE = 'afp-shell-v2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
 });
