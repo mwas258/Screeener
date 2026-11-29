@@ -204,7 +204,7 @@ export interface InAppNotification {
   opportunityId?: string;
   isRead: boolean;
   createdAt: string;
-  type: 'opportunity' | 'stale_warning' | 'subscription' | 'system';
+  type: 'opportunity' | 'stale_warning' | 'subscription' | 'system' | 'airdrop';
 }
 
 export interface UserProfile {
@@ -323,6 +323,10 @@ export interface AirdropOpportunity {
   lastVerifiedAt: string;
   verificationSource: string;
   securityWarnings: string[];
+  logoUrl?: string;
+  isLive?: boolean; // fetched from a live public source rather than curated
+  isNew?: boolean; // first seen within the last 7 days
+  firstSeenAt?: string;
   userTracking?: UserAirdropTracking;
 }
 
