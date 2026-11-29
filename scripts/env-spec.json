@@ -15,6 +15,8 @@
     "APPLE_REDIRECT_URI": "Apple sign-in HTTPS redirect",
     "NOWPAYMENTS_API_KEY": "Crypto payments (nowpayments.io)",
     "NOWPAYMENTS_IPN_SECRET": "Crypto payments webhook signing secret",
+    "SCREENER_FAST_ENC_KEY": "Screener Fast: 64 hex characters used to encrypt exchange API keys (generate once, never change)",
+    "SCREENER_FAST_LIVE": "Screener Fast: set to true ONLY when you want real-money execution (default off = paper trading)",
     "PAYHERO_AUTH_TOKEN": "M-Pesa via PayHero: Basic auth token from your PayHero account",
     "PAYHERO_CHANNEL_ID": "M-Pesa via PayHero: your payment channel ID",
     "PAYHERO_CALLBACK_SECRET": "M-Pesa callback shared secret (required if M-Pesa is on)",
