@@ -152,7 +152,7 @@ export default function SubscriptionScreen() {
             <Smartphone color="#10b981" size={18} />
             <View>
               <Text className="text-white font-bold text-xs">M-Pesa Kenya</Text>
-              <Text className="text-slate-400 text-[10px]">Buy Goods Till (STK)</Text>
+              <Text className="text-slate-400 text-[10px]">STK push to your phone</Text>
             </View>
           </TouchableOpacity>
 

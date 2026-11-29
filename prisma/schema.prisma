@@ -111,7 +111,7 @@ model PaymentAttempt {
   exchangeRateUsdToKes    Float         @default(130.0)
   paymentMethod           PaymentMethod
   merchantTransactionId   String        @unique
-  providerReference       String?       @unique // e.g., Daraja CheckoutRequestID or Wise Transfer ID
+  providerReference       String?       @unique // e.g., PayHero CheckoutRequestID or Wise Transfer ID
   providerReceiptNumber   String?       @unique // e.g., Safaricom M-Pesa receipt "QGH891XYZ"
   status                  PaymentStatus @default(INITIATED)
   statusReason            String?

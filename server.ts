@@ -67,10 +67,9 @@ import {
 } from './apps/api/src/services/odds-service.js';
 import {
   initiateMpesaPayment,
-  handleDarajaCallback,
+  handleMpesaCallback,
   simulateMpesaPinAuthorization,
   paymentAttemptsStore,
-  darajaConfig,
   isMpesaLive,
   isPaymentSimulationAllowed,
   getPaymentStatusForUser,
@@ -344,7 +343,8 @@ app.get('/api/health', wrap(async (req, res) => {
     },
     services: {
       oddsProvider: providerConfig.status,
-      mpesaTill: darajaConfig.shortCodeOrTill,
+      mpesaProvider: 'payhero',
+      mpesaConfigured: isMpesaLive(),
       wiseEnabled: wiseConfig.isLiveConfigured,
     },
   });
@@ -862,7 +862,7 @@ app.get('/api/subscriptions', (req, res) => {
 });
 
 // -------------------------------------------------------------
-// 7. Real Safaricom Daraja M-Pesa Integration
+// 7. M-Pesa via PayHero
 // -------------------------------------------------------------
 app.post('/api/payments/mpesa/initiate', authMiddleware, async (req, res) => {
   const user: StoredUser = (req as any).user;
@@ -892,7 +892,6 @@ app.get('/api/payments/config', (req, res) => {
     simulationAvailable: isPaymentSimulationAllowed(),
     wiseConfigured: Boolean(wiseConfig.merchantIban),
     cryptoConfigured: cryptoConfig.isConfigured,
-    till: darajaConfig.shortCodeOrTill,
   });
 });
 
@@ -904,10 +903,9 @@ app.get('/api/payments/:ref/status', authMiddleware, wrap(async (req, res) => {
   res.json({ payment: status, subscription: user.subscription });
 }));
 
-// Safaricom Daraja Webhook Callback
-// Safaricom does not sign callbacks, so the callback URL registered with Daraja carries DARAJA_CALLBACK_SECRET.
+// PayHero webhook callback. PayHero does not sign callbacks, so the callback URL carries PAYHERO_CALLBACK_SECRET.
 app.post('/api/payments/mpesa/callback', wrap(async (req, res) => {
-  const expected = process.env.DARAJA_CALLBACK_SECRET || '';
+  const expected = process.env.PAYHERO_CALLBACK_SECRET || '';
   const given = typeof req.query.secret === 'string' ? req.query.secret : '';
   const a = Buffer.from(given);
   const b = Buffer.from(expected);
@@ -916,7 +914,7 @@ app.post('/api/payments/mpesa/callback', wrap(async (req, res) => {
     return res.status(403).json({ ResultCode: 1, ResultDesc: 'Forbidden' });
   }
   // If storing the result fails, wrap() answers 5xx so the callback is not silently dropped.
-  await handleDarajaCallback(req.body);
+  await handleMpesaCallback(req.body);
   res.status(200).json({ ResultCode: 0, ResultDesc: 'Callback received successfully' });
 }));
 

@@ -58,12 +58,12 @@ All canonical pricing is enforced on the server:
 
 ---
 
-## 4. Safaricom Daraja M-Pesa Buy Goods Till Integration
+## 4. M-Pesa via PayHero
 
-* **Merchant Type**: Buy Goods Till
+* **Provider**: [PayHero](https://payhero.co.ke) STK push (`POST /api/v2/payments`).
 * **Currency**: Kenyan Shillings (KES), calculated transparently using `$1 = 130 KES`.
-* **STK Push**: Dispatched via `CustomerBuyGoodsOnline` or Lipa Na M-Pesa Online with PassKey and Till Number.
-* **Callback Handler**: `/api/payments/mpesa/callback` with idempotency protection.
+* **Env**: `PAYHERO_AUTH_TOKEN`, `PAYHERO_CHANNEL_ID`, `PAYHERO_CALLBACK_SECRET`, `APP_URL`.
+* **Callback Handler**: `/api/payments/mpesa/callback` (secret in URL, success re-verified with PayHero's transaction-status API, idempotent).
 
 ---
 
@@ -99,7 +99,7 @@ The repo ships a Vercel setup: the Vite app is served statically and the Express
 1. Run `supabase/migrations/001_users_and_payments.sql`, then `002_user_state.sql` (daily rewards, airdrop tracking, alerts and notifications), then `003_account_deletion.sql` (account deletion), `004_daily_seen.sql` (free-trial daily cap), then `005_chat.sql` (chat room), in the Supabase SQL editor.
 2. In Vercel > Project > Settings > Environment Variables add (Production + Preview):
    - `JWT_SECRET` (long random string), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (service_role key, not anon)
-   - Optional: `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI`, `ADMIN_EMAILS`, `APP_URL`, `DARAJA_*`, `WISE_*`
+   - Optional: `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI`, `ADMIN_EMAILS`, `APP_URL`, `PAYHERO_*`, `WISE_*`
 3. Framework preset: Vite (build `npm run build`, output `dist`). Redeploy.
 4. Open `https://<your-site>/api/health`: it should return `ok` with `database` and `auth` healthy. If not, `configProblems` lists exactly what is missing.
 
