@@ -1,0 +1,7 @@
+# Arbitrage Finder
+
+> Real-time crypto cross-exchange arbitrage scanner, profit calculator with liquidity checks, and airdrops tracker.
+
+- [Help](https://screeneri.vercel.app/help.html)
+- [Contact support](https://screeneri.vercel.app/contact.html)
+- [Privacy](https://screeneri.vercel.app/privacy.html)

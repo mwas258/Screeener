@@ -331,7 +331,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               <ShieldAlert className="w-4 h-4 text-[color:var(--color-gold-text)]" />
               Security Shield
             </button>
-            <button
+            <button aria-label="Refresh Airdrops"
               onClick={fetchAirdropsData}
               disabled={loading}
               className="p-2 rounded-xl bg-[color:var(--color-elevated-surface)] hover:bg-[color:var(--color-border)] text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)] border border-[color:var(--color-border)] transition"

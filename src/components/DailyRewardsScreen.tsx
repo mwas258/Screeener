@@ -288,7 +288,7 @@ export const DailyRewardsScreen: React.FC<DailyRewardsScreenProps> = ({
           </div>
         </div>
 
-        <button
+        <button aria-label="Refresh Rewards"
           onClick={fetchSummary}
           disabled={loading}
           className="p-1.5 text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)] transition-colors"

@@ -5,7 +5,7 @@
  */
 
 import MarketsView from './components/MarketsView';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import TriangularView from './components/TriangularView';
 import DexView from './components/DexView';
@@ -59,15 +59,25 @@ import {
   UserProfile,
 } from './types';
 import { calculateCryptoArbitrage } from '../packages/shared/src/arbitrage';
-import { SubscriptionModal } from './components/SubscriptionModal';
+const SubscriptionModal = lazy(() => import('./components/SubscriptionModal').then((m) => ({ default: m.SubscriptionModal })));
 import { AdSlot } from './components/AdSlot';
 import { ThemeSelector } from './theme-context';
 import { ExchangeLogo } from './components/ExchangeLogo';
 import { adLevelFor, AD_EVERY_N } from '../packages/shared/src/pricing';
-import { TestRunnerModal } from './components/TestRunnerModal';
-import { AirdropsView } from './components/AirdropsView';
-import { DailyRewardsModal } from './components/DailyRewardsModal';
-import { DailyRewardsScreen } from './components/DailyRewardsScreen';
+const TestRunnerModal = lazy(() => import('./components/TestRunnerModal').then((m) => ({ default: m.TestRunnerModal })));
+const AirdropsView = lazy(() => import('./components/AirdropsView').then((m) => ({ default: m.AirdropsView })));
+const DailyRewardsModal = lazy(() => import('./components/DailyRewardsModal').then((m) => ({ default: m.DailyRewardsModal })));
+const DailyRewardsScreen = lazy(() => import('./components/DailyRewardsScreen').then((m) => ({ default: m.DailyRewardsScreen })));
+// Warm the lazy chunks once the browser is idle so opening them later doesn't flash a loader.
+if (typeof window !== 'undefined') {
+  const warm = () => {
+    import('./components/SubscriptionModal');
+    import('./components/AirdropsView');
+    import('./components/DailyRewardsScreen');
+    import('./components/DailyRewardsModal');
+  };
+  (window as any).requestIdleCallback ? (window as any).requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 3000);
+}
 
 type TabType = 'home' | 'scanner' | 'airdrops' | 'calculator' | 'saved' | 'markets' | 'chat' | 'profile';
 
@@ -618,6 +628,7 @@ export default function App() {
   }
 
   return (
+    <Suspense fallback={<div role="status" aria-live="polite" className="p-6 text-center text-sm text-[color:var(--color-secondary-text)]">Loading…</div>}>
     <div className="min-h-screen bg-[color:var(--color-main-bg)] text-[color:var(--color-primary-text)] flex flex-col font-sans selection:bg-[color:var(--color-gold)]/20 selection:text-[color:var(--color-gold-text)]">
       {/* Top bar: centered brand */}
       <header className="sticky top-0 z-40 bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] rounded-b-[28px] px-4 md:px-8 py-3.5 flex items-center justify-center gap-2.5">
@@ -2888,5 +2899,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </Suspense>
   );
 }
