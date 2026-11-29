@@ -271,15 +271,20 @@ async function userStateMiddleware(req: Request, res: Response, next: NextFuncti
   try {
     snapshot = await hydrateUserState(user.id);
   } catch (err) {
-    return sendServerError(res, err);
+    // Saved-state table missing/unreachable: keep rewards, airdrops etc. working from memory instead of failing
+    // every request. Progress may reset on a server restart until the database setup SQL has been run.
+    console.error('[user-state] load failed, running without persistence:', (err as Error).message);
+    res.setHeader('X-State-Persistence', 'degraded');
+    return next();
   }
   const originalJson = res.json.bind(res);
   (res as any).json = (body: unknown) => {
     persistUserState(user.id, snapshot).then(
       () => originalJson(body),
       err => {
+        console.error('[user-state] save failed:', (err as Error).message);
         (res as any).json = originalJson;
-        sendServerError(res, err);
+        originalJson(body);
       }
     );
     return res;

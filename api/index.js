@@ -4937,15 +4937,18 @@ async function userStateMiddleware(req, res, next) {
   try {
     snapshot = await hydrateUserState(user.id);
   } catch (err) {
-    return sendServerError(res, err);
+    console.error("[user-state] load failed, running without persistence:", err.message);
+    res.setHeader("X-State-Persistence", "degraded");
+    return next();
   }
   const originalJson = res.json.bind(res);
   res.json = (body) => {
     persistUserState(user.id, snapshot).then(
       () => originalJson(body),
       (err) => {
+        console.error("[user-state] save failed:", err.message);
         res.json = originalJson;
-        sendServerError(res, err);
+        originalJson(body);
       }
     );
     return res;
