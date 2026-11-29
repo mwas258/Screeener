@@ -192,6 +192,16 @@ export default function App() {
     }
   });
 
+  // Remember the user: if the stored token is gone but the secure session cookie is still valid, sign back in.
+  useEffect(() => {
+    if (token) return;
+    fetch('/api/auth/session')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.token && d?.user) handleAuthenticated({ token: d.token, user: d.user }); })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleAuthenticated = ({ token: newToken, user }: AuthenticatedPayload) => {
     try {
       localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
@@ -203,6 +213,7 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     try {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem('afp_opps_cache');

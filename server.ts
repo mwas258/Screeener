@@ -222,13 +222,43 @@ const wrap =
     Promise.resolve(fn(req, res, next)).catch(err => sendServerError(res, err));
 
 // Helper to extract authenticated user from Bearer header
+// Session cookie: HttpOnly so scripts can't read it, Secure on HTTPS, SameSite=Lax so other sites can't trigger actions.
+// It lets the site remember a signed-in user even when the browser clears localStorage.
+const SESSION_COOKIE = 'af_session';
+const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+function readCookie(req: Request, name: string): string {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return '';
+}
+function requestToken(req: Request): string {
+  const h = req.headers.authorization;
+  if (h && h.startsWith('Bearer ')) return h.substring(7);
+  return readCookie(req, SESSION_COOKIE);
+}
+function setSessionCookie(res: Response, token: string) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.append('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${SESSION_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`);
+}
+function clearSessionCookie(res: Response) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.append('Set-Cookie', `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`);
+}
+function issueSession(res: Response, user: StoredUser): string {
+  const token = generateToken(user);
+  setSessionCookie(res, token);
+  return token;
+}
+
 async function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const token = requestToken(req);
+  if (!token) {
     return res.status(401).json({ error: 'Unauthorized: Missing or invalid token' });
   }
 
-  const token = authHeader.substring(7);
   const payload = verifyToken(token);
   if (!payload) {
     return res.status(401).json({ error: 'Unauthorized: Session expired or invalid' });
@@ -250,9 +280,9 @@ async function authMiddleware(req: Request, res: Response, next: NextFunction) {
 
 // Optional auth helper (for public scanner with tier personalization)
 async function optionalAuthMiddleware(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const payload = verifyToken(authHeader.substring(7));
+  const optToken = requestToken(req);
+  if (optToken) {
+    const payload = verifyToken(optToken);
     if (payload) {
       try {
         const user = await getUserById(payload.userId);
@@ -423,7 +453,7 @@ app.post('/api/auth/register', requireConfigured, authRateLimit, wrap(async (req
     throw err;
   }
 
-  res.status(201).json({ token: generateToken(newUser), user: toPublicUser(newUser) });
+  res.status(201).json({ token: issueSession(res, newUser), user: toPublicUser(newUser) });
 }));
 
 app.post('/api/auth/login', requireConfigured, authRateLimit, wrap(async (req, res) => {
@@ -448,7 +478,7 @@ app.post('/api/auth/login', requireConfigured, authRateLimit, wrap(async (req, r
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
-  res.json({ token: generateToken(user), user: toPublicUser(user) });
+  res.json({ token: issueSession(res, user), user: toPublicUser(user) });
 }));
 
 // Delete my account (Google Play policy). Password accounts must confirm with their password; social-only accounts
@@ -480,7 +510,7 @@ async function handleSocialLogin(provider: SocialProvider, req: Request, res: Re
   try {
     const profile = await verifySocialIdToken(provider, parsed.data.idToken);
     const { user, isNew } = await findOrCreateSocialUser(profile, parsed.data.displayName);
-    res.status(isNew ? 201 : 200).json({ token: generateToken(user), user: toPublicUser(user), isNew });
+    res.status(isNew ? 201 : 200).json({ token: issueSession(res, user), user: toPublicUser(user), isNew });
   } catch (err: any) {
     if (err instanceof DbError) return sendServerError(res, err);
     const notConfigured = /not configured/.test(err?.message || '');
@@ -490,6 +520,17 @@ async function handleSocialLogin(provider: SocialProvider, req: Request, res: Re
 
 app.post('/api/auth/google', requireConfigured, authRateLimit, (req, res) => handleSocialLogin('google', req, res));
 app.post('/api/auth/apple', requireConfigured, authRateLimit, (req, res) => handleSocialLogin('apple', req, res));
+
+app.post('/api/auth/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+// Restores a session from the cookie when the browser has lost its stored token.
+app.get('/api/auth/session', authMiddleware, (req, res) => {
+  const user: StoredUser = (req as any).user;
+  res.json({ token: requestToken(req), user: { ...toPublicUser(user), savedCount: user.savedOpportunities.length } });
+});
 
 app.get('/api/auth/me', authMiddleware, (req, res) => {
   const user: StoredUser = (req as any).user;
