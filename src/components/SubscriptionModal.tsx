@@ -365,7 +365,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     <PhoneIcon className="w-4 h-4 text-[color:var(--color-gold-text)] shrink-0" />
                     <div>
                       <div className="text-xs font-bold">M-Pesa Kenya</div>
-                      <div className="text-[10px] text-[color:var(--color-secondary-text)]">Till {till || "…"} (STK)</div>
+                      <div className="text-[10px] text-[color:var(--color-secondary-text)]">STK push to your phone</div>
                     </div>
                   </button>
 
@@ -408,7 +408,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 <div className="bg-[color:var(--color-secondary-bg)] p-3.5 rounded-2xl border border-[color:var(--color-border)] space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[color:var(--color-secondary-text)]">Safaricom Phone Number:</span>
-                    <span className="text-[color:var(--color-positive-text)] font-mono text-[11px]">Authorized Buy Goods Till</span>
+                    <span className="text-[color:var(--color-positive-text)] font-mono text-[11px]">Paid via PayHero</span>
                   </div>
                   <input
                     type="tel"
@@ -445,7 +445,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   </p>
                   <div className="text-[11px] font-mono text-[color:var(--color-secondary-text)] bg-[color:var(--color-main-bg)] p-2 rounded-xl border border-[color:var(--color-border)]">
                     <div>Reference: {activePaymentAttempt.providerReference}</div>
-                    <div>Buy Goods Till: {till}</div>
                     <div>Amount: KSh {activePaymentAttempt.chargedAmount.toLocaleString()}</div>
                   </div>
 
@@ -463,7 +462,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                   {simulationAvailable && isSimulated && (
                   <div className="pt-2 border-t border-[color:var(--color-border)]">
                     <div className="text-[10px] text-[color:var(--color-disabled-text)] mb-2">
-                      Developer verification simulation (triggers Daraja Callback with ResultCode 0):
+                      Developer verification simulation (simulates a successful payment callback):
                     </div>
                     <div className="flex gap-2">
                       <button
