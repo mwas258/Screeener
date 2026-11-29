@@ -92,6 +92,7 @@ import {
   getSecurityChecklist,
   calculateAirdropScore,
 } from './apps/api/src/services/airdrop-service.js';
+import { refreshLiveAirdrops, getLiveAirdrops, liveFetchedAt } from './apps/api/src/services/airdrop-live-service.js';
 import {
   getUserRewardsSummary,
   claimDailyCheckIn,
@@ -1039,8 +1040,35 @@ app.delete('/api/alerts/:id', authMiddleware, (req, res) => {
   res.json({ success: true });
 });
 
+// Airdrop reminders: no scheduler exists, so they are generated whenever the user
+// opens notifications or airdrops. Each reminder has a stable id so it appears once.
+function syncAirdropNotifications(userId: string) {
+  try {
+    const list = notificationsStore.get(userId) || [];
+    const have = new Set(list.map(n => n.id));
+    const added: InAppNotification[] = [];
+    const week = new Date().toISOString().slice(0, 10).slice(0, 7) + '-w' + Math.floor(new Date().getUTCDate() / 7);
+    const push = (id: string, title: string, message: string, opportunityId: string) => {
+      if (have.has(id)) return;
+      have.add(id);
+      added.push({ id, userId, title, message, opportunityId, isRead: false, createdAt: new Date().toISOString(), type: 'airdrop' });
+    };
+    for (const a of getAirdrops(userId)) {
+      const t = a.userTracking;
+      if (t && (t.status === 'active' || t.status === 'bookmarked')) {
+        if (a.isExpiringSoon) push(`airdrop-ending-${a.id}-${week}`, `${a.name}: ending soon`, `You are tracking ${a.name}. Deadline: ${a.deadline}. Finish your remaining tasks.`, a.id);
+        if (t.reminderDate && new Date(t.reminderDate).getTime() <= Date.now() + 86400_000) push(`airdrop-remind-${a.id}-${t.reminderDate}`, `Reminder: ${a.name}`, `Your reminder for ${a.name} is due.`, a.id);
+      }
+    }
+    getLiveAirdrops().filter(a => a.isNew).slice(0, 3).forEach(a =>
+      push(`airdrop-new-${a.id}`, `New airdrop candidate: ${a.name}`, `${a.name} appeared on the watch-list (unconfirmed, no token yet).`, a.id));
+    if (added.length) notificationsStore.set(userId, [...added, ...list].slice(0, 100));
+  } catch (e) { console.warn('[airdrops] reminder sync failed', (e as Error).message); }
+}
+
 app.get('/api/notifications', authMiddleware, (req, res) => {
   const user: StoredUser = (req as any).user;
+  syncAirdropNotifications(user.id);
   const notifications = notificationsStore.get(user.id) || [
     {
       id: 'notif_welcome',
@@ -1058,7 +1086,7 @@ app.get('/api/notifications', authMiddleware, (req, res) => {
 // -------------------------------------------------------------
 // 9.5 Airdrops & Upcoming Waves Endpoints
 // -------------------------------------------------------------
-app.get('/api/airdrops', optionalAuthMiddleware, (req, res) => {
+app.get('/api/airdrops', optionalAuthMiddleware, async (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
   const userId = user?.id || '__anonymous__'; // read-only browsing: no per-user state is created
 
@@ -1068,6 +1096,11 @@ app.get('/api/airdrops', optionalAuthMiddleware, (req, res) => {
   const search = req.query.search as string | undefined;
   const statusFilter = req.query.statusFilter as string | undefined;
   const isExpiringSoon = req.query.isExpiringSoon === 'true';
+
+  // Wait briefly for first load only; afterwards refresh happens in the background.
+  const refreshing = refreshLiveAirdrops();
+  if (!getLiveAirdrops().length) await Promise.race([refreshing, new Promise(r => setTimeout(r, 4000))]);
+  if (user) syncAirdropNotifications(user.id);
 
   const airdrops = getAirdrops(userId, {
     category,
@@ -1081,7 +1114,10 @@ app.get('/api/airdrops', optionalAuthMiddleware, (req, res) => {
   res.json({
     airdrops,
     total: airdrops.length,
+    liveCount: getLiveAirdrops().length,
+    liveUpdatedAt: liveFetchedAt(),
     activeSources: [
+      ...(getLiveAirdrops().length ? ['DeFiLlama public protocol data (live, unconfirmed candidates)'] : []),
       'Official Monad Foundation & Devnet Documentation',
       'Berachain Foundation bArtio Portal',
       'Story Foundation Odyssey Testnet Releases',
@@ -1115,7 +1151,8 @@ app.get('/api/airdrops/user/portfolio', authMiddleware, (req, res) => {
   res.json({ portfolio });
 });
 
-app.get('/api/airdrops/:id', optionalAuthMiddleware, (req, res) => {
+app.get('/api/airdrops/:id', optionalAuthMiddleware, async (req, res) => {
+  if (req.params.id.startsWith('live-') && !getLiveAirdrops().length) await Promise.race([refreshLiveAirdrops(), new Promise(r => setTimeout(r, 4000))]);
   const user: StoredUser | undefined = (req as any).user;
   const userId = user?.id || '__anonymous__'; // read-only browsing: no per-user state is created
   const airdrop = getAirdropById(req.params.id, userId);

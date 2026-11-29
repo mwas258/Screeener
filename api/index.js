@@ -2699,6 +2699,121 @@ var init_user_state = __esm({
   }
 });
 
+// apps/api/src/services/airdrop-live-service.ts
+function getLiveAirdrops() {
+  return cache;
+}
+function liveFetchedAt() {
+  return fetchedAt ? new Date(fetchedAt).toISOString() : null;
+}
+function toAirdrop(p, nowIso, markNew) {
+  if (!p?.slug || !p?.name) return null;
+  if (p.symbol && p.symbol !== "-") return null;
+  if (EXCLUDED.has(p.category)) return null;
+  const tvl = Number(p.tvl) || 0;
+  if (tvl < MIN_TVL) return null;
+  const id = `live-${p.slug}`;
+  if (!firstSeen.has(id)) firstSeen.set(id, markNew ? nowIso : (/* @__PURE__ */ new Date(0)).toISOString());
+  const seen = firstSeen.get(id);
+  const isNew = Date.now() - new Date(seen).getTime() < 7 * 864e5;
+  const chains = Array.isArray(p.chains) ? p.chains : [];
+  const network = chains[0] || "Multi-chain";
+  const tvlM = tvl / 1e6;
+  const breakdown = calculateAirdropScore({
+    vcFundingUsdMillions: 0,
+    tier1VCCount: 0,
+    hasActiveTestnet: false,
+    tvlOrVolumeEstimateUsdMillions: tvlM,
+    costIsFree: false,
+    hasClearTasks: false,
+    hasSybilProtection: false,
+    smartContractRiskLevel: tvlM >= 100 ? "medium" : "high"
+  });
+  const url = p.url || `https://defillama.com/protocol/${p.slug}`;
+  const tvlLabel = tvlM >= 1e3 ? `$${(tvlM / 1e3).toFixed(1)}B` : `$${Math.round(tvlM)}M`;
+  return {
+    id,
+    name: p.name,
+    network,
+    category: "speculative",
+    rewardStatus: "speculative",
+    summary: `${p.name} (${p.category || "DeFi"}) has about ${tvlLabel} of real user deposits and no token yet. The team has NOT announced an airdrop - this is only a watch-list candidate.`,
+    detailedAnalysis: `Listed on DeFiLlama with ${tvlLabel} TVL across ${chains.slice(0, 5).join(", ") || "multiple chains"} and no token symbol. Protocols in this position sometimes reward early users, but many never do. Check the official site and X account for any announcement before spending money. Nothing here is a promise of rewards.`,
+    score: breakdown.totalScore,
+    scoreBreakdown: breakdown,
+    websiteUrl: url,
+    campaignUrl: url,
+    twitterHandle: p.twitter ? String(p.twitter) : void 0,
+    eligibilityRequirements: ["No official criteria published. Using the product normally is the only known signal."],
+    tasks: [
+      { id: "visit", title: "Check the official site and X account", description: "Confirm the real domain and look for any token or points announcement.", directUrl: url, isMandatory: true, estimatedMinutes: 5 },
+      { id: "use", title: "Use the product with a small amount", description: "Only if you are comfortable with the smart-contract risk. Never approve unlimited spending.", isMandatory: false, estimatedMinutes: 15 }
+    ],
+    costRequirement: "capital_deposit",
+    costEstimateLabel: "Needs real funds (use a small amount)",
+    riskLevel: tvlM >= 100 ? "medium" : "high",
+    riskReason: "Unconfirmed airdrop. You would be depositing real funds into a DeFi protocol.",
+    estimatedEffort: "medium",
+    deadline: "No date announced",
+    isExpiringSoon: false,
+    backers: [],
+    lastVerifiedAt: nowIso,
+    verificationSource: "DeFiLlama public data (unconfirmed airdrop candidate)",
+    securityWarnings: ["Not a confirmed airdrop.", "Beware fake claim sites and unlimited token approvals."],
+    logoUrl: `https://icons.llamao.fi/icons/protocols/${p.slug}`,
+    isLive: true,
+    isNew,
+    firstSeenAt: seen
+  };
+}
+async function refreshLiveAirdrops(force = false) {
+  if (!force && cache.length && Date.now() - fetchedAt < TTL_MS) return;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+      const res = await fetch(SOURCE_URL, { signal: ctrl.signal, headers: { accept: "application/json" } });
+      clearTimeout(t);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error("unexpected payload");
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      const picked = data.filter((p) => (!p.symbol || p.symbol === "-") && !EXCLUDED.has(p.category) && (Number(p.tvl) || 0) >= MIN_TVL).sort((a, b) => (Number(b.tvl) || 0) - (Number(a.tvl) || 0)).slice(0, MAX_ITEMS);
+      const markNew = seededOnce;
+      const mapped = picked.map((p) => toAirdrop(p, nowIso, markNew)).filter(Boolean);
+      if (mapped.length) {
+        cache = mapped;
+        fetchedAt = Date.now();
+        seededOnce = true;
+      }
+    } catch (err) {
+      console.warn("[airdrops] live refresh failed, keeping previous data:", err.message);
+      if (!fetchedAt) fetchedAt = Date.now() - TTL_MS + 5 * 60 * 1e3;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+var SOURCE_URL, TTL_MS, TIMEOUT_MS, MIN_TVL, MAX_ITEMS, EXCLUDED, cache, fetchedAt, inflight, firstSeen, seededOnce;
+var init_airdrop_live_service = __esm({
+  "apps/api/src/services/airdrop-live-service.ts"() {
+    init_airdrop_service();
+    SOURCE_URL = "https://api.llama.fi/protocols";
+    TTL_MS = 60 * 60 * 1e3;
+    TIMEOUT_MS = 8e3;
+    MIN_TVL = 2e7;
+    MAX_ITEMS = 40;
+    EXCLUDED = /* @__PURE__ */ new Set(["CEX", "Bridge", "Chain", "CeDeFi", "Wrapped", "Basis Trading", "Reserve Currency"]);
+    cache = [];
+    fetchedAt = 0;
+    inflight = null;
+    firstSeen = /* @__PURE__ */ new Map();
+    seededOnce = false;
+  }
+});
+
 // apps/api/src/services/airdrop-service.ts
 function calculateAirdropScore(params) {
   let credibility = 15;
@@ -2763,11 +2878,17 @@ function ensureDemoUserData(userId) {
     });
   }
 }
+function allAirdrops() {
+  const curatedIds = new Set(VERIFIED_AIRDROPS_STORE.map((a) => a.id));
+  const curatedNames = new Set(VERIFIED_AIRDROPS_STORE.map((a) => a.name.toLowerCase()));
+  const live = getLiveAirdrops().filter((a) => !curatedIds.has(a.id) && !curatedNames.has(a.name.toLowerCase()));
+  return [...VERIFIED_AIRDROPS_STORE, ...live];
+}
 function getAirdrops(userId, filters) {
   if (userId) {
     ensureDemoUserData(userId);
   }
-  return VERIFIED_AIRDROPS_STORE.map((item) => {
+  return allAirdrops().map((item) => {
     let userTracking;
     if (userId) {
       userTracking = userAirdropTrackingStore.get(`${userId}::${item.id}`);
@@ -2780,6 +2901,8 @@ function getAirdrops(userId, filters) {
     if (!filters) return true;
     if (filters.category && filters.category !== "all") {
       if (filters.category === "confirmed" && item.rewardStatus !== "confirmed") return false;
+      if (filters.category === "live" && !item.isLive) return false;
+      if (filters.category === "new" && !item.isNew) return false;
       if (filters.category === "speculative" && item.rewardStatus !== "speculative") return false;
       if (filters.category === "testnets" && item.category !== "testnet") return false;
       if (filters.category === "points" && item.category !== "points") return false;
@@ -2822,7 +2945,7 @@ function getAirdropById(id, userId) {
   if (userId) {
     ensureDemoUserData(userId);
   }
-  const item = VERIFIED_AIRDROPS_STORE.find((a) => a.id === id);
+  const item = allAirdrops().find((a) => a.id === id);
   if (!item) return null;
   let userTracking;
   if (userId) {
@@ -2856,7 +2979,7 @@ function removeTrackedAirdrop(userId, airdropId) {
   return userAirdropTrackingStore.delete(key);
 }
 function toggleAirdropTask(userId, airdropId, taskId) {
-  const airdrop = VERIFIED_AIRDROPS_STORE.find((a) => a.id === airdropId);
+  const airdrop = allAirdrops().find((a) => a.id === airdropId);
   if (!airdrop) {
     throw new Error("Airdrop not found");
   }
@@ -2986,6 +3109,7 @@ var VERIFIED_AIRDROPS_STORE, userAirdropTrackingStore, trackingPrefix;
 var init_airdrop_service = __esm({
   "apps/api/src/services/airdrop-service.ts"() {
     init_user_state();
+    init_airdrop_live_service();
     VERIFIED_AIRDROPS_STORE = [
       {
         id: "monad-l1-testnet",
@@ -4199,11 +4323,11 @@ async function scanDexOpportunitiesWith(fetchJson2, cexRefs, now = Date.now()) {
   return perSymbol.flat().sort((a, b) => b.netPercent - a.netPercent);
 }
 async function scanDexArbitrage() {
-  if (!cache || Date.now() - cache.at > CACHE_TTL_MS3) {
+  if (!cache2 || Date.now() - cache2.at > CACHE_TTL_MS3) {
     inFlight ??= (async () => {
       const refs = await getCexReferences();
       const opportunities = await scanDexOpportunitiesWith(defaultFetchJson, refs);
-      cache = { at: Date.now(), opportunities };
+      cache2 = { at: Date.now(), opportunities };
     })().catch((err) => {
       console.error("[dex] scan failed:", err?.message || err);
     }).finally(() => {
@@ -4211,10 +4335,10 @@ async function scanDexArbitrage() {
     });
     await inFlight;
   }
-  if (!cache) return { opportunities: [], lastSyncAt: (/* @__PURE__ */ new Date()).toISOString(), error: "DEX data source unreachable" };
-  return { opportunities: cache.opportunities.slice(0, 100), lastSyncAt: new Date(cache.at).toISOString() };
+  if (!cache2) return { opportunities: [], lastSyncAt: (/* @__PURE__ */ new Date()).toISOString(), error: "DEX data source unreachable" };
+  return { opportunities: cache2.opportunities.slice(0, 100), lastSyncAt: new Date(cache2.at).toISOString() };
 }
-var API, MIN_POOL_LIQUIDITY_USD, MIN_POOL_VOLUME_24H_USD, MIN_POOL_AGE_MS, MAX_DEVIATION_FROM_CEX, MAX_PLAUSIBLE_GROSS_PERCENT2, DEX_FEE_PERCENT, TRADE_USD, MAX_SYMBOLS, MAX_CHAINS_PER_SYMBOL, CACHE_TTL_MS3, CONCURRENCY, TRUSTED_QUOTES, SKIP_SYMBOLS, GAS_USD, defaultFetchJson, asPairs, num, venueName, impactPercent, cache, inFlight;
+var API, MIN_POOL_LIQUIDITY_USD, MIN_POOL_VOLUME_24H_USD, MIN_POOL_AGE_MS, MAX_DEVIATION_FROM_CEX, MAX_PLAUSIBLE_GROSS_PERCENT2, DEX_FEE_PERCENT, TRADE_USD, MAX_SYMBOLS, MAX_CHAINS_PER_SYMBOL, CACHE_TTL_MS3, CONCURRENCY, TRUSTED_QUOTES, SKIP_SYMBOLS, GAS_USD, defaultFetchJson, asPairs, num, venueName, impactPercent, cache2, inFlight;
 var init_dex_arbitrage_service = __esm({
   "apps/api/src/services/dex-arbitrage-service.ts"() {
     init_crypto_arbitrage_service();
@@ -4911,6 +5035,30 @@ function loadReferralLinks() {
     return {};
   }
 }
+function syncAirdropNotifications(userId) {
+  try {
+    const list = notificationsStore.get(userId) || [];
+    const have = new Set(list.map((n) => n.id));
+    const added = [];
+    const week = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10).slice(0, 7) + "-w" + Math.floor((/* @__PURE__ */ new Date()).getUTCDate() / 7);
+    const push = (id, title, message, opportunityId) => {
+      if (have.has(id)) return;
+      have.add(id);
+      added.push({ id, userId, title, message, opportunityId, isRead: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), type: "airdrop" });
+    };
+    for (const a of getAirdrops(userId)) {
+      const t = a.userTracking;
+      if (t && (t.status === "active" || t.status === "bookmarked")) {
+        if (a.isExpiringSoon) push(`airdrop-ending-${a.id}-${week}`, `${a.name}: ending soon`, `You are tracking ${a.name}. Deadline: ${a.deadline}. Finish your remaining tasks.`, a.id);
+        if (t.reminderDate && new Date(t.reminderDate).getTime() <= Date.now() + 864e5) push(`airdrop-remind-${a.id}-${t.reminderDate}`, `Reminder: ${a.name}`, `Your reminder for ${a.name} is due.`, a.id);
+      }
+    }
+    getLiveAirdrops().filter((a) => a.isNew).slice(0, 3).forEach((a) => push(`airdrop-new-${a.id}`, `New airdrop candidate: ${a.name}`, `${a.name} appeared on the watch-list (unconfirmed, no token yet).`, a.id));
+    if (added.length) notificationsStore.set(userId, [...added, ...list].slice(0, 100));
+  } catch (e) {
+    console.warn("[airdrops] reminder sync failed", e.message);
+  }
+}
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
@@ -4955,6 +5103,7 @@ var init_server = __esm({
     init_mpesa_service();
     init_wise_service();
     init_airdrop_service();
+    init_airdrop_live_service();
     init_rewards_service();
     init_dex_arbitrage_service();
     init_chat_service();
@@ -5557,6 +5706,7 @@ var init_server = __esm({
     });
     app.get("/api/notifications", authMiddleware, (req, res) => {
       const user = req.user;
+      syncAirdropNotifications(user.id);
       const notifications = notificationsStore.get(user.id) || [
         {
           id: "notif_welcome",
@@ -5570,7 +5720,7 @@ var init_server = __esm({
       ];
       res.json({ notifications });
     });
-    app.get("/api/airdrops", optionalAuthMiddleware, (req, res) => {
+    app.get("/api/airdrops", optionalAuthMiddleware, async (req, res) => {
       const user = req.user;
       const userId = user?.id || "__anonymous__";
       const category = req.query.category;
@@ -5579,6 +5729,9 @@ var init_server = __esm({
       const search = req.query.search;
       const statusFilter = req.query.statusFilter;
       const isExpiringSoon = req.query.isExpiringSoon === "true";
+      const refreshing = refreshLiveAirdrops();
+      if (!getLiveAirdrops().length) await Promise.race([refreshing, new Promise((r) => setTimeout(r, 4e3))]);
+      if (user) syncAirdropNotifications(user.id);
       const airdrops = getAirdrops(userId, {
         category,
         network,
@@ -5590,7 +5743,10 @@ var init_server = __esm({
       res.json({
         airdrops,
         total: airdrops.length,
+        liveCount: getLiveAirdrops().length,
+        liveUpdatedAt: liveFetchedAt(),
         activeSources: [
+          ...getLiveAirdrops().length ? ["DeFiLlama public protocol data (live, unconfirmed candidates)"] : [],
           "Official Monad Foundation & Devnet Documentation",
           "Berachain Foundation bArtio Portal",
           "Story Foundation Odyssey Testnet Releases",
@@ -5621,7 +5777,8 @@ var init_server = __esm({
       const portfolio = getUserAirdropPortfolio(userId);
       res.json({ portfolio });
     });
-    app.get("/api/airdrops/:id", optionalAuthMiddleware, (req, res) => {
+    app.get("/api/airdrops/:id", optionalAuthMiddleware, async (req, res) => {
+      if (req.params.id.startsWith("live-") && !getLiveAirdrops().length) await Promise.race([refreshLiveAirdrops(), new Promise((r) => setTimeout(r, 4e3))]);
       const user = req.user;
       const userId = user?.id || "__anonymous__";
       const airdrop = getAirdropById(req.params.id, userId);

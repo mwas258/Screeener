@@ -7,6 +7,7 @@ import {
   RefreshControl,
   TextInput,
   Modal,
+  Image,
 } from 'react-native';
 import {
   Search,
@@ -29,11 +30,28 @@ import { api } from '../../src/services/api';
 const CATEGORIES = [
   { id: 'all', label: 'All Waves' },
   { id: 'confirmed', label: 'Confirmed' },
+  { id: 'new', label: 'New' },
+  { id: 'live', label: 'Live candidates' },
   { id: 'speculative', label: 'Speculative' },
   { id: 'testnets', label: 'Testnets ($0)' },
   { id: 'points', label: 'Points Programs' },
   { id: 'quests', label: 'Quests' },
 ];
+
+function AirdropLogo({ item }: { item: any }) {
+  let host = '';
+  try { host = item.websiteUrl ? new URL(item.websiteUrl).hostname : ''; } catch { /* ignore */ }
+  const sources = [item.logoUrl, host ? `https://www.google.com/s2/favicons?domain=${host}&sz=64` : ''].filter(Boolean) as string[];
+  const [i, setI] = useState(0);
+  if (i >= sources.length) {
+    return (
+      <View style={{ width: 40, height: 40, borderRadius: 12 }} className="bg-slate-800 items-center justify-center">
+        <Text className="text-emerald-400 font-bold">{String(item.name || '?').charAt(0).toUpperCase()}</Text>
+      </View>
+    );
+  }
+  return <Image source={{ uri: sources[i] }} onError={() => setI(i + 1)} style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fff' }} />;
+}
 
 export default function AirdropsScreen() {
   const queryClient = useQueryClient();
@@ -221,6 +239,16 @@ export default function AirdropsScreen() {
                         <Text className="text-[10px] font-bold text-blue-400">POINTS WAVE</Text>
                       </View>
                     )}
+                    {item.isNew && (
+                      <View className="bg-amber-400 px-2 py-0.5 rounded">
+                        <Text className="text-[10px] font-bold text-slate-900">NEW</Text>
+                      </View>
+                    )}
+                    {item.isLive && (
+                      <View className="bg-blue-500/10 border border-blue-500/30 px-2 py-0.5 rounded">
+                        <Text className="text-[10px] font-bold text-blue-400">LIVE DATA</Text>
+                      </View>
+                    )}
                   </View>
 
                   <View className="bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
@@ -231,7 +259,9 @@ export default function AirdropsScreen() {
                 </View>
 
                 {/* Name & Summary */}
-                <View>
+                <View className="flex-row items-start gap-3">
+                  <AirdropLogo item={item} />
+                  <View className="flex-1">
                   <View className="flex-row items-center gap-1.5">
                     <Text className="text-white font-bold text-sm">{item.name}</Text>
                     {item.symbol && (
@@ -241,6 +271,7 @@ export default function AirdropsScreen() {
                   <Text className="text-slate-300 text-xs mt-1" numberOfLines={2}>
                     {item.summary}
                   </Text>
+                  </View>
                 </View>
 
                 {/* Quick Info Grid */}

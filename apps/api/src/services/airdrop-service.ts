@@ -13,6 +13,7 @@ import {
   ClaimedRewardRecord,
 } from '../../../../packages/shared/src/types.js';
 import { registerStateCodec } from './user-state.js';
+import { getLiveAirdrops } from './airdrop-live-service.js';
 
 // Transparent scoring weights
 export function calculateAirdropScore(params: {
@@ -857,6 +858,13 @@ function ensureDemoUserData(userId: string) {
   }
 }
 
+function allAirdrops(): AirdropOpportunity[] {
+  const curatedIds = new Set(VERIFIED_AIRDROPS_STORE.map((a) => a.id));
+  const curatedNames = new Set(VERIFIED_AIRDROPS_STORE.map((a) => a.name.toLowerCase()));
+  const live = getLiveAirdrops().filter((a) => !curatedIds.has(a.id) && !curatedNames.has(a.name.toLowerCase()));
+  return [...VERIFIED_AIRDROPS_STORE, ...live];
+}
+
 export function getAirdrops(
   userId?: string,
   filters?: {
@@ -872,7 +880,7 @@ export function getAirdrops(
     ensureDemoUserData(userId);
   }
 
-  return VERIFIED_AIRDROPS_STORE.map((item) => {
+  return allAirdrops().map((item) => {
     // Attach user tracking if userId provided
     let userTracking: UserAirdropTracking | undefined;
     if (userId) {
@@ -889,6 +897,8 @@ export function getAirdrops(
     // Category filter
     if (filters.category && filters.category !== 'all') {
       if (filters.category === 'confirmed' && item.rewardStatus !== 'confirmed') return false;
+      if (filters.category === 'live' && !item.isLive) return false;
+      if (filters.category === 'new' && !item.isNew) return false;
       if (filters.category === 'speculative' && item.rewardStatus !== 'speculative') return false;
       if (filters.category === 'testnets' && item.category !== 'testnet') return false;
       if (filters.category === 'points' && item.category !== 'points') return false;
@@ -948,7 +958,7 @@ export function getAirdropById(id: string, userId?: string): AirdropOpportunity 
   if (userId) {
     ensureDemoUserData(userId);
   }
-  const item = VERIFIED_AIRDROPS_STORE.find((a) => a.id === id);
+  const item = allAirdrops().find((a) => a.id === id);
   if (!item) return null;
 
   let userTracking: UserAirdropTracking | undefined;
@@ -998,7 +1008,7 @@ export function toggleAirdropTask(
   airdropId: string,
   taskId: string
 ): { userTracking: UserAirdropTracking; isCompleted: boolean; progressPercent: number } {
-  const airdrop = VERIFIED_AIRDROPS_STORE.find((a) => a.id === airdropId);
+  const airdrop = allAirdrops().find((a) => a.id === airdropId);
   if (!airdrop) {
     throw new Error('Airdrop not found');
   }

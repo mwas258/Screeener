@@ -23,6 +23,8 @@ import { SecurityGuideModal } from './SecurityGuideModal';
 const CATEGORIES = [
   { id: 'all', label: 'All Waves' },
   { id: 'confirmed', label: 'Confirmed' },
+  { id: 'new', label: 'New' },
+  { id: 'live', label: 'Live candidates' },
   { id: 'speculative', label: 'Speculative' },
   { id: 'testnets', label: 'Testnets ($0)' },
   { id: 'points', label: 'Points Programs' },
@@ -49,6 +51,23 @@ interface AirdropsViewProps {
   token?: string;
   onSelectAirdrop?: (airdrop: AirdropOpportunity) => void;
 }
+
+const AirdropLogo: React.FC<{ name: string; url?: string; site?: string }> = ({ name, url, site }) => {
+  let host = '';
+  try { host = site ? new URL(site).hostname : ''; } catch { /* ignore */ }
+  const sources = [url, host ? `https://www.google.com/s2/favicons?domain=${host}&sz=64` : ''].filter(Boolean) as string[];
+  const [i, setI] = useState(0);
+  if (i >= sources.length) {
+    return (
+      <div className="w-11 h-11 shrink-0 rounded-xl bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] flex items-center justify-center font-bold text-[color:var(--color-gold-text)]">
+        {name.charAt(0).toUpperCase()}
+      </div>
+    );
+  }
+  return (
+    <img src={sources[i]} alt="" loading="lazy" onError={() => setI(i + 1)} className="w-11 h-11 shrink-0 rounded-xl bg-white object-contain border border-[color:var(--color-border)]" />
+  );
+};
 
 export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
   const [airdrops, setAirdrops] = useState<AirdropOpportunity[]>([]);
@@ -242,6 +261,12 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
   };
 
   // Filtered list based on active status tab and search
+  const networkOptions = useMemo(() => {
+    const set = new Set<string>(NETWORKS.slice(1));
+    airdrops.forEach((a) => a.network && set.add(a.network));
+    return ['All Networks', ...Array.from(set)];
+  }, [airdrops]);
+
   const filteredAirdrops = useMemo(() => {
     return airdrops.filter((a) => {
       // Status filter
@@ -375,7 +400,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
               onChange={(e) => setSelectedNetwork(e.target.value)}
               className="px-3 py-2 bg-[color:var(--color-elevated-surface)] border border-[color:var(--color-border)] rounded-xl text-xs text-[color:var(--color-primary-text)] focus:outline-none focus:border-[color:var(--color-gold)]"
             >
-              {NETWORKS.map((net) => (
+              {networkOptions.map((net) => (
                 <option key={net} value={net} className="bg-[color:var(--color-elevated-surface)] text-[color:var(--color-primary-text)]">
                   {net}
                 </option>
@@ -492,7 +517,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 gap-3">
           {filteredAirdrops.map((airdrop) => {
             const userTracking = airdrop.userTracking;
             const completedCount = airdrop.tasks.filter((t) =>
@@ -534,6 +559,13 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                         </span>
                       )}
 
+                      {airdrop.isNew && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)]">NEW</span>
+                      )}
+                      {airdrop.isLive && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[color:var(--color-info)]/15 text-[color:var(--color-info-text)] border border-[color:var(--color-info)]/30">LIVE DATA</span>
+                      )}
+
                       {airdrop.isExpiringSoon && (
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[color:var(--color-negative)]/20 text-[color:var(--color-negative-text)] border border-[color:var(--color-negative)]/30">
                           Expiring Soon
@@ -549,7 +581,9 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                   </div>
 
                   {/* Title & Symbol */}
-                  <div>
+                  <div className="flex items-start gap-3">
+                    <AirdropLogo name={airdrop.name} url={airdrop.logoUrl} site={airdrop.websiteUrl} />
+                    <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <h3 className="text-base font-bold text-[color:var(--color-primary-text)] group-hover:text-[color:var(--color-gold-text)] transition">
                         {airdrop.name}
@@ -563,6 +597,7 @@ export const AirdropsView: React.FC<AirdropsViewProps> = ({ token }) => {
                     <p className="text-xs text-[color:var(--color-secondary-text)] mt-1 line-clamp-2 leading-relaxed">
                       {airdrop.summary}
                     </p>
+                    </div>
                   </div>
                 </div>
 
