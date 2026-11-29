@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone, Trash2, Gem, LifeBuoy } from 'lucide-react-native';
+import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone, Trash2, Gem, LifeBuoy, Zap } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -76,6 +76,18 @@ export default function ProfileScreen() {
 
       {/* Settings / Actions */}
       <View className="bg-slate-900 border border-slate-800 rounded-2xl p-2 mb-6">
+        {(user as any)?.role === 'admin' && (
+          <TouchableOpacity
+            onPress={() => router.push('/fast' as any)}
+            className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
+          >
+            <View className="flex-row items-center gap-3">
+              <Zap color="#FFC107" size={18} />
+              <Text className="text-white text-sm font-medium">Screener Fast</Text>
+            </View>
+            <Text className="text-slate-500 text-xs">→</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           onPress={() => router.push('/support' as any)}
           className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
