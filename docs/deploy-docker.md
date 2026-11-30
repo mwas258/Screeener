@@ -6,13 +6,19 @@ Vercel stops a request after 60 s and keeps nothing in memory. Live Screener Fas
 What moves: only the Express server (`server.ts`). Website stays on Vercel, data stays in Supabase.
 
 ## 1. Deploy (Render, simplest)
-1. render.com > New > Blueprint > pick `mwas258/Screener`. It reads `render.yaml` (plan **starter**, always on).
+1. render.com > New > Blueprint > pick `mwas258/Screener`. It reads `render.yaml` (plan **free**, no payment).
 2. Fill the env vars it asks for. Same values as Vercel, plus `SCREENER_FAST_ENC_KEY` (64 hex chars,
    `openssl rand -hex 32`). Set `APP_URL=https://screeneri.vercel.app`.
    Do **not** set `SCREENER_FAST_LIVE`.
 3. Wait for `/api/health` to return OK. Note the URL, e.g. `https://screeneri-api.onrender.com`.
 
 Any other host: `docker build -t screeneri . && docker run -p 3000:3000 --env-file .env screeneri`.
+
+### Free plan: keep it awake
+Render free sleeps after 15 minutes without traffic (first request then takes ~1 min). Fix: create a free
+monitor at uptimerobot.com (or cron-job.org) that opens `https://YOUR-HOST/api/health` every 5 minutes.
+One free service has enough monthly hours to stay on all month. Paper mode is fine on this.
+For **live** trading switch the plan to `starter` (paid): a free host can restart or sleep mid-trade.
 
 ## 2. Point the website at it (keeps login cookies same-origin)
 In `vercel.json`, replace the first rewrite with:
