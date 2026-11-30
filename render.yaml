@@ -2,13 +2,21 @@ services:
   - type: web
     name: arbitrage-finder
     runtime: node
-    plan: free
+    # Starter (always on). The free plan sleeps after 15 minutes idle, which is unsafe for live Screener Fast.
+    plan: starter
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "20"
+      - key: SCREENER_FAST_ENC_KEY
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # SCREENER_FAST_LIVE is deliberately NOT listed: leave it unset until paper mode is proven.
       - key: JWT_SECRET
         sync: false
       - key: SUPABASE_URL
