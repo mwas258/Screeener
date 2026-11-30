@@ -2,8 +2,9 @@ services:
   - type: web
     name: arbitrage-finder
     runtime: node
-    # Starter (always on). The free plan sleeps after 15 minutes idle, which is unsafe for live Screener Fast.
-    plan: starter
+    # Free plan: no card needed. It sleeps after 15 min idle, so ping /api/health every 5 min (see docs/deploy-docker.md).
+    # For live trading change this to `starter` (always on).
+    plan: free
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
