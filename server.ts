@@ -25,6 +25,7 @@ import { getEngine, dashboard as fastDashboard, saveConnection as fastSaveConnec
 import { EngineError } from './apps/api/src/services/fast/engine.js';
 import { getStore as getFastStore } from './apps/api/src/services/fast/store.js';
 import { validateSettings, SettingsError } from './apps/api/src/services/fast/settings.js';
+import { DEFAULT_SETTINGS as DEFAULT_FAST_SETTINGS } from './apps/api/src/services/fast/types.js';
 import { InvalidTransitionError } from './apps/api/src/services/fast/state-machine.js';
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
 import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
@@ -880,6 +881,13 @@ app.put('/api/fast/settings', fastGuard, wrap(async (req, res) => {
     res.json({ settings: next });
   } catch (e) { fastError(res, e); }
 }));
+app.delete('/api/fast/settings', fastGuard, wrap(async (req, res) => {
+  try {
+    const next = { ...DEFAULT_FAST_SETTINGS }; // live trading is always switched back off by a reset
+    await getFastStore().saveSettings(fastUid(req), next);
+    res.json({ settings: next });
+  } catch (e) { fastError(res, e); }
+}));
 app.post('/api/fast/connections', fastGuard, wrap(async (req, res) => {
   try {
     const b = req.body || {};
@@ -908,6 +916,9 @@ app.post('/api/fast/requests', fastGuard, wrap(async (req, res) => {
 }));
 app.post('/api/fast/requests/:id/refresh', fastGuard, wrap(async (req, res) => {
   try { res.json(await getEngine().refresh(fastUid(req), req.params.id)); } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/requests/:id/amount', fastGuard, wrap(async (req, res) => {
+  try { res.json(await getEngine().reprice(fastUid(req), req.params.id, Number(req.body?.investment))); } catch (e) { fastError(res, e); }
 }));
 app.post('/api/fast/requests/:id/confirm', fastGuard, wrap(async (req, res) => {
   try { res.json({ execution: await getEngine().confirm(fastUid(req), req.params.id, String(req.body?.token || '')) }); } catch (e) { fastError(res, e); }

@@ -1398,6 +1398,8 @@ function qualify(i) {
   add("daily_capital", "Within daily capital limit", dailyCap, `$${i.usage.capitalUsedUsd.toFixed(2)} used today + $${usd.toFixed(2)}, limit $${s.maxDailyCapitalUsd}`);
   const dailyCount = i.usage.executionsToday < s.maxDailyExecutions;
   add("daily_count", "Within daily execution limit", dailyCount, `${i.usage.executionsToday} of ${s.maxDailyExecutions} used today`);
+  const lossToday = Math.max(0, -(i.usage.realisedTodayUsd || 0));
+  add("daily_loss", "Within daily loss limit", lossToday < s.maxDailyLossUsd || s.maxDailyLossUsd === 0 && lossToday === 0, `$${lossToday.toFixed(2)} realised loss today, limit $${s.maxDailyLossUsd}`);
   const expOk = i.usage.openExposureUsd <= s.maxOpenExposureUsd + 1e-9 && (s.riskPolicy !== "strict" || i.usage.openExposureUsd === 0);
   add("exposure", "Exposure limits", expOk, i.usage.openExposureUsd > 0 ? `$${i.usage.openExposureUsd.toFixed(2)} of unhedged exposure is open` : "No open unhedged exposure");
   add(
@@ -1630,7 +1632,7 @@ var init_engine = __esm({
           sellConn,
           balancesBuy,
           balancesSell,
-          usage: { capitalUsedUsd: daily.capitalUsd, executionsToday: daily.executions, openExposureUsd },
+          usage: { capitalUsedUsd: daily.capitalUsd, executionsToday: daily.executions, openExposureUsd, realisedTodayUsd: daily.realisedUsd || 0 },
           duplicate: recent.length > 0,
           mode
         };
@@ -1716,6 +1718,30 @@ var init_engine = __esm({
           return { execution: e, confirmToken: token };
         });
       }
+      /** Owner changes the amount while reviewing: same opportunity, new size, everything recalculated and a new one-time token issued. */
+      async reprice(userId, id, investment) {
+        return this.locked(userId, async () => {
+          const e = await this.mustGet(userId, id);
+          if (e.state !== "READY") throw new EngineError(`Cannot change the amount of a request in state ${e.state}. Start a new review instead.`);
+          if (!Number.isFinite(investment) || investment <= 0 || investment > 1e7) throw new EngineError("Invalid investment amount");
+          const settings = await this.d.store.getSettings(userId);
+          e.investmentQuote = investment;
+          this.move(e, "VALIDATING", `Amount changed to ${investment}; re-validating`);
+          const q = await this.qualifyNow(userId, e, settings, e.mode === "live");
+          e.qualification = q;
+          let token;
+          if (q.eligible) {
+            token = crypto.randomBytes(24).toString("hex");
+            e.confirmTokenHash = crypto.createHash("sha256").update(token).digest("hex");
+            this.move(e, "READY", "Eligible at the new amount.");
+          } else {
+            e.confirmTokenHash = void 0;
+            this.move(e, "REJECTED", `Rejected: ${q.failed.map((f) => f.label).join("; ")}`);
+          }
+          await this.d.store.saveExecution(e);
+          return { execution: e, confirmToken: token };
+        });
+      }
       async cancel(userId, id) {
         return this.locked(userId, async () => {
           const e = await this.mustGet(userId, id);
@@ -1726,21 +1752,60 @@ var init_engine = __esm({
           return e;
         });
       }
+      /**
+       * The stop flag is raised immediately and WITHOUT waiting for the owner lock, so it takes effect even while an
+       * execution is in flight (new submissions and automatic recovery check it). Then, under the lock, unsent reviews are
+       * cancelled and any order that may still be resting on an exchange is cancelled and reported honestly.
+       */
       async emergencyStop(userId, stopped) {
+        await this.d.store.setStopped(userId, stopped);
         return this.locked(userId, async () => {
-          await this.d.store.setStopped(userId, stopped);
           let cancelled = 0;
+          const outstanding = [];
+          const exposure = [];
           if (stopped) {
+            const settings = await this.d.store.getSettings(userId);
             for (const e of await this.d.store.listExecutions(userId, 100)) {
               if (["DRAFT", "READY", "CONFIRMED"].includes(e.state)) {
                 e.confirmTokenHash = void 0;
                 this.move(e, "CANCELLED", "Emergency stop");
                 await this.d.store.saveExecution(e);
                 cancelled++;
+                continue;
+              }
+              let touched = false;
+              for (const o of e.orders) {
+                if (!["open", "pending", "unknown", "timeout", "partial"].includes(o.status)) continue;
+                let attempted = false;
+                if (o.exchangeOrderId && o.status !== "pending") {
+                  try {
+                    const a = await this.d.adapterFor(userId, o.exchange, e.mode, settings);
+                    attempted = true;
+                    await a.cancelOrder(o.pair, o.exchangeOrderId);
+                    const after = await a.fetchOrder(o.pair, o.exchangeOrderId, o.id).catch(() => null);
+                    if (after) {
+                      o.status = after.status;
+                      o.filledQty = after.filledQty ?? o.filledQty;
+                    }
+                    this.event(e, "emergency_cancel", `Emergency stop: cancel requested for ${o.leg} order on ${o.exchange}`, { status: o.status });
+                    touched = true;
+                  } catch (err) {
+                    this.event(e, "emergency_cancel_failed", `Emergency stop: could not cancel ${o.leg} order on ${o.exchange}: ${String(err?.message || err).slice(0, 100)}`);
+                    touched = true;
+                  }
+                }
+                if (["open", "pending", "unknown", "timeout", "partial"].includes(o.status)) outstanding.push({ executionId: e.id, exchange: o.exchange, orderId: o.exchangeOrderId || o.id, status: o.status, cancelAttempted: attempted, filledQty: o.filledQty });
+              }
+              if (["UNHEDGED", "RECOVERY", "PARTIALLY_FILLED"].includes(e.state) && e.report && e.report.unmatchedQty > 0) {
+                exposure.push({ executionId: e.id, pair: e.pair, unmatchedQty: e.report.unmatchedQty, exchange: e.report.unmatchedSide === "base_long" ? e.buyExchange : e.sellExchange });
+              }
+              if (touched) {
+                this.event(e, "emergency_stop", "Emergency stop recorded on this execution");
+                await this.d.store.saveExecution(e);
               }
             }
           }
-          return { stopped, cancelled };
+          return { stopped, cancelled, outstanding, exposure };
         });
       }
       /** Owner confirms. The token proves this exact review was seen; qualification is re-run before anything is sent. */
@@ -1772,6 +1837,11 @@ var init_engine = __esm({
           const daily = await this.d.store.getDaily(userId, this.day());
           await this.d.store.setDaily(userId, { day: daily.day, capitalUsd: daily.capitalUsd + e.investmentQuote, executions: daily.executions + 1 });
           await this.run(userId, e, settings, q);
+          const rp = e.report?.realisedProfitQuote;
+          if (rp != null && STABLES.includes(e.quote)) {
+            const d2 = await this.d.store.getDaily(userId, this.day());
+            await this.d.store.setDaily(userId, { ...d2, realisedUsd: (d2.realisedUsd || 0) + rp });
+          }
           return e;
         });
       }
@@ -2137,6 +2207,7 @@ var init_types = __esm({
       maxInvestmentPerTradeUsd: 200,
       maxDailyCapitalUsd: 1e3,
       maxDailyExecutions: 10,
+      maxDailyLossUsd: 50,
       maxSlippagePct: 0.15,
       maxDataAgeSec: 5,
       allowedExchanges: ["binance", "bybit", "okx"],
@@ -2290,10 +2361,10 @@ var init_store = __esm({
       }
       async getDaily(u, day) {
         const r = await dbSelect("sf_daily_limits", { user_id: u, day });
-        return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions) } : { day, capitalUsd: 0, executions: 0 };
+        return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions), realisedUsd: Number(r[0].realised_usd || 0) } : { day, capitalUsd: 0, executions: 0, realisedUsd: 0 };
       }
       async setDaily(u, d) {
-        await dbUpsert("sf_daily_limits", { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions }, "id");
+        await dbUpsert("sf_daily_limits", { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 }, "id");
       }
       async isStopped(u) {
         const r = await dbSelect("sf_engine", { user_id: u });
@@ -2685,6 +2756,7 @@ async function dashboard(userId, mode) {
     daily,
     balances,
     history,
+    attention: history.filter((h) => ["UNHEDGED", "RECOVERY", "PARTIALLY_FILLED"].includes(h.state)).length,
     connections: connections.map(publicConnection),
     flags: fastStatusFlags(),
     mode
@@ -2714,6 +2786,7 @@ function validateSettings(input, current = DEFAULT_SETTINGS) {
   if ("maxInvestmentPerTradeUsd" in i) s.maxInvestmentPerTradeUsd = num(i.maxInvestmentPerTradeUsd, "maxInvestmentPerTradeUsd", 1, 1e6);
   if ("maxDailyCapitalUsd" in i) s.maxDailyCapitalUsd = num(i.maxDailyCapitalUsd, "maxDailyCapitalUsd", 1, 1e7);
   if ("maxDailyExecutions" in i) s.maxDailyExecutions = Math.floor(num(i.maxDailyExecutions, "maxDailyExecutions", 1, 1e3));
+  if ("maxDailyLossUsd" in i) s.maxDailyLossUsd = num(i.maxDailyLossUsd, "maxDailyLossUsd", 0, 1e7);
   if ("maxSlippagePct" in i) s.maxSlippagePct = num(i.maxSlippagePct, "maxSlippagePct", 0, 10);
   if ("maxDataAgeSec" in i) s.maxDataAgeSec = num(i.maxDataAgeSec, "maxDataAgeSec", 1, 120);
   if ("allowedExchanges" in i) s.allowedExchanges = list(i.allowedExchanges, "allowedExchanges", 20, /^[a-z0-9_]{2,30}$/);
@@ -6603,6 +6676,7 @@ var init_server = __esm({
     init_engine();
     init_store();
     init_settings();
+    init_types();
     init_state_machine();
     init_fill_check_service();
     init_support_service();
@@ -7047,6 +7121,15 @@ var init_server = __esm({
         fastError(res, e);
       }
     }));
+    app.delete("/api/fast/settings", fastGuard, wrap(async (req, res) => {
+      try {
+        const next = { ...DEFAULT_SETTINGS };
+        await getStore().saveSettings(fastUid(req), next);
+        res.json({ settings: next });
+      } catch (e) {
+        fastError(res, e);
+      }
+    }));
     app.post("/api/fast/connections", fastGuard, wrap(async (req, res) => {
       try {
         const b = req.body || {};
@@ -7096,6 +7179,13 @@ var init_server = __esm({
     app.post("/api/fast/requests/:id/refresh", fastGuard, wrap(async (req, res) => {
       try {
         res.json(await getEngine().refresh(fastUid(req), req.params.id));
+      } catch (e) {
+        fastError(res, e);
+      }
+    }));
+    app.post("/api/fast/requests/:id/amount", fastGuard, wrap(async (req, res) => {
+      try {
+        res.json(await getEngine().reprice(fastUid(req), req.params.id, Number(req.body?.investment)));
       } catch (e) {
         fastError(res, e);
       }

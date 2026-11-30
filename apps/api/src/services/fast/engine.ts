@@ -115,7 +115,7 @@ export class FastEngine {
       now: this.now(), ownerSelected: true, engineStopped: stopped, pair: e.pair, buyExchange: e.buyExchange, sellExchange: e.sellExchange,
       investmentQuote: e.investmentQuote, quotePriceUsd: stable ? 1 : 0, settings, buyBook, sellBook, buyRules, sellRules, buyFee, sellFee,
       buyConn, sellConn, balancesBuy, balancesSell,
-      usage: { capitalUsedUsd: daily.capitalUsd, executionsToday: daily.executions, openExposureUsd },
+      usage: { capitalUsedUsd: daily.capitalUsd, executionsToday: daily.executions, openExposureUsd, realisedTodayUsd: daily.realisedUsd || 0 },
       duplicate: recent.length > 0, mode,
     };
   }
@@ -185,6 +185,28 @@ export class FastEngine {
     });
   }
 
+  /** Owner changes the amount while reviewing: same opportunity, new size, everything recalculated and a new one-time token issued. */
+  async reprice(userId: string, id: string, investment: number): Promise<{ execution: ExecutionRecord; confirmToken?: string }> {
+    return this.locked(userId, async () => {
+      const e = await this.mustGet(userId, id);
+      if (e.state !== 'READY') throw new EngineError(`Cannot change the amount of a request in state ${e.state}. Start a new review instead.`);
+      if (!Number.isFinite(investment) || investment <= 0 || investment > 10_000_000) throw new EngineError('Invalid investment amount');
+      const settings = await this.d.store.getSettings(userId);
+      e.investmentQuote = investment;
+      this.move(e, 'VALIDATING', `Amount changed to ${investment}; re-validating`);
+      const q = await this.qualifyNow(userId, e, settings, e.mode === 'live');
+      e.qualification = q;
+      let token: string | undefined;
+      if (q.eligible) {
+        token = crypto.randomBytes(24).toString('hex');
+        e.confirmTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        this.move(e, 'READY', 'Eligible at the new amount.');
+      } else { e.confirmTokenHash = undefined; this.move(e, 'REJECTED', `Rejected: ${q.failed.map((f) => f.label).join('; ')}`); }
+      await this.d.store.saveExecution(e);
+      return { execution: e, confirmToken: token };
+    });
+  }
+
   async cancel(userId: string, id: string): Promise<ExecutionRecord> {
     return this.locked(userId, async () => {
       const e = await this.mustGet(userId, id);
@@ -196,18 +218,51 @@ export class FastEngine {
     });
   }
 
-  async emergencyStop(userId: string, stopped: boolean): Promise<{ stopped: boolean; cancelled: number }> {
+  /**
+   * The stop flag is raised immediately and WITHOUT waiting for the owner lock, so it takes effect even while an
+   * execution is in flight (new submissions and automatic recovery check it). Then, under the lock, unsent reviews are
+   * cancelled and any order that may still be resting on an exchange is cancelled and reported honestly.
+   */
+  async emergencyStop(userId: string, stopped: boolean): Promise<{ stopped: boolean; cancelled: number; outstanding: { executionId: string; exchange: string; orderId: string; status: string; cancelAttempted: boolean; filledQty: number }[]; exposure: { executionId: string; pair: string; unmatchedQty: number; exchange: string }[] }> {
+    await this.d.store.setStopped(userId, stopped);
     return this.locked(userId, async () => {
-      await this.d.store.setStopped(userId, stopped);
       let cancelled = 0;
+      const outstanding: { executionId: string; exchange: string; orderId: string; status: string; cancelAttempted: boolean; filledQty: number }[] = [];
+      const exposure: { executionId: string; pair: string; unmatchedQty: number; exchange: string }[] = [];
       if (stopped) {
+        const settings = await this.d.store.getSettings(userId);
         for (const e of await this.d.store.listExecutions(userId, 100)) {
           if (['DRAFT', 'READY', 'CONFIRMED'].includes(e.state)) {
             e.confirmTokenHash = undefined; this.move(e, 'CANCELLED', 'Emergency stop'); await this.d.store.saveExecution(e); cancelled++;
+            continue;
           }
+          let touched = false;
+          for (const o of e.orders) {
+            if (!['open', 'pending', 'unknown', 'timeout', 'partial'].includes(o.status)) continue;
+            let attempted = false;
+            if (o.exchangeOrderId && o.status !== 'pending') {
+              try {
+                const a = await this.d.adapterFor(userId, o.exchange, e.mode, settings);
+                attempted = true;
+                await a.cancelOrder(o.pair, o.exchangeOrderId);
+                const after = await a.fetchOrder(o.pair, o.exchangeOrderId, o.id).catch(() => null);
+                if (after) { o.status = after.status as OrderRecord['status']; o.filledQty = after.filledQty ?? o.filledQty; }
+                this.event(e, 'emergency_cancel', `Emergency stop: cancel requested for ${o.leg} order on ${o.exchange}`, { status: o.status });
+                touched = true;
+              } catch (err: any) {
+                this.event(e, 'emergency_cancel_failed', `Emergency stop: could not cancel ${o.leg} order on ${o.exchange}: ${String(err?.message || err).slice(0, 100)}`);
+                touched = true;
+              }
+            }
+            if (['open', 'pending', 'unknown', 'timeout', 'partial'].includes(o.status)) outstanding.push({ executionId: e.id, exchange: o.exchange, orderId: o.exchangeOrderId || o.id, status: o.status, cancelAttempted: attempted, filledQty: o.filledQty });
+          }
+          if (['UNHEDGED', 'RECOVERY', 'PARTIALLY_FILLED'].includes(e.state) && e.report && e.report.unmatchedQty > 0) {
+            exposure.push({ executionId: e.id, pair: e.pair, unmatchedQty: e.report.unmatchedQty, exchange: e.report.unmatchedSide === 'base_long' ? e.buyExchange : e.sellExchange });
+          }
+          if (touched) { this.event(e, 'emergency_stop', 'Emergency stop recorded on this execution'); await this.d.store.saveExecution(e); }
         }
       }
-      return { stopped, cancelled };
+      return { stopped, cancelled, outstanding, exposure };
     });
   }
 
@@ -238,6 +293,12 @@ export class FastEngine {
       const daily = await this.d.store.getDaily(userId, this.day());
       await this.d.store.setDaily(userId, { day: daily.day, capitalUsd: daily.capitalUsd + e.investmentQuote, executions: daily.executions + 1 });
       await this.run(userId, e, settings, q);
+      // Realised P&L (actual fills and fees only) counts toward the daily loss limit; undeterminable results are not guessed.
+      const rp = e.report?.realisedProfitQuote;
+      if (rp != null && STABLES.includes(e.quote)) {
+        const d2 = await this.d.store.getDaily(userId, this.day());
+        await this.d.store.setDaily(userId, { ...d2, realisedUsd: (d2.realisedUsd || 0) + rp });
+      }
       return e;
     });
   }

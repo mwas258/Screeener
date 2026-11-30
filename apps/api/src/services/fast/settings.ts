@@ -26,6 +26,7 @@ export function validateSettings(input: unknown, current: FastSettings = DEFAULT
   if ('maxInvestmentPerTradeUsd' in i) s.maxInvestmentPerTradeUsd = num(i.maxInvestmentPerTradeUsd, 'maxInvestmentPerTradeUsd', 1, 1_000_000);
   if ('maxDailyCapitalUsd' in i) s.maxDailyCapitalUsd = num(i.maxDailyCapitalUsd, 'maxDailyCapitalUsd', 1, 10_000_000);
   if ('maxDailyExecutions' in i) s.maxDailyExecutions = Math.floor(num(i.maxDailyExecutions, 'maxDailyExecutions', 1, 1000));
+  if ('maxDailyLossUsd' in i) s.maxDailyLossUsd = num(i.maxDailyLossUsd, 'maxDailyLossUsd', 0, 10_000_000);
   if ('maxSlippagePct' in i) s.maxSlippagePct = num(i.maxSlippagePct, 'maxSlippagePct', 0, 10);
   if ('maxDataAgeSec' in i) s.maxDataAgeSec = num(i.maxDataAgeSec, 'maxDataAgeSec', 1, 120);
   if ('allowedExchanges' in i) s.allowedExchanges = list(i.allowedExchanges, 'allowedExchanges', 20, /^[a-z0-9_]{2,30}$/);

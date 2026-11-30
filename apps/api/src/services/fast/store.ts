@@ -20,7 +20,7 @@ export interface ConnectionRecord {
   lastError?: string;
   createdAt: string;
 }
-export interface DailyUsage { day: string; capitalUsd: number; executions: number }
+export interface DailyUsage { day: string; capitalUsd: number; executions: number; realisedUsd?: number }
 
 export interface FastStore {
   getSettings(userId: string): Promise<FastSettings>;
@@ -127,10 +127,10 @@ export class SupabaseStore implements FastStore {
   }
   async getDaily(u: string, day: string) {
     const r = await dbSelect('sf_daily_limits', { user_id: u, day });
-    return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions) } : { day, capitalUsd: 0, executions: 0 };
+    return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions), realisedUsd: Number(r[0].realised_usd || 0) } : { day, capitalUsd: 0, executions: 0, realisedUsd: 0 };
   }
   async setDaily(u: string, d: DailyUsage) {
-    await dbUpsert('sf_daily_limits', { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions }, 'id');
+    await dbUpsert('sf_daily_limits', { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 }, 'id');
   }
   async isStopped(u: string) {
     const r = await dbSelect('sf_engine', { user_id: u });

@@ -266,3 +266,45 @@ test('credentials are encrypted at rest and tamper-evident', () => {
   const parts = blob.split('.'); parts[3] = Buffer.from('tampered').toString('base64');
   assert.throws(() => decryptSecret(parts.join('.')));
 });
+
+test('changing the amount re-prices the same opportunity and issues a new one-time token', async () => {
+  const h = setup(); await prep(h);
+  const a = await req(h, 200);
+  const b = await h.engine.reprice(U, a.execution.id, 400);
+  assert.equal(b.execution.investmentQuote, 400);
+  assert.equal(b.execution.state, 'READY');
+  assert.ok(b.confirmToken && b.confirmToken !== a.confirmToken);
+  await assert.rejects(() => h.engine.confirm(U, a.execution.id, a.confirmToken!), EngineError); // old token is dead
+  const done = await h.engine.confirm(U, a.execution.id, b.confirmToken!);
+  assert.equal(done.state, 'COMPLETED');
+  await assert.rejects(() => h.engine.reprice(U, a.execution.id, 100), EngineError); // finished requests cannot change size
+});
+
+test('daily loss limit blocks further trading once realised losses reach it', async () => {
+  const h = setup(); await prep(h, { maxDailyLossUsd: 5 });
+  const day = new Date(h.clock.t).toISOString().slice(0, 10);
+  await h.store.setDaily(U, { day, capitalUsd: 0, executions: 0, realisedUsd: -6 });
+  const r = await req(h);
+  assert.equal(r.execution.state, 'REJECTED');
+  assert.ok(failedIds(r.execution).includes('daily_loss'));
+});
+
+test('realised profit from a completed trade is recorded in the daily totals', async () => {
+  const h = setup(); await prep(h);
+  const r = await req(h); const done = await h.engine.confirm(U, r.execution.id, r.confirmToken!);
+  const day = new Date(h.clock.t).toISOString().slice(0, 10);
+  const d = await h.store.getDaily(U, day);
+  assert.ok(Math.abs((d.realisedUsd || 0) - done.report!.realisedProfitQuote!) < 1e-9);
+});
+
+test('emergency stop reports outstanding orders and exposure instead of claiming everything is stopped', async () => {
+  const h = setup(); await prep(h);
+  const r = await req(h); const done = await h.engine.confirm(U, r.execution.id, r.confirmToken!);
+  assert.equal(done.state, 'COMPLETED');
+  const out = await h.engine.emergencyStop(U, true);
+  assert.equal(out.stopped, true);
+  assert.deepEqual(out.outstanding, []); // finished trades leave nothing resting
+  assert.ok(Array.isArray(out.exposure));
+  const blocked = await req(h);
+  assert.equal(blocked.execution.state, 'REJECTED');
+});

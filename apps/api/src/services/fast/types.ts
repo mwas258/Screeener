@@ -15,6 +15,7 @@ export interface FastSettings {
   maxInvestmentPerTradeUsd: number;
   maxDailyCapitalUsd: number;
   maxDailyExecutions: number;
+  maxDailyLossUsd: number; // stop trading for the day once realised losses reach this
   maxSlippagePct: number;
   maxDataAgeSec: number;
   allowedExchanges: string[];
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS: FastSettings = {
   maxInvestmentPerTradeUsd: 200,
   maxDailyCapitalUsd: 1000,
   maxDailyExecutions: 10,
+  maxDailyLossUsd: 50,
   maxSlippagePct: 0.15,
   maxDataAgeSec: 5,
   allowedExchanges: ['binance', 'bybit', 'okx'],

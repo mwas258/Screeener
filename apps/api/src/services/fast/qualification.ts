@@ -34,7 +34,7 @@ export interface QualificationInput {
   sellConn: ConnectionFacts | null;
   balancesBuy: Balances | null;
   balancesSell: Balances | null;
-  usage: { capitalUsedUsd: number; executionsToday: number; openExposureUsd: number };
+  usage: { capitalUsedUsd: number; executionsToday: number; openExposureUsd: number; realisedTodayUsd?: number };
   duplicate: boolean;
   mode: 'paper' | 'live';
 }
@@ -82,6 +82,8 @@ export function qualify(i: QualificationInput): Qualification {
   add('daily_capital', 'Within daily capital limit', dailyCap, `$${i.usage.capitalUsedUsd.toFixed(2)} used today + $${usd.toFixed(2)}, limit $${s.maxDailyCapitalUsd}`);
   const dailyCount = i.usage.executionsToday < s.maxDailyExecutions;
   add('daily_count', 'Within daily execution limit', dailyCount, `${i.usage.executionsToday} of ${s.maxDailyExecutions} used today`);
+  const lossToday = Math.max(0, -(i.usage.realisedTodayUsd || 0));
+  add('daily_loss', 'Within daily loss limit', lossToday < s.maxDailyLossUsd || s.maxDailyLossUsd === 0 && lossToday === 0, `$${lossToday.toFixed(2)} realised loss today, limit $${s.maxDailyLossUsd}`);
   const expOk = i.usage.openExposureUsd <= s.maxOpenExposureUsd + 1e-9 && (s.riskPolicy !== 'strict' || i.usage.openExposureUsd === 0);
   add('exposure', 'Exposure limits', expOk, i.usage.openExposureUsd > 0 ? `$${i.usage.openExposureUsd.toFixed(2)} of unhedged exposure is open` : 'No open unhedged exposure');
   add('mode_allowed', 'Execution mode allowed', i.mode === 'paper' || s.liveEnabled,
