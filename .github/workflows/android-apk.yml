@@ -29,7 +29,8 @@ jobs:
     env:
       KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       KS_ALIAS: arbitragefinder
-      EXPO_PUBLIC_API_URL: https://screeneri.vercel.app/api
+      # Set the repo variable API_URL (Settings > Variables) to your Docker/Render API, e.g. https://screeneri-api.onrender.com/api
+      EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://screeneri.vercel.app/api' }}
     steps:
       - uses: actions/checkout@v4
 
