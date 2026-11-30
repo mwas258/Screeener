@@ -107,6 +107,7 @@ export async function dashboard(userId: string, mode: 'paper' | 'live') {
   }));
   return {
     settings, stopped, daily, balances, history,
+    attention: history.filter((h) => ['UNHEDGED', 'RECOVERY', 'PARTIALLY_FILLED'].includes(h.state)).length,
     connections: connections.map(publicConnection),
     flags: fastStatusFlags(), mode,
   };
