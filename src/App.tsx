@@ -113,6 +113,8 @@ function fmtPrice(v: number): string {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const [fastPreset, setFastPreset] = useState<{ pair: string; buy: string; sell: string; amount: number } | null>(null);
+  const openInFast = (pair: string, buy: string, sell: string, amount: number) => { setFastPreset({ pair, buy: String(buy).toLowerCase(), sell: String(sell).toLowerCase(), amount }); setActiveTab('fast'); };
   const [viewMode, setViewMode] = useState<'mobile' | 'desktop'>('mobile');
 
   // Scanner State
@@ -1267,6 +1269,16 @@ export default function App() {
                           Verified {Math.max(0, Math.round((Date.now() - new Date(opp.lastVerifiedAt).getTime()) / 1000))}s ago
                         </span>
 
+                        <div className="flex items-center gap-2">
+                        {userProfile?.role === 'admin' && (
+                          <button
+                            onClick={() => openInFast(opp.pair, opp.buyExchange.id, opp.sellExchange.id, calcCapital)}
+                            className="px-3 py-1.5 bg-[#B6F23A] text-[#0B0D10] text-xs font-bold rounded-xl flex items-center gap-1 min-h-[36px]"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Screener Fast</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => loadOpportunityToCalculator(opp)}
                           className="px-3 py-1.5 bg-[color:var(--color-gold)]/15 hover:bg-[color:var(--color-gold)]/25 border border-[color:var(--color-gold)]/40 text-[color:var(--color-gold-text)] text-xs font-bold rounded-xl flex items-center gap-1 transition-all"
@@ -1274,6 +1286,7 @@ export default function App() {
                           <Calculator className="w-3.5 h-3.5" />
                           <span>Calculate Trade</span>
                         </button>
+                        </div>
                       </div>
                     </div>
                   </React.Fragment>))}
@@ -1543,6 +1556,11 @@ export default function App() {
                   ) : null}
                 </div>
 
+                {userProfile?.role === 'admin' && calcBuyExchangeId && calcSellExchangeId && (
+                  <button onClick={() => openInFast(calcPair, calcBuyExchangeId, calcSellExchangeId, calcCapital)} className="w-full py-3 bg-[#B6F23A] text-[#0B0D10] font-bold rounded-2xl flex items-center justify-center gap-2 min-h-[48px]">
+                    <Zap className="w-4 h-4" /> Execute with Screener Fast
+                  </button>
+                )}
                 {/* Detailed Calculation Results */}
                 <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3.5 shadow-xl">
                   <div className="flex items-center justify-between pb-3 border-b border-[color:var(--color-border)]">
@@ -2237,7 +2255,7 @@ export default function App() {
             {/* ----------------- TAB: MARKETS ----------------- */}
             {activeTab === 'markets' && <MarketsView />}
             {activeTab === 'fast' && userProfile?.role === 'admin' && (
-              <ScreenerFastView token={token} opportunities={opportunities as any} onBack={() => setActiveTab('profile')} />
+              <ScreenerFastView token={token} opportunities={opportunities as any} preset={fastPreset} onBack={() => setActiveTab('profile')} />
             )}
 
             {/* ----------------- TAB: CHAT ROOM ----------------- */}

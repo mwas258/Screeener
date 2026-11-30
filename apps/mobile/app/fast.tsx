@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Alert, Switch, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Zap, ChevronLeft, ChevronRight, CheckCircle2, XCircle, History as HistoryIcon, Link2, Settings as Cog, ShieldCheck, Wallet, TrendingUp, DollarSign, AlertTriangle, Clock } from 'lucide-react-native';
@@ -39,6 +39,7 @@ const Coin = ({ pair }: { pair: string }) => (
 
 export default function FastScreen() {
   const router = useRouter();
+  const qp = useLocalSearchParams<Record<string, string>>();
   const insets = useSafeAreaInsets();
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => api.getMe() });
   const isAdmin = (me?.user as any)?.role === 'admin';
@@ -53,6 +54,7 @@ export default function FastScreen() {
   const [stopResult, setStopResult] = useState<any>(null);
   const [filter, setFilter] = useState<'all' | 'completed' | 'partial' | 'failed'>('all');
   const [form, setForm] = useState({ pair: '', buy: '', sell: '', amount: '100' });
+  useEffect(() => { if (qp.pair && qp.buy && qp.sell) setForm((f) => ({ ...f, pair: String(qp.pair), buy: String(qp.buy).toLowerCase(), sell: String(qp.sell).toLowerCase(), amount: String(qp.amount || f.amount) })); }, [qp.pair, qp.buy, qp.sell, qp.amount]);
   const keyRef = useRef('');
   const { data: scan } = useQuery({ queryKey: ['fast_scan'], queryFn: () => api.getOpportunities({ sport: 'all' }), enabled: isAdmin });
 

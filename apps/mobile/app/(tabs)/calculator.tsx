@@ -1,11 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
 import { View, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { calculateCryptoArbitrage } from '../../../../packages/shared/src/arbitrage';
 
 export default function CalculatorScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
+  const router = useRouter();
+  const { data: meData } = useQuery({ queryKey: ['me'], queryFn: () => api.getMe() });
+  const isAdmin = (meData?.user as any)?.role === 'admin';
   const [pair, setPair] = useState('BTC/USDT');
   const [capital, setCapital] = useState('1000');
   const [buyExchange, setBuyExchange] = useState('Binance');
@@ -180,6 +184,11 @@ export default function CalculatorScreen() {
         ) : null}
       </View>
 
+      {isAdmin && buyId && sellId && (
+        <TouchableOpacity onPress={() => router.push({ pathname: '/fast', params: { pair, buy: buyId, sell: sellId, amount: capital } } as any)} className="bg-[#B6F23A] rounded-2xl py-3.5 items-center mb-4" style={{ minHeight: 48 }}>
+          <Text className="text-[#0B0D10] font-extrabold text-sm">⚡ Execute with Screener Fast</Text>
+        </TouchableOpacity>
+      )}
       {/* Calculated Results Summary */}
       <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6">
         <View className="flex-row justify-between items-center pb-3 border-b border-slate-800">

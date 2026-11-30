@@ -84,7 +84,7 @@ const Header = ({ title, onBack }: { title: string; onBack?: () => void }) => (
   </View>
 );
 
-export const ScreenerFastView: React.FC<{ token: string; opportunities: any[]; onBack: () => void }> = ({ token: authToken, opportunities, onBack }) => {
+export const ScreenerFastView: React.FC<{ token: string; opportunities: any[]; onBack: () => void; preset?: { pair: string; buy: string; sell: string; amount: number } | null }> = ({ token: authToken, opportunities, onBack, preset }) => {
   TOKEN = authToken;
   const isAdmin = true; // the server enforces admin-only access on every call
   const me = { ok: true };
@@ -98,6 +98,7 @@ export const ScreenerFastView: React.FC<{ token: string; opportunities: any[]; o
   const [form, setForm] = useState({ pair: '', buy: '', sell: '', amount: '100', est: null as null | { pct: number; usd: number } });
   const [filter, setFilter] = useState<'all' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'unhedged' | 'recovery'>('all');
   const [stopResult, setStopResult] = useState<any>(null);
+  useEffect(() => { if (preset?.pair) setForm((f: any) => ({ ...f, pair: preset.pair, buy: preset.buy, sell: preset.sell, amount: String(preset.amount || 100), est: null })); }, [preset?.pair, preset?.buy, preset?.sell, preset?.amount]);
   const keyRef = useRef('');
 
   const load = useCallback(async () => { try { setSt(await api.fast(`/state?mode=${mode}`)); setErr(''); } catch (e: any) { setErr(e.message); } }, [mode]);
