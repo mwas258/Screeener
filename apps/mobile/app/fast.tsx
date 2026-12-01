@@ -109,6 +109,7 @@ export default function FastScreen() {
           </View>
         )}
         {!!err && <View className="bg-[#FF5C5C]/10 border border-[#FF5C5C]/40 rounded-xl p-3 mb-3"><Text className="text-[#FF5C5C] text-sm">{err}</Text></View>}
+        {!st && !!err && <TouchableOpacity onPress={load} className="bg-[#B6F23A] rounded-xl py-3 items-center mb-3" style={{ minHeight: 48 }}><Text className="text-[#0B0D10] font-extrabold">Try again</Text></TouchableOpacity>}
 
         {screen === 'console' && <Console st={st} mode={mode} setMode={setMode} exec={exec} form={form} setForm={setForm} scan={scan} busy={busy} onReview={review} onSettings={() => setScreen('settings')} onStop={() => setScreen('emergency')} />}
         {screen === 'review' && exec && <Review exec={exec} busy={busy} onAmount={changeAmount} canConfirm={!!token && exec.state === 'READY'} onConfirm={confirm}
@@ -137,7 +138,7 @@ export default function FastScreen() {
 }
 
 function Console({ st, mode, setMode, exec, form, setForm, scan, busy, onReview, onSettings, onStop }: any) {
-  if (!st) return <ActivityIndicator className="mt-10" color="#B6F23A" />;
+  if (!st) return <Text className="text-slate-400 text-center mt-10 text-sm">Loading… if this stays here, read the red message above.</Text>;
   const connected = mode === 'paper' ? st.settings.allowedExchanges.length : st.connections.filter((c: any) => c.status === 'connected').length;
   const total = st.settings.allowedExchanges.length;
   const stable = ['USDT', 'USDC', 'USD', 'BUSD'];
