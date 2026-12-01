@@ -2364,7 +2364,14 @@ var init_store = __esm({
         return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions), realisedUsd: Number(r[0].realised_usd || 0) } : { day, capitalUsd: 0, executions: 0, realisedUsd: 0 };
       }
       async setDaily(u, d) {
-        await dbUpsert("sf_daily_limits", { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 }, "id");
+        const row = { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 };
+        try {
+          await dbUpsert("sf_daily_limits", row, "id");
+        } catch (err) {
+          if (!/realised_usd/i.test(String(err?.message))) throw err;
+          delete row.realised_usd;
+          await dbUpsert("sf_daily_limits", row, "id");
+        }
       }
       async isStopped(u) {
         const r = await dbSelect("sf_engine", { user_id: u });
@@ -6612,6 +6619,11 @@ function fastError(res, err) {
   if (err instanceof EngineError) return res.status(err.status).json({ error: err.message });
   if (err instanceof SettingsError) return res.status(400).json({ error: err.message });
   if (err instanceof InvalidTransitionError) return res.status(409).json({ error: err.message });
+  if (err instanceof DbError) {
+    console.error("[fast database]", err.message);
+    const missing = /sf_|does not exist|schema cache|relation|column/i.test(err.message);
+    return res.status(503).json({ error: missing ? "Screener Fast database is not set up. In Supabase open SQL Editor and run supabase/screener-fast-setup.sql, then reopen this page." : `Database problem: ${err.message}` });
+  }
   return sendServerError(res, err);
 }
 function syncAirdropNotifications(userId) {

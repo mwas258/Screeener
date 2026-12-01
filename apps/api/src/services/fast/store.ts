@@ -130,7 +130,12 @@ export class SupabaseStore implements FastStore {
     return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions), realisedUsd: Number(r[0].realised_usd || 0) } : { day, capitalUsd: 0, executions: 0, realisedUsd: 0 };
   }
   async setDaily(u: string, d: DailyUsage) {
-    await dbUpsert('sf_daily_limits', { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 }, 'id');
+    const row: any = { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 };
+    try { await dbUpsert('sf_daily_limits', row, 'id'); }
+    catch (err) { // migration 008 not run yet: keep working without the realised column
+      if (!/realised_usd/i.test(String((err as any)?.message))) throw err;
+      delete row.realised_usd; await dbUpsert('sf_daily_limits', row, 'id');
+    }
   }
   async isStopped(u: string) {
     const r = await dbSelect('sf_engine', { user_id: u });

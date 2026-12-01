@@ -133,6 +133,7 @@ export const ScreenerFastView: React.FC<{ token: string; opportunities: any[]; o
 
   const content = (() => {
     if (!st && !err) return <Text className="text-slate-400 text-center mt-10">Loading…</Text>;
+    if (!st && err && ['fast', 'history', 'connections', 'settings'].includes(page)) return <View className={card}><Text className="text-white font-bold mb-1">Screener Fast could not load</Text><Text className="text-slate-300 text-[13px] mb-3">{err}</Text><Btn kind="blue" label="Try again" onPress={load} /></View>;
     switch (page) {
       case 'fast': return st && <Dashboard st={st} mode={mode} setMode={setMode} opps={opps} form={form} setForm={setForm} busy={busy} onReview={review} go={setPage} />;
       case 'review': return exec && <ReviewPage exec={exec} onAmount={changeAmount} amount={form.amount} busy={busy} canConfirm={!!token && exec.state === 'READY'} onConfirm={confirm}
