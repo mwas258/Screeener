@@ -1,6 +1,6 @@
 /** Chat room: real messages from signed-in users, stored in Supabase (in memory when no database is configured). */
 import crypto from 'crypto';
-import { dbSelectRecent, dbInsert, dbSelect, dbUpdateWhere, dbDelete, isDbEnabled } from './db.js';
+import { dbSelectRecent, dbInsert, dbSelect, dbUpdateWhere, dbDelete, isDbEnabled, dbRpc, isMissingFunction } from './db.js';
 
 export type ChatCategory = 'spreads' | 'alpha';
 interface Row {
@@ -91,6 +91,16 @@ export async function postMessage(user: { id: string; displayName: string; isAdm
 }
 
 export async function toggleLike(userId: string, id: string): Promise<{ likes: number; likedByMe: boolean }> {
+  if (isDbEnabled()) {
+    try { // atomic in the database (migration 009); falls back below if it is not installed
+      const r = await dbRpc<{ found: boolean; liked: boolean; count: number }>('af_toggle_chat_like', { p_message_id: id, p_user_id: userId });
+      if (!r?.found) throw new ChatError(404, 'Message not found');
+      return { likes: r.count, likedByMe: r.liked };
+    } catch (err) {
+      if (err instanceof ChatError) throw err;
+      if (!isMissingFunction(err)) throw err;
+    }
+  }
   let row: Row | undefined;
   if (isDbEnabled()) row = (await dbSelect<Row>('chat_messages', { id }))[0];
   else row = memory.find(r => r.id === id);

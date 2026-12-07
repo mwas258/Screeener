@@ -2,7 +2,7 @@
  * Persistence for Screener Fast. Supabase when configured (tables from migration 007), in-memory otherwise.
  * Every read/write is scoped by userId, so one owner can never touch another owner's rows.
  */
-import { dbInsert, dbSelect, dbSelectRecent, dbUpsert, isDbEnabled, DbConflictError } from '../db.js';
+import { dbInsert, dbSelect, dbSelectRecent, dbUpsert, isDbEnabled, DbConflictError, dbRpc, isMissingFunction } from '../db.js';
 import { DEFAULT_SETTINGS, ExecutionRecord, FastSettings } from './types.js';
 
 export interface ConnectionRecord {
@@ -35,6 +35,8 @@ export interface FastStore {
   listExecutions(userId: string, limit?: number): Promise<ExecutionRecord[]>;
   getDaily(userId: string, day: string): Promise<DailyUsage>;
   setDaily(userId: string, d: DailyUsage): Promise<void>;
+  /** Atomically add to today's usage (database function when installed). */
+  addDaily(userId: string, day: string, capitalUsd: number, realisedUsd: number, executions: number): Promise<void>;
   isStopped(userId: string): Promise<boolean>;
   setStopped(userId: string, stopped: boolean): Promise<void>;
 }
@@ -62,6 +64,10 @@ export class MemoryStore implements FastStore {
   }
   async getDaily(u: string, day: string) { return this.daily.get(`${u}:${day}`) || { day, capitalUsd: 0, executions: 0 }; }
   async setDaily(u: string, d: DailyUsage) { this.daily.set(`${u}:${d.day}`, d); }
+  async addDaily(u: string, day: string, capitalUsd: number, realisedUsd: number, executions: number) {
+    const d = await this.getDaily(u, day);
+    this.daily.set(`${u}:${day}`, { day, capitalUsd: d.capitalUsd + capitalUsd, executions: d.executions + executions, realisedUsd: (d.realisedUsd || 0) + realisedUsd });
+  }
   async isStopped(u: string) { return this.stopped.get(u) === true; }
   async setStopped(u: string, v: boolean) { this.stopped.set(u, v); }
 }
@@ -128,6 +134,12 @@ export class SupabaseStore implements FastStore {
   async getDaily(u: string, day: string) {
     const r = await dbSelect('sf_daily_limits', { user_id: u, day });
     return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions), realisedUsd: Number(r[0].realised_usd || 0) } : { day, capitalUsd: 0, executions: 0, realisedUsd: 0 };
+  }
+  async addDaily(u: string, day: string, capitalUsd: number, realisedUsd: number, executions: number) {
+    try { await dbRpc('sf_add_daily_usage', { p_user_id: u, p_day: day, p_capital_usd: capitalUsd, p_realised_usd: realisedUsd, p_executions: executions }); return; }
+    catch (err) { if (!isMissingFunction(err)) throw err; }
+    const d = await this.getDaily(u, day); // migration 009 not run: older read-then-write path
+    await this.setDaily(u, { day, capitalUsd: d.capitalUsd + capitalUsd, executions: d.executions + executions, realisedUsd: (d.realisedUsd || 0) + realisedUsd });
   }
   async setDaily(u: string, d: DailyUsage) {
     const row: any = { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 };

@@ -1834,13 +1834,11 @@ var init_engine = __esm({
             await this.d.store.saveExecution(e);
             return e;
           }
-          const daily = await this.d.store.getDaily(userId, this.day());
-          await this.d.store.setDaily(userId, { day: daily.day, capitalUsd: daily.capitalUsd + e.investmentQuote, executions: daily.executions + 1 });
+          await this.d.store.addDaily(userId, this.day(), e.investmentQuote, 0, 1);
           await this.run(userId, e, settings, q);
           const rp = e.report?.realisedProfitQuote;
           if (rp != null && STABLES.includes(e.quote)) {
-            const d2 = await this.d.store.getDaily(userId, this.day());
-            await this.d.store.setDaily(userId, { ...d2, realisedUsd: (d2.realisedUsd || 0) + rp });
+            await this.d.store.addDaily(userId, this.day(), 0, rp, 0);
           }
           return e;
         });
@@ -2081,12 +2079,14 @@ __export(db_exports, {
   DbError: () => DbError,
   dbDelete: () => dbDelete,
   dbInsert: () => dbInsert,
+  dbRpc: () => dbRpc,
   dbSelect: () => dbSelect,
   dbSelectRecent: () => dbSelectRecent,
   dbUpdateWhere: () => dbUpdateWhere,
   dbUpsert: () => dbUpsert,
   getDbStatus: () => getDbStatus,
-  isDbEnabled: () => isDbEnabled
+  isDbEnabled: () => isDbEnabled,
+  isMissingFunction: () => isMissingFunction
 });
 function baseUrl() {
   return (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
@@ -2175,6 +2175,15 @@ async function getDbStatus(force = false) {
   }
   lastStatus = { at: Date.now(), value };
   return value;
+}
+async function dbRpc(fn, args = {}) {
+  const res = await request(`rpc/${fn}`, { method: "POST", headers: headers(), body: JSON.stringify(args) });
+  if (!res.ok) throw await failure(res);
+  return await res.json().catch(() => null);
+}
+function isMissingFunction(err) {
+  const e = err;
+  return Boolean(e && (e.code === "PGRST202" || e.code === "42883" || e.status === 404));
 }
 var DbError, DbConflictError, lastStatus;
 var init_db = __esm({
@@ -2280,6 +2289,10 @@ var init_store = __esm({
       async setDaily(u, d) {
         this.daily.set(`${u}:${d.day}`, d);
       }
+      async addDaily(u, day, capitalUsd, realisedUsd, executions) {
+        const d = await this.getDaily(u, day);
+        this.daily.set(`${u}:${day}`, { day, capitalUsd: d.capitalUsd + capitalUsd, executions: d.executions + executions, realisedUsd: (d.realisedUsd || 0) + realisedUsd });
+      }
       async isStopped(u) {
         return this.stopped.get(u) === true;
       }
@@ -2362,6 +2375,16 @@ var init_store = __esm({
       async getDaily(u, day) {
         const r = await dbSelect("sf_daily_limits", { user_id: u, day });
         return r[0] ? { day, capitalUsd: Number(r[0].capital_usd), executions: Number(r[0].executions), realisedUsd: Number(r[0].realised_usd || 0) } : { day, capitalUsd: 0, executions: 0, realisedUsd: 0 };
+      }
+      async addDaily(u, day, capitalUsd, realisedUsd, executions) {
+        try {
+          await dbRpc("sf_add_daily_usage", { p_user_id: u, p_day: day, p_capital_usd: capitalUsd, p_realised_usd: realisedUsd, p_executions: executions });
+          return;
+        } catch (err) {
+          if (!isMissingFunction(err)) throw err;
+        }
+        const d = await this.getDaily(u, day);
+        await this.setDaily(u, { day, capitalUsd: d.capitalUsd + capitalUsd, executions: d.executions + executions, realisedUsd: (d.realisedUsd || 0) + realisedUsd });
       }
       async setDaily(u, d) {
         const row = { id: `${u}:${d.day}`, user_id: u, day: d.day, capital_usd: d.capitalUsd, executions: d.executions, realised_usd: d.realisedUsd || 0 };
@@ -5961,6 +5984,16 @@ async function postMessage(user, rawText, rawCategory) {
   return toMessage(row, user.id);
 }
 async function toggleLike(userId, id) {
+  if (isDbEnabled()) {
+    try {
+      const r = await dbRpc("af_toggle_chat_like", { p_message_id: id, p_user_id: userId });
+      if (!r?.found) throw new ChatError(404, "Message not found");
+      return { likes: r.count, likedByMe: r.liked };
+    } catch (err) {
+      if (err instanceof ChatError) throw err;
+      if (!isMissingFunction(err)) throw err;
+    }
+  }
   let row;
   if (isDbEnabled()) row = (await dbSelect("chat_messages", { id }))[0];
   else row = memory.find((r) => r.id === id);
@@ -6679,7 +6712,7 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, fastHits, fastUid, fastMode, fillCheckLimiter, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, fastHits, fastUid, fastMode, fillCheckLimiter, dbFunctionError, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -7876,6 +7909,24 @@ var init_server = __esm({
         results: testResults
       });
     });
+    dbFunctionError = (res, err) => isMissingFunction(err) ? res.status(503).json({ error: "Database functions are not installed. Run supabase/migrations/009_database_functions.sql in the Supabase SQL editor." }) : sendServerError(res, err);
+    app.get("/api/admin/stats", adminMiddleware, wrap(async (_req, res) => {
+      if (!isDbEnabled()) return res.status(503).json({ error: "Database is not configured" });
+      try {
+        res.json(await dbRpc("af_admin_stats"));
+      } catch (err) {
+        dbFunctionError(res, err);
+      }
+    }));
+    app.post("/api/admin/purge", adminMiddleware, wrap(async (req, res) => {
+      if (!isDbEnabled()) return res.status(503).json({ error: "Database is not configured" });
+      const days = (v, d) => Number.isFinite(Number(v)) && Number(v) >= 1 ? Math.min(3650, Math.floor(Number(v))) : d;
+      try {
+        res.json(await dbRpc("af_purge_old_data", { p_chat_days: days(req.body?.chatDays, 30), p_resolved_ticket_days: days(req.body?.resolvedTicketDays, 180) }));
+      } catch (err) {
+        dbFunctionError(res, err);
+      }
+    }));
     app.post("/api/provider/config", adminMiddleware, (req, res) => {
       const { apiKey } = req.body;
       setProviderApiKey(apiKey || "");

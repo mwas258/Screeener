@@ -114,7 +114,7 @@ import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.
 import { listMessages as listChatMessages, postMessage as postChatMessage, toggleLike as toggleChatLike, deleteMessage as deleteChatMessage, ChatError } from './apps/api/src/services/chat-service.js';
 import { initiateCryptoPayment, handleCryptoIpn, verifyIpnSignature, cryptoConfig } from './apps/api/src/services/crypto-pay-service.js';
 import { listCoins, coinDetail } from './apps/api/src/services/market-data-service.js';
-import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert } from './apps/api/src/services/db.js';
+import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert, dbRpc, isMissingFunction } from './apps/api/src/services/db.js';
 import { createFailureRateLimiter } from './apps/api/src/services/rate-limit.js';
 import { registerStateCodec, hydrateUserState, persistUserState, StateConflictError } from './apps/api/src/services/user-state.js';
 import { AlertRule, InAppNotification, DailyTaskId } from './packages/shared/src/types.js';
@@ -1754,6 +1754,25 @@ app.get('/api/tests/run', async (req, res) => {
 });
 
 // Provider API Key configuration endpoint
+// ---- Database functions (migration 009). Admin-only; nothing here runs on a schedule. ----
+const dbFunctionError = (res: Response, err: unknown) =>
+  isMissingFunction(err)
+    ? res.status(503).json({ error: 'Database functions are not installed. Run supabase/migrations/009_database_functions.sql in the Supabase SQL editor.' })
+    : sendServerError(res, err);
+
+app.get('/api/admin/stats', adminMiddleware, wrap(async (_req, res) => {
+  if (!isDbEnabled()) return res.status(503).json({ error: 'Database is not configured' });
+  try { res.json(await dbRpc('af_admin_stats')); } catch (err) { dbFunctionError(res, err); }
+}));
+
+// Deletes old chat messages and resolved support tickets. Only an admin calling this does it.
+app.post('/api/admin/purge', adminMiddleware, wrap(async (req, res) => {
+  if (!isDbEnabled()) return res.status(503).json({ error: 'Database is not configured' });
+  const days = (v: unknown, d: number) => (Number.isFinite(Number(v)) && Number(v) >= 1 ? Math.min(3650, Math.floor(Number(v))) : d);
+  try { res.json(await dbRpc('af_purge_old_data', { p_chat_days: days(req.body?.chatDays, 30), p_resolved_ticket_days: days(req.body?.resolvedTicketDays, 180) })); }
+  catch (err) { dbFunctionError(res, err); }
+}));
+
 app.post('/api/provider/config', adminMiddleware, (req, res) => {
   const { apiKey } = req.body;
   setProviderApiKey(apiKey || '');

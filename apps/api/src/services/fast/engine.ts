@@ -290,14 +290,12 @@ export class FastEngine {
         return e;
       }
       // Reserve daily capital/executions BEFORE sending, so a crash cannot leave the limits understated.
-      const daily = await this.d.store.getDaily(userId, this.day());
-      await this.d.store.setDaily(userId, { day: daily.day, capitalUsd: daily.capitalUsd + e.investmentQuote, executions: daily.executions + 1 });
+      await this.d.store.addDaily(userId, this.day(), e.investmentQuote, 0, 1);
       await this.run(userId, e, settings, q);
       // Realised P&L (actual fills and fees only) counts toward the daily loss limit; undeterminable results are not guessed.
       const rp = e.report?.realisedProfitQuote;
       if (rp != null && STABLES.includes(e.quote)) {
-        const d2 = await this.d.store.getDaily(userId, this.day());
-        await this.d.store.setDaily(userId, { ...d2, realisedUsd: (d2.realisedUsd || 0) + rp });
+        await this.d.store.addDaily(userId, this.day(), 0, rp, 0);
       }
       return e;
     });
