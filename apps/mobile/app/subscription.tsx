@@ -71,7 +71,7 @@ export default function SubscriptionScreen() {
               Yearly
             </Text>
             <View className="bg-[#FFC107] px-1.5 py-0.2 rounded-full">
-              <Text className="text-[9px] font-bold text-slate-950">SAVE 10%</Text>
+              <Text className="text-[9px] font-bold text-black">SAVE 10%</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -212,7 +212,7 @@ export default function SubscriptionScreen() {
           {isSubmitting ? (
             <ActivityIndicator color="#1A1A1A" />
           ) : (
-            <Text className="text-slate-950 font-bold text-sm">
+            <Text className="text-black font-bold text-sm">
               Confirm & Pay {paymentMethod === 'mpesa' ? `KSh ${(currentPlan as any).kes.toLocaleString()}` : `$${currentPlan.usd}`}
             </Text>
           )}

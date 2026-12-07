@@ -126,7 +126,7 @@ function ErrorBox({ message, onRetry }: { message: string; onRetry: () => void }
         className="mt-4 min-h-[48px] px-6 rounded-xl items-center justify-center"
         style={{ backgroundColor: ACCENT }}
       >
-        <Text className="text-slate-950 font-bold text-sm">Try again</Text>
+        <Text className="text-black font-bold text-sm">Try again</Text>
       </TouchableOpacity>
     </View>
   );
@@ -392,7 +392,7 @@ export default function MarketsScreen() {
           className="min-h-[48px] items-center justify-center rounded-xl mb-2"
           style={{ backgroundColor: ACCENT }}
         >
-          <Text className="text-slate-950 text-sm font-bold">Look up “{q}” on exchanges & DEXes</Text>
+          <Text className="text-black text-sm font-bold">Look up “{q}” on exchanges & DEXes</Text>
         </TouchableOpacity>
       )}
       <View className="h-6" />
@@ -433,7 +433,7 @@ export default function MarketsScreen() {
               }`}
               style={filter === f.id ? { backgroundColor: ACCENT } : undefined}
             >
-              <Text className={`text-xs font-bold ${filter === f.id ? 'text-slate-950' : 'text-slate-400'}`}>{f.label}</Text>
+              <Text className={`text-xs font-bold ${filter === f.id ? 'text-black' : 'text-slate-400'}`}>{f.label}</Text>
             </TouchableOpacity>
           ))}
         </View>

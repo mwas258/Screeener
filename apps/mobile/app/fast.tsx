@@ -17,16 +17,16 @@ const logo = (ex: string, size = 36) => <ExchangeLogo name={ex} websiteUrl={`htt
 // Palette from the design mockup
 const C = { bg: 'bg-[#0B0D10]', card: 'bg-[#15191E]', line: 'border-[#262E38]', green: 'bg-[#B6F23A]', field: 'bg-[#1D232A]' };
 const card = `${C.card} border ${C.line} rounded-2xl p-4 mb-3`;
-const field = `${C.field} border ${C.line} rounded-xl px-3 py-2.5 text-white text-sm`;
+const field = `${C.field} border ${C.line} rounded-xl px-3 py-2.5 text-[#F4F6F8] text-sm`;
 const n = (x: any, d = 2) => (x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const usd = (x: any, d = 2) => (x == null || !Number.isFinite(Number(x)) ? '—' : `$${n(x, d)}`);
 
 const Row = ({ k, v, tone }: { k: string; v: any; tone?: 'pos' | 'neg' }) => (
-  <View className="flex-row justify-between py-1.5"><Text className="text-slate-300 text-[13px]">{k}</Text><Text className={`text-[13px] font-semibold ${tone === 'pos' ? 'text-[#35D07F]' : tone === 'neg' ? 'text-[#FF5C5C]' : 'text-white'}`}>{v}</Text></View>
+  <View className="flex-row justify-between py-1.5"><Text className="text-[#C7CED6] text-[13px]">{k}</Text><Text className={`text-[13px] font-semibold ${tone === 'pos' ? 'text-[#35D07F]' : tone === 'neg' ? 'text-[#FF5C5C]' : 'text-[#F4F6F8]'}`}>{v}</Text></View>
 );
 const Btn = ({ label, onPress, disabled, kind = 'green', icon }: { label: string; onPress: () => void; disabled?: boolean; kind?: 'green' | 'outline' | 'red' | 'redOutline' | 'blue'; icon?: React.ReactNode }) => {
   const cls = kind === 'green' ? `${C.green}` : kind === 'red' ? 'bg-[#FF5C5C]' : kind === 'blue' ? 'bg-[#B6F23A]' : kind === 'redOutline' ? 'border border-[#FF5C5C]' : 'border border-[#B6F23A]/70';
-  const txt = kind === 'green' || kind === 'blue' ? 'text-slate-950' : kind === 'redOutline' ? 'text-[#FF5C5C]' : kind === 'outline' ? 'text-[#B6F23A]' : 'text-white';
+  const txt = kind === 'green' || kind === 'blue' ? 'text-black' : kind === 'redOutline' ? 'text-[#FF5C5C]' : kind === 'outline' ? 'text-[#B6F23A]' : 'text-[#F4F6F8]';
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled} activeOpacity={0.85} className={`flex-row items-center justify-center gap-2 py-3.5 rounded-xl ${cls} ${disabled ? 'opacity-50' : ''}`}>
       {icon}<Text className={`text-[15px] font-bold ${txt}`}>{label}</Text>
@@ -34,7 +34,7 @@ const Btn = ({ label, onPress, disabled, kind = 'green', icon }: { label: string
   );
 };
 const Coin = ({ pair }: { pair: string }) => (
-  <View className="w-11 h-11 rounded-full bg-[#F7931A] items-center justify-center"><Text className="text-white font-extrabold">{(pair.split('/')[0] || '?').slice(0, 1)}</Text></View>
+  <View className="w-11 h-11 rounded-full bg-[#F7931A] items-center justify-center"><Text className="text-[#F4F6F8] font-extrabold">{(pair.split('/')[0] || '?').slice(0, 1)}</Text></View>
 );
 
 export default function FastScreen() {
@@ -71,7 +71,7 @@ export default function FastScreen() {
   const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(''); try { await fn(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
   const back = () => { if (screen === 'console') router.back(); else if (screen === 'result' || screen === 'execution') { setScreen('console'); load(); } else setScreen('console'); };
 
-  if (me && !isAdmin) return <View className={`flex-1 ${C.bg} items-center justify-center p-6`}><Text className="text-slate-300 text-center">Screener Fast is available to the account owner only.</Text></View>;
+  if (me && !isAdmin) return <View className={`flex-1 ${C.bg} items-center justify-center p-6`}><Text className="text-[#C7CED6] text-center">Screener Fast is available to the account owner only.</Text></View>;
 
   const review = () => run(async () => {
     if (!keyRef.current) keyRef.current = `k${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
@@ -97,7 +97,7 @@ export default function FastScreen() {
     <View className={`flex-1 ${C.bg}`} style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center justify-center px-4 py-3">
         <TouchableOpacity accessibilityLabel="Back" onPress={back} className="absolute left-3 p-2"><ChevronLeft color="#fff" size={22} /></TouchableOpacity>
-        <Text className="text-white text-[17px] font-bold">{titles[screen]}</Text>
+        <Text className="text-[#F4F6F8] text-[17px] font-bold">{titles[screen]}</Text>
         {screen === 'console' && <View className={`absolute right-4 px-2 py-1 rounded-lg ${mode === 'live' ? 'bg-[#FF5C5C]/20' : 'bg-[#B6F23A]/20'}`}><Text className={`text-[10px] font-bold ${mode === 'live' ? 'text-[#FF5C5C]' : 'text-[#B6F23A]'}`}>{mode === 'live' ? 'LIVE' : 'PAPER'}</Text></View>}
       </View>
 
@@ -105,7 +105,7 @@ export default function FastScreen() {
         {st?.stopped && (
           <View className="bg-[#FF5C5C]/10 border border-[#FF5C5C]/40 rounded-2xl p-3 mb-3 flex-row items-center">
             <Text className="text-[#FF5C5C] text-sm font-semibold flex-1">Emergency stop is ON. Nothing can execute.</Text>
-            <TouchableOpacity onPress={() => stop(false)} className="px-3 py-2 border border-slate-500 rounded-xl"><Text className="text-white text-xs font-bold">Release</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => stop(false)} className="px-3 py-2 border border-[#5A6573] rounded-xl"><Text className="text-[#F4F6F8] text-xs font-bold">Release</Text></TouchableOpacity>
           </View>
         )}
         {!!err && <View className="bg-[#FF5C5C]/10 border border-[#FF5C5C]/40 rounded-xl p-3 mb-3"><Text className="text-[#FF5C5C] text-sm">{err}</Text></View>}
@@ -128,7 +128,7 @@ export default function FastScreen() {
           {tabs.map(([id, label, Icon]) => (
             <TouchableOpacity key={id} onPress={() => setScreen(id)} className="flex-1 items-center py-2.5">
               <Icon size={21} color={screen === id ? '#B6F23A' : '#8F9BA8'} />
-              <Text className={`text-[11px] mt-1 ${screen === id ? 'text-[#B6F23A] font-bold' : 'text-slate-400'}`}>{label}</Text>
+              <Text className={`text-[11px] mt-1 ${screen === id ? 'text-[#B6F23A] font-bold' : 'text-[#8F9BA8]'}`}>{label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -138,7 +138,7 @@ export default function FastScreen() {
 }
 
 function Console({ st, mode, setMode, exec, form, setForm, scan, busy, onReview, onSettings, onStop }: any) {
-  if (!st) return <Text className="text-slate-400 text-center mt-10 text-sm">Loading… if this stays here, read the red message above.</Text>;
+  if (!st) return <Text className="text-[#8F9BA8] text-center mt-10 text-sm">Loading… if this stays here, read the red message above.</Text>;
   const connected = mode === 'paper' ? st.settings.allowedExchanges.length : st.connections.filter((c: any) => c.status === 'connected').length;
   const total = st.settings.allowedExchanges.length;
   const stable = ['USDT', 'USDC', 'USD', 'BUSD'];
@@ -146,34 +146,34 @@ function Console({ st, mode, setMode, exec, form, setForm, scan, busy, onReview,
   const calc = exec?.qualification?.calculation;
   const opps: any[] = ((scan as any)?.opportunities || []).slice(0, 8);
   const tile = (icon: React.ReactNode, label: string, value: string) => (
-    <View className={`${card} flex-1 mb-0`}>{icon}<Text className="text-slate-300 text-[12px] mt-2">{label}</Text><Text className="text-white text-xl font-extrabold">{value}</Text></View>
+    <View className={`${card} flex-1 mb-0`}>{icon}<Text className="text-[#C7CED6] text-[12px] mt-2">{label}</Text><Text className="text-[#F4F6F8] text-xl font-extrabold">{value}</Text></View>
   );
   return (
     <View>
       <View className="bg-[#1D232A] border border-[#3C4A1E] rounded-2xl p-4 mb-3 flex-row items-center">
         <Zap color="#B6F23A" size={34} fill="#B6F23A" />
-        <View className="flex-1 ml-3"><Text className="text-white text-xl font-extrabold">Screener Fast</Text><Text className="text-slate-300 text-xs">Arbitrage execution console</Text></View>
-        <View className={`px-2.5 py-1 rounded-lg ${st.stopped ? 'bg-[#FF5C5C]' : 'bg-[#B6F23A]'}`}><Text className="text-slate-950 text-[11px] font-extrabold">{st.stopped ? 'STOPPED' : 'READY'}</Text></View>
+        <View className="flex-1 ml-3"><Text className="text-[#F4F6F8] text-xl font-extrabold">Screener Fast</Text><Text className="text-[#C7CED6] text-xs">Arbitrage execution console</Text></View>
+        <View className={`px-2.5 py-1 rounded-lg ${st.stopped ? 'bg-[#FF5C5C]' : 'bg-[#B6F23A]'}`}><Text className="text-black text-[11px] font-extrabold">{st.stopped ? 'STOPPED' : 'READY'}</Text></View>
       </View>
       <View className="flex-row gap-3 mb-3">{tile(<ShieldCheck color="#B6F23A" size={20} />, 'Connected Exchanges', `${connected} / ${total}`)}{tile(<Wallet color="#60A5FA" size={20} />, 'Available Balance', usd(bal))}</View>
       <View className="flex-row gap-3 mb-3">{tile(<TrendingUp color="#B6F23A" size={20} />, 'Today Executed', String(st.daily.executions))}{tile(<DollarSign color="#B6F23A" size={20} />, 'Capital Allocated', usd(st.daily.capitalUsd))}</View>
       <View className="flex-row gap-3 mb-3">{tile(<DollarSign color={(st.daily.realisedUsd || 0) >= 0 ? '#35D07F' : '#FF5C5C'} size={20} />, "Today's Realised P&L", usd(st.daily.realisedUsd || 0))}{tile(<AlertTriangle color={st.attention ? '#FFB547' : '#8F9BA8'} size={20} />, 'Needs Attention', String(st.attention || 0))}</View>
 
       <View className={card}>
-        <View className="flex-row justify-between items-center mb-2"><Text className="text-white font-bold text-[15px]">Selected Opportunity</Text>
-          <View className="flex-row gap-1">{(['paper', 'live'] as Mode[]).map((m) => <TouchableOpacity key={m} onPress={() => setMode(m)} className={`px-2.5 py-1 rounded-lg ${mode === m ? 'bg-[#B6F23A]' : 'border border-[#323C48]'}`}><Text className={`text-[11px] font-bold ${mode === m ? 'text-slate-950' : 'text-slate-300'}`}>{m}</Text></TouchableOpacity>)}</View></View>
+        <View className="flex-row justify-between items-center mb-2"><Text className="text-[#F4F6F8] font-bold text-[15px]">Selected Opportunity</Text>
+          <View className="flex-row gap-1">{(['paper', 'live'] as Mode[]).map((m) => <TouchableOpacity key={m} onPress={() => setMode(m)} className={`px-2.5 py-1 rounded-lg ${mode === m ? 'bg-[#B6F23A]' : 'border border-[#323C48]'}`}><Text className={`text-[11px] font-bold ${mode === m ? 'text-black' : 'text-[#C7CED6]'}`}>{m}</Text></TouchableOpacity>)}</View></View>
         {opps.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
             {opps.map((o, i) => (
               <TouchableOpacity key={i} onPress={() => setForm((f: any) => ({ ...f, pair: o.pair || f.pair, buy: String(o.buyExchange?.id || o.buyExchange?.name || '').toLowerCase(), sell: String(o.sellExchange?.id || o.sellExchange?.name || '').toLowerCase() }))} className="mr-2 px-3 py-2 rounded-xl border border-[#323C48]">
-                <Text className="text-white text-xs font-semibold">{o.pair}</Text><Text className="text-slate-400 text-[10px]">{o.buyExchange?.name} → {o.sellExchange?.name}</Text>
+                <Text className="text-[#F4F6F8] text-xs font-semibold">{o.pair}</Text><Text className="text-[#8F9BA8] text-[10px]">{o.buyExchange?.name} → {o.sellExchange?.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
         )}
         <View className="flex-row items-center mb-3">
           <Coin pair={form.pair || '?'} />
-          <View className="ml-3 flex-1"><Text className="text-white text-lg font-extrabold">{form.pair || 'Choose a pair'}</Text><Text className="text-slate-400 text-[12px]">{form.buy && form.sell ? `Buy ${form.buy.toUpperCase()} → Sell ${form.sell.toUpperCase()}` : 'Pick from the scanner or type below'}</Text></View>
+          <View className="ml-3 flex-1"><Text className="text-[#F4F6F8] text-lg font-extrabold">{form.pair || 'Choose a pair'}</Text><Text className="text-[#8F9BA8] text-[12px]">{form.buy && form.sell ? `Buy ${form.buy.toUpperCase()} → Sell ${form.sell.toUpperCase()}` : 'Pick from the scanner or type below'}</Text></View>
         </View>
         <View className="flex-row gap-2 mb-2">
           <TextInput className={`${field} flex-1`} placeholder="BTC/USDT" placeholderTextColor="#8F9BA8" autoCapitalize="characters" value={form.pair} onChangeText={(v) => setForm({ ...form, pair: v })} />
@@ -184,14 +184,14 @@ function Console({ st, mode, setMode, exec, form, setForm, scan, busy, onReview,
           <TextInput className={`${field} flex-1`} placeholder="Sell exchange" placeholderTextColor="#8F9BA8" autoCapitalize="none" value={form.sell} onChangeText={(v) => setForm({ ...form, sell: v.toLowerCase() })} />
         </View>
         <View className="flex-row gap-3 pt-3 border-t border-[#262E38]">
-          <View className="flex-1"><Text className="text-slate-400 text-[12px]">Est. Net Profit</Text><Text className={`text-xl font-extrabold ${calc ? (calc.netProfitQuote > 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]') : 'text-slate-500'}`}>{calc ? usd(calc.netProfitQuote) : '—'}</Text></View>
-          <View className="flex-1"><Text className="text-slate-400 text-[12px]">Est. ROI</Text><Text className={`text-xl font-extrabold ${calc ? (calc.netRoiPct > 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]') : 'text-slate-500'}`}>{calc ? `${n(calc.netRoiPct, 2)}%` : '—'}</Text></View>
+          <View className="flex-1"><Text className="text-[#8F9BA8] text-[12px]">Est. Net Profit</Text><Text className={`text-xl font-extrabold ${calc ? (calc.netProfitQuote > 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]') : 'text-[#6F7B88]'}`}>{calc ? usd(calc.netProfitQuote) : '—'}</Text></View>
+          <View className="flex-1"><Text className="text-[#8F9BA8] text-[12px]">Est. ROI</Text><Text className={`text-xl font-extrabold ${calc ? (calc.netRoiPct > 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]') : 'text-[#6F7B88]'}`}>{calc ? `${n(calc.netRoiPct, 2)}%` : '—'}</Text></View>
         </View>
-        <Text className="text-slate-500 text-[10px] mt-1">Figures appear after the server reviews an opportunity.</Text>
+        <Text className="text-[#6F7B88] text-[10px] mt-1">Figures appear after the server reviews an opportunity.</Text>
       </View>
 
       <Btn label={busy ? 'Checking…' : 'Review Opportunity'} disabled={busy || !form.pair || !form.buy || !form.sell || !(Number(form.amount) > 0)} onPress={onReview} icon={<Zap size={17} color="#020617" />} />
-      <TouchableOpacity onPress={onSettings} className={`${card} mt-3 flex-row items-center`}><Cog color="#60A5FA" size={18} /><Text className="text-white font-semibold flex-1 ml-3">Execution Settings</Text><ChevronRight color="#8F9BA8" size={18} /></TouchableOpacity>
+      <TouchableOpacity onPress={onSettings} className={`${card} mt-3 flex-row items-center`}><Cog color="#60A5FA" size={18} /><Text className="text-[#F4F6F8] font-semibold flex-1 ml-3">Execution Settings</Text><ChevronRight color="#8F9BA8" size={18} /></TouchableOpacity>
       <Btn kind="redOutline" label="Emergency Stop" onPress={onStop} icon={<AlertTriangle size={16} color="#FF5C5C" />} />
     </View>
   );
@@ -216,29 +216,29 @@ function Review({ exec, busy, canConfirm, onConfirm, onCancel, onRefresh, onAmou
         {ok ? <CheckCircle2 color="#B6F23A" size={20} /> : <XCircle color="#FF5C5C" size={20} />}
         <Text className={`text-[17px] font-extrabold ${ok ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}`}>{ok ? 'QUALIFIED' : 'NOT QUALIFIED'}</Text>
       </View>
-      <View className={`${card} flex-row items-center`}><Coin pair={exec.pair} /><Text className="text-white text-2xl font-extrabold ml-3">{exec.pair}</Text><Text className="text-slate-500 text-xs ml-auto">{exec.mode}</Text></View>
+      <View className={`${card} flex-row items-center`}><Coin pair={exec.pair} /><Text className="text-[#F4F6F8] text-2xl font-extrabold ml-3">{exec.pair}</Text><Text className="text-[#6F7B88] text-xs ml-auto">{exec.mode}</Text></View>
       <View className="flex-row gap-3 mb-3">
         {[['Buy on', exec.buyExchange], ['Sell on', exec.sellExchange]].map(([l, ex]) => (
-          <View key={l} className={`${card} flex-1 mb-0`}><Text className="text-slate-400 text-[12px]">{l}</Text><View className="flex-row items-center gap-2 mt-1">{logo(ex, 28)}<Text className="text-white font-extrabold text-[15px] capitalize flex-1" numberOfLines={1}>{ex}</Text></View></View>
+          <View key={l} className={`${card} flex-1 mb-0`}><Text className="text-[#8F9BA8] text-[12px]">{l}</Text><View className="flex-row items-center gap-2 mt-1">{logo(ex, 28)}<Text className="text-[#F4F6F8] font-extrabold text-[15px] capitalize flex-1" numberOfLines={1}>{ex}</Text></View></View>
         ))}
       </View>
-      {!ok && q && <View className={`${card} border-[#FF5C5C]/60`}><Text className="text-[#FF5C5C] font-bold text-sm mb-2">Rejection reasons</Text>{q.failed.map((f: any) => <Text key={f.id} className="text-slate-200 text-[13px] mb-1.5"><Text className="font-bold">{f.label}: </Text>{f.detail}</Text>)}</View>}
+      {!ok && q && <View className={`${card} border-[#FF5C5C]/60`}><Text className="text-[#FF5C5C] font-bold text-sm mb-2">Rejection reasons</Text>{q.failed.map((f: any) => <Text key={f.id} className="text-[#E3E7EB] text-[13px] mb-1.5"><Text className="font-bold">{f.label}: </Text>{f.detail}</Text>)}</View>}
       {c && (
         <>
           <View className="flex-row gap-3 mb-3">
-            <View className={`${card} flex-1 mb-0`}><Text className="text-slate-400 text-[12px]">Buy VWAP</Text><Text className="text-white text-lg font-extrabold">{usd(c.buy.vwap, c.buy.vwap < 10 ? 5 : 2)}</Text></View>
-            <View className={`${card} flex-1 mb-0`}><Text className="text-slate-400 text-[12px]">Sell VWAP</Text><Text className="text-white text-lg font-extrabold">{usd(c.sell.vwap, c.sell.vwap < 10 ? 5 : 2)}</Text></View>
+            <View className={`${card} flex-1 mb-0`}><Text className="text-[#8F9BA8] text-[12px]">Buy VWAP</Text><Text className="text-[#F4F6F8] text-lg font-extrabold">{usd(c.buy.vwap, c.buy.vwap < 10 ? 5 : 2)}</Text></View>
+            <View className={`${card} flex-1 mb-0`}><Text className="text-[#8F9BA8] text-[12px]">Sell VWAP</Text><Text className="text-[#F4F6F8] text-lg font-extrabold">{usd(c.sell.vwap, c.sell.vwap < 10 ? 5 : 2)}</Text></View>
           </View>
           <View className={card}>
-            <Text className="text-white font-bold text-[14px] mb-2">Order Book Depth</Text>
+            <Text className="text-[#F4F6F8] font-bold text-[14px] mb-2">Order Book Depth</Text>
             <View className="flex-row gap-3">
               {[[depthBuy, '#B6F23A'], [depthSell, '#B6F23A']].map(([d, col], i) => (
-                <View key={i} className="flex-1"><View className="h-2 rounded-full bg-[#262E38] overflow-hidden"><View style={{ width: `${Math.max(4, ((d as number) / maxD) * 100)}%`, backgroundColor: col as string, height: 8 }} /></View><Text className="text-slate-300 text-[12px] mt-1 text-right">{short(d as number)}</Text></View>
+                <View key={i} className="flex-1"><View className="h-2 rounded-full bg-[#262E38] overflow-hidden"><View style={{ width: `${Math.max(4, ((d as number) / maxD) * 100)}%`, backgroundColor: col as string, height: 8 }} /></View><Text className="text-[#C7CED6] text-[12px] mt-1 text-right">{short(d as number)}</Text></View>
               ))}
             </View>
           </View>
           <View className={card}>
-            <Text className="text-white font-bold text-[14px] mb-1">Profitability Calculation</Text>
+            <Text className="text-[#F4F6F8] font-bold text-[14px] mb-1">Profitability Calculation</Text>
             <Row k="Investment" v={usd(exec.investmentQuote)} />
             <Row k="Quantity" v={`${n(c.quantity, 6)} ${base}`} />
             <Row k="Gross Profit" v={usd(c.grossProfitQuote)} tone={c.grossProfitQuote > 0 ? 'pos' : 'neg'} />
@@ -252,7 +252,7 @@ function Review({ exec, busy, canConfirm, onConfirm, onCancel, onRefresh, onAmou
             </View>
             <Row k="Needed / available" v={`${usd(c.requiredCapitalQuote)} / ${usd(c.availableQuoteBuy)}`} />
             <Row k="Data checked" v={new Date(q.evaluatedAt).toLocaleTimeString()} />
-            {c.notes.map((t: string, i: number) => <Text key={i} className="text-slate-500 text-[11px] mt-1">{t}</Text>)}
+            {c.notes.map((t: string, i: number) => <Text key={i} className="text-[#6F7B88] text-[11px] mt-1">{t}</Text>)}
           </View>
         </>
       )}
@@ -261,13 +261,13 @@ function Review({ exec, busy, canConfirm, onConfirm, onCancel, onRefresh, onAmou
           {[...q.passed, ...q.failed].map((k: any) => (
             <View key={k.id} className="flex-row gap-2 py-1.5 items-start">
               {k.ok ? <CheckCircle2 size={18} color="#B6F23A" /> : <XCircle size={18} color="#FF5C5C" />}
-              <View className="flex-1"><Text className="text-white text-[13px]">{k.label}</Text>{!k.ok && <Text className="text-[#FF5C5C] text-[11px]">{k.detail}</Text>}</View>
+              <View className="flex-1"><Text className="text-[#F4F6F8] text-[13px]">{k.label}</Text>{!k.ok && <Text className="text-[#FF5C5C] text-[11px]">{k.detail}</Text>}</View>
             </View>
           ))}
         </View>
       )}
-      <View className={`${card} flex-row items-center justify-between`}><Text className="text-slate-300 text-[13px]">Execute with:</Text><TextInput className={`${field} w-36 text-right font-bold`} keyboardType="decimal-pad" value={amt} onChangeText={setAmt} editable={!busy} /></View>
-      <Text className="text-slate-500 text-[11px] -mt-2 mb-3">Change the amount and every figure is recalculated.</Text>
+      <View className={`${card} flex-row items-center justify-between`}><Text className="text-[#C7CED6] text-[13px]">Execute with:</Text><TextInput className={`${field} w-36 text-right font-bold`} keyboardType="decimal-pad" value={amt} onChangeText={setAmt} editable={!busy} /></View>
+      <Text className="text-[#6F7B88] text-[11px] -mt-2 mb-3">Change the amount and every figure is recalculated.</Text>
       {exec.mode === 'live' && ok && <Text className="text-[#FF5C5C] text-[11px] mb-2">Real money. Two orders on two exchanges are not atomic: one can fill while the other fails.</Text>}
       <Btn label={busy ? 'Working…' : 'Confirm Execution'} onPress={onConfirm} disabled={busy || !canConfirm} />
       <View className="h-2" />
@@ -285,7 +285,7 @@ function legStep(o: any, label: string) {
   return { label, sub: 'Submitting order…', st: 'active' as const };
 }
 const Dot = ({ st }: { st: 'done' | 'active' | 'wait' | 'warn' | 'fail' }) => (
-  <View className={`w-7 h-7 rounded-full items-center justify-center border-2 ${st === 'done' ? 'bg-[#35D07F] border-[#35D07F]' : st === 'active' ? 'border-[#FFB547]' : st === 'warn' ? 'border-[#FFB547] bg-[#FFB547]/20' : st === 'fail' ? 'bg-[#FF5C5C] border-[#FF5C5C]' : 'border-slate-600'}`}>
+  <View className={`w-7 h-7 rounded-full items-center justify-center border-2 ${st === 'done' ? 'bg-[#35D07F] border-[#35D07F]' : st === 'active' ? 'border-[#FFB547]' : st === 'warn' ? 'border-[#FFB547] bg-[#FFB547]/20' : st === 'fail' ? 'bg-[#FF5C5C] border-[#FF5C5C]' : 'border-[#4A5563]'}`}>
     {st === 'done' ? <CheckCircle2 size={16} color="#020617" /> : st === 'fail' ? <XCircle size={16} color="#fff" /> : st === 'active' ? <ActivityIndicator size="small" color="#FFB547" /> : null}
   </View>
 );
@@ -300,16 +300,16 @@ function Progress({ exec, details, setDetails }: any) {
   return (
     <View>
       <View className="rounded-xl py-3 mb-3 flex-row items-center justify-center gap-2 border border-[#FFB547] bg-[#FFB547]/10"><ActivityIndicator color="#FFB547" /><Text className="text-[#FFB547] text-[17px] font-extrabold">IN PROGRESS</Text></View>
-      <View className={`${card} flex-row items-center`}><Coin pair={exec.pair} /><View className="ml-3"><Text className="text-white text-xl font-extrabold">{exec.pair}</Text><Text className="text-slate-400 text-[12px] capitalize">{exec.buyExchange} → {exec.sellExchange}</Text></View></View>
+      <View className={`${card} flex-row items-center`}><Coin pair={exec.pair} /><View className="ml-3"><Text className="text-[#F4F6F8] text-xl font-extrabold">{exec.pair}</Text><Text className="text-[#8F9BA8] text-[12px] capitalize">{exec.buyExchange} → {exec.sellExchange}</Text></View></View>
       <View className="px-1 mb-3">
         {steps.map((s, i) => (
           <View key={s.label} className="flex-row">
-            <View className="items-center mr-4"><Dot st={s.st} />{i < steps.length - 1 && <View className={`w-0.5 flex-1 min-h-[28px] ${s.st === 'done' ? 'bg-[#35D07F]' : 'bg-slate-700'}`} />}</View>
-            <View className="pb-5 flex-1"><Text className="text-white text-[15px] font-bold">{s.label}</Text><Text className={`text-[13px] ${s.st === 'done' ? 'text-[#35D07F]' : s.st === 'fail' ? 'text-[#FF5C5C]' : s.st === 'warn' ? 'text-[#FFB547]' : 'text-slate-400'}`}>{s.sub}</Text></View>
+            <View className="items-center mr-4"><Dot st={s.st} />{i < steps.length - 1 && <View className={`w-0.5 flex-1 min-h-[28px] ${s.st === 'done' ? 'bg-[#35D07F]' : 'bg-[#3A4452]'}`} />}</View>
+            <View className="pb-5 flex-1"><Text className="text-[#F4F6F8] text-[15px] font-bold">{s.label}</Text><Text className={`text-[13px] ${s.st === 'done' ? 'text-[#35D07F]' : s.st === 'fail' ? 'text-[#FF5C5C]' : s.st === 'warn' ? 'text-[#FFB547]' : 'text-[#8F9BA8]'}`}>{s.sub}</Text></View>
           </View>
         ))}
       </View>
-      <View className={`${card} items-center`}><Text className="text-slate-400 text-[12px]">Execution Reference</Text><Text className="text-white text-xl font-extrabold">{exec.id}</Text></View>
+      <View className={`${card} items-center`}><Text className="text-[#8F9BA8] text-[12px]">Execution Reference</Text><Text className="text-[#F4F6F8] text-xl font-extrabold">{exec.id}</Text></View>
       <Btn kind="outline" label={details ? 'Hide Details' : 'View Details'} onPress={() => setDetails(!details)} />
       {details && <Detail exec={exec} />}
     </View>
@@ -320,11 +320,11 @@ function Detail({ exec }: any) {
   return (
     <View className="mt-3">
       {exec.orders.map((o: any) => (
-        <View key={o.id} className={card}><Text className="text-white font-bold text-[13px] capitalize">{o.leg} · {o.exchange} · {o.status}</Text>
-          <Text className="text-slate-300 text-[12px]">Filled {n(o.filledQty, 8)} / {n(o.requestedQty, 8)} · avg {n(o.avgPrice, 6)}</Text>
-          <Text className="text-slate-500 text-[11px]">Order ID {o.exchangeOrderId || o.id}</Text>{!!o.error && <Text className="text-[#FF5C5C] text-[12px]">{o.error}</Text>}</View>
+        <View key={o.id} className={card}><Text className="text-[#F4F6F8] font-bold text-[13px] capitalize">{o.leg} · {o.exchange} · {o.status}</Text>
+          <Text className="text-[#C7CED6] text-[12px]">Filled {n(o.filledQty, 8)} / {n(o.requestedQty, 8)} · avg {n(o.avgPrice, 6)}</Text>
+          <Text className="text-[#6F7B88] text-[11px]">Order ID {o.exchangeOrderId || o.id}</Text>{!!o.error && <Text className="text-[#FF5C5C] text-[12px]">{o.error}</Text>}</View>
       ))}
-      <View className={card}><Text className="text-white font-bold text-[13px] mb-1">Events</Text>{exec.events.map((e: any, i: number) => <Text key={i} className="text-slate-300 text-[11px] mb-0.5"><Text className="text-slate-500">{new Date(e.at).toLocaleTimeString()} </Text>{e.message}</Text>)}</View>
+      <View className={card}><Text className="text-[#F4F6F8] font-bold text-[13px] mb-1">Events</Text>{exec.events.map((e: any, i: number) => <Text key={i} className="text-[#C7CED6] text-[11px] mb-0.5"><Text className="text-[#6F7B88]">{new Date(e.at).toLocaleTimeString()} </Text>{e.message}</Text>)}</View>
     </View>
   );
 }
@@ -339,14 +339,14 @@ function Result({ exec, busy, details, setDetails, onDone, onReconcile }: any) {
     <View>
       <View className="items-center my-4">
         <View style={{ borderColor: tone }} className="w-24 h-24 rounded-full border-4 items-center justify-center">{good ? <CheckCircle2 size={52} color={tone} /> : bad ? <XCircle size={52} color={tone} /> : <Clock size={48} color={tone} />}</View>
-        <Text className="text-white text-2xl font-extrabold mt-3">{head}</Text>
+        <Text className="text-[#F4F6F8] text-2xl font-extrabold mt-3">{head}</Text>
         {!!subline && <Text style={{ color: tone }} className="text-[13px] mt-0.5 text-center">{subline}</Text>}
       </View>
       {r && (
         <>
           <View className={`rounded-2xl p-4 mb-3 border items-center ${r.realisedProfitQuote != null && r.realisedProfitQuote > 0 ? 'border-[#35D07F] bg-[#35D07F]/10' : 'border-[#262E38] bg-[#15191E]'}`}>
-            <Text className="text-slate-200 text-[14px] font-semibold">Realised Net Profit</Text>
-            <Text className={`text-[34px] font-extrabold ${r.realisedProfitQuote == null ? 'text-slate-400' : r.realisedProfitQuote >= 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}`}>{r.realisedProfitQuote == null ? 'Not determinable' : `${r.realisedProfitQuote >= 0 ? '+' : ''}${usd(r.realisedProfitQuote)}`}</Text>
+            <Text className="text-[#E3E7EB] text-[14px] font-semibold">Realised Net Profit</Text>
+            <Text className={`text-[34px] font-extrabold ${r.realisedProfitQuote == null ? 'text-[#8F9BA8]' : r.realisedProfitQuote >= 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}`}>{r.realisedProfitQuote == null ? 'Not determinable' : `${r.realisedProfitQuote >= 0 ? '+' : ''}${usd(r.realisedProfitQuote)}`}</Text>
             {r.realisedRoiPct != null && <Text className={r.realisedRoiPct >= 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}>{r.realisedRoiPct >= 0 ? '+' : ''}{n(r.realisedRoiPct, 3)}%</Text>}
           </View>
           <View className={card}>
@@ -358,7 +358,7 @@ function Result({ exec, busy, details, setDetails, onDone, onReconcile }: any) {
             <Row k="Fees" v={usd(r.actualFeesQuote)} />
             <Row k="Estimated vs realised" v={`${usd(r.estimatedNetProfitQuote)} / ${r.realisedProfitQuote == null ? '—' : usd(r.realisedProfitQuote)}`} />
             <Row k="Execution Time" v={`${n(r.durationMs / 1000, 2)} sec`} />
-            {(r.notes || []).map((t: string, i: number) => <Text key={i} className="text-slate-500 text-[11px] mt-1">{t}</Text>)}
+            {(r.notes || []).map((t: string, i: number) => <Text key={i} className="text-[#6F7B88] text-[11px] mt-1">{t}</Text>)}
           </View>
         </>
       )}
@@ -377,18 +377,18 @@ function HistoryList({ items, filter, setFilter, onOpen }: any) {
   return (
     <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-        {(['all', 'completed', 'partial', 'failed', 'cancelled', 'unhedged', 'recovery'] as const).map((f) => <TouchableOpacity key={f} onPress={() => setFilter(f)} className={`mr-2 px-4 py-2 rounded-xl items-center border ${filter === f ? 'bg-[#B6F23A] border-[#B6F23A]' : `${C.card} ${C.line}`}`}><Text className={`text-[12px] font-bold capitalize ${filter === f ? 'text-slate-950' : 'text-slate-300'}`}>{f}</Text></TouchableOpacity>)}
+        {(['all', 'completed', 'partial', 'failed', 'cancelled', 'unhedged', 'recovery'] as const).map((f) => <TouchableOpacity key={f} onPress={() => setFilter(f)} className={`mr-2 px-4 py-2 rounded-xl items-center border ${filter === f ? 'bg-[#B6F23A] border-[#B6F23A]' : `${C.card} ${C.line}`}`}><Text className={`text-[12px] font-bold capitalize ${filter === f ? 'text-black' : 'text-[#C7CED6]'}`}>{f}</Text></TouchableOpacity>)}
       </ScrollView>
-      {shown.length === 0 && <Text className="text-slate-500 text-sm text-center mt-6">No executions here yet.</Text>}
+      {shown.length === 0 && <Text className="text-[#6F7B88] text-sm text-center mt-6">No executions here yet.</Text>}
       {shown.map((h: any) => {
         const good = h.state === 'COMPLETED'; const part = PARTIAL.includes(h.state); const roi = h.report?.realisedRoiPct; const col = good ? 'text-[#35D07F]' : part ? 'text-[#FFB547]' : 'text-[#FF5C5C]';
         const pnl = h.report?.realisedProfitQuote;
         return (
           <TouchableOpacity key={h.id} onPress={() => onOpen(h)} className={`${card} flex-row items-center`}>
             {good ? <CheckCircle2 color="#B6F23A" size={26} /> : part ? <Clock color="#FFB547" size={26} /> : <XCircle color="#FF5C5C" size={26} />}
-            <View className="flex-1 ml-3"><View className="flex-row justify-between"><Text className={`font-extrabold text-[15px] ${col}`}>{good ? 'Completed' : h.state === 'UNHEDGED' ? 'Unhedged' : h.state === 'RECOVERY' ? 'Recovery' : part ? 'Partial' : h.state === 'REJECTED' ? 'Rejected' : h.state === 'CANCELLED' ? 'Cancelled' : 'Failed'}</Text><Text className="text-slate-400 text-[12px]">{ago(h.createdAt)}</Text></View>
-              <Text className="text-slate-300 text-[12px] capitalize">{h.pair} · {h.buyExchange} → {h.sellExchange}</Text>
-              <View className="flex-row justify-between mt-0.5"><Text className="text-white text-[13px] font-semibold">{usd(h.investmentQuote)}</Text><Text className={`text-[13px] font-bold ${pnl == null ? 'text-slate-500' : pnl >= 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}`}>{pnl == null ? h.mode : `${pnl >= 0 ? '+' : ''}${usd(pnl)}${roi != null ? ` (${roi >= 0 ? '+' : ''}${n(roi, 2)}%)` : ''}`}</Text></View></View>
+            <View className="flex-1 ml-3"><View className="flex-row justify-between"><Text className={`font-extrabold text-[15px] ${col}`}>{good ? 'Completed' : h.state === 'UNHEDGED' ? 'Unhedged' : h.state === 'RECOVERY' ? 'Recovery' : part ? 'Partial' : h.state === 'REJECTED' ? 'Rejected' : h.state === 'CANCELLED' ? 'Cancelled' : 'Failed'}</Text><Text className="text-[#8F9BA8] text-[12px]">{ago(h.createdAt)}</Text></View>
+              <Text className="text-[#C7CED6] text-[12px] capitalize">{h.pair} · {h.buyExchange} → {h.sellExchange}</Text>
+              <View className="flex-row justify-between mt-0.5"><Text className="text-[#F4F6F8] text-[13px] font-semibold">{usd(h.investmentQuote)}</Text><Text className={`text-[13px] font-bold ${pnl == null ? 'text-[#6F7B88]' : pnl >= 0 ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}`}>{pnl == null ? h.mode : `${pnl >= 0 ? '+' : ''}${usd(pnl)}${roi != null ? ` (${roi >= 0 ? '+' : ''}${n(roi, 2)}%)` : ''}`}</Text></View></View>
           </TouchableOpacity>
         );
       })}
@@ -404,27 +404,27 @@ function Exchanges({ st, mode, run, busy, reload }: any) {
     <View>
       <View className={`rounded-xl p-3 mb-3 flex-row items-center gap-2 border ${mode === 'paper' || (st.connections.length && online === st.connections.length) ? 'bg-[#35D07F]/10 border-[#35D07F]' : 'bg-[#FFB547]/10 border-[#FFB547]'}`}>
         <CheckCircle2 size={20} color={mode === 'paper' || (st.connections.length && online === st.connections.length) ? '#B6F23A' : '#FFB547'} />
-        <Text className="text-white font-bold text-[14px]">{mode === 'paper' ? 'Paper mode: simulated exchanges' : st.connections.length === 0 ? 'No exchanges connected' : online === st.connections.length ? 'All systems online' : `${online} of ${st.connections.length} online`}</Text>
+        <Text className="text-[#F4F6F8] font-bold text-[14px]">{mode === 'paper' ? 'Paper mode: simulated exchanges' : st.connections.length === 0 ? 'No exchanges connected' : online === st.connections.length ? 'All systems online' : `${online} of ${st.connections.length} online`}</Text>
       </View>
       {st.connections.map((c: any) => (
         <View key={c.exchange} className={card}>
-          <View className="flex-row items-center">{logo(c.exchange, 38)}<View className="flex-1 ml-3"><Text className="text-white font-extrabold text-[16px] capitalize">{c.exchange}</Text>
+          <View className="flex-row items-center">{logo(c.exchange, 38)}<View className="flex-1 ml-3"><Text className="text-[#F4F6F8] font-extrabold text-[16px] capitalize">{c.exchange}</Text>
             <Text className={`text-[12px] ${c.status === 'connected' ? 'text-[#35D07F]' : 'text-[#FF5C5C]'}`}>{c.status === 'connected' ? 'Connected' : c.status} · …{c.keyHint}</Text></View></View>
-          <Text className="text-slate-400 text-[11px] mt-2">{c.canTrade ? 'Can trade' : 'Cannot trade'} · {c.withdrawDisabled === true ? 'Withdrawals disabled ✓' : c.withdrawDisabled === false ? 'WITHDRAWALS ENABLED ✗' : c.withdrawAttested ? 'Withdrawals off (you confirmed)' : 'Withdrawal status unverified'}{c.lastCheckedAt ? ` · checked ${ago(c.lastCheckedAt)}` : ''}{c.lastError ? ` · ${c.lastError}` : ''}</Text>
+          <Text className="text-[#8F9BA8] text-[11px] mt-2">{c.canTrade ? 'Can trade' : 'Cannot trade'} · {c.withdrawDisabled === true ? 'Withdrawals disabled ✓' : c.withdrawDisabled === false ? 'WITHDRAWALS ENABLED ✗' : c.withdrawAttested ? 'Withdrawals off (you confirmed)' : 'Withdrawal status unverified'}{c.lastCheckedAt ? ` · checked ${ago(c.lastCheckedAt)}` : ''}{c.lastError ? ` · ${c.lastError}` : ''}</Text>
           <View className="flex-row gap-2 mt-3"><View className="flex-1"><Btn kind="outline" label={c.status === 'connected' ? 'Test' : 'Reconnect'} disabled={busy} onPress={() => run(async () => { await api.fast(`/connections/${c.exchange}/test`, 'POST'); reload(); })} /></View>
             <View className="flex-1"><Btn kind="redOutline" label="Disconnect" disabled={busy} onPress={() => Alert.alert('Remove connection?', `Delete the saved ${c.exchange} key.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => run(async () => { await api.fast(`/connections/${c.exchange}`, 'DELETE'); reload(); }) }])} /></View></View>
         </View>
       ))}
       {!adding ? <Btn kind="outline" label="Manage Connections" onPress={() => setAdding(true)} /> : (
         <View className={card}>
-          <Text className="text-white font-bold text-sm mb-1">Add exchange</Text>
-          <Text className="text-slate-400 text-[11px] mb-2">Use a trade-only API key with withdrawals OFF, restricted to your server IP if possible. Keys are encrypted and never shown again.</Text>
+          <Text className="text-[#F4F6F8] font-bold text-sm mb-1">Add exchange</Text>
+          <Text className="text-[#8F9BA8] text-[11px] mb-2">Use a trade-only API key with withdrawals OFF, restricted to your server IP if possible. Keys are encrypted and never shown again.</Text>
           {!st.flags.vaultConfigured && <Text className="text-[#FF5C5C] text-[11px] mb-2">Secure storage is not set up (SCREENER_FAST_ENC_KEY). Keys cannot be saved yet.</Text>}
           <TextInput className={`${field} mb-2`} placeholder="Exchange id (binance, mexc, okx…)" placeholderTextColor="#8F9BA8" autoCapitalize="none" value={f.exchange} onChangeText={(v) => setF({ ...f, exchange: v.toLowerCase() })} />
           <TextInput className={`${field} mb-2`} placeholder="API key" placeholderTextColor="#8F9BA8" autoCapitalize="none" autoCorrect={false} value={f.apiKey} onChangeText={(v) => setF({ ...f, apiKey: v })} />
           <TextInput className={`${field} mb-2`} placeholder="API secret" placeholderTextColor="#8F9BA8" autoCapitalize="none" autoCorrect={false} secureTextEntry value={f.secret} onChangeText={(v) => setF({ ...f, secret: v })} />
           <TextInput className={`${field} mb-2`} placeholder="Passphrase (only if required)" placeholderTextColor="#8F9BA8" autoCapitalize="none" secureTextEntry value={f.password} onChangeText={(v) => setF({ ...f, password: v })} />
-          <View className="flex-row items-center gap-2 mb-3"><Switch value={f.attest} onValueChange={(v) => setF({ ...f, attest: v })} /><Text className="text-slate-400 text-[11px] flex-1">I confirm withdrawals are disabled on this key (needed only if the exchange cannot report it).</Text></View>
+          <View className="flex-row items-center gap-2 mb-3"><Switch value={f.attest} onValueChange={(v) => setF({ ...f, attest: v })} /><Text className="text-[#8F9BA8] text-[11px] flex-1">I confirm withdrawals are disabled on this key (needed only if the exchange cannot report it).</Text></View>
           <Btn label="Save & test" disabled={busy || !f.apiKey || !f.secret || !st.flags.vaultConfigured} onPress={() => run(async () => { await api.fast('/connections', 'POST', { exchange: f.exchange, apiKey: f.apiKey, secret: f.secret, password: f.password || undefined, withdrawAttested: f.attest }); setF({ ...f, apiKey: '', secret: '', password: '' }); setAdding(false); reload(); })} />
         </View>
       )}
@@ -435,7 +435,7 @@ function Exchanges({ st, mode, run, busy, reload }: any) {
 function SettingsPane({ s, flags, run, busy, reload, onStop }: any) {
   const [v, setV] = useState<any>({ ...s, exText: s.allowedExchanges.join(','), pairText: s.allowedPairs.join(',') });
   const num = (k: string, label: string) => (
-    <View className="flex-row items-center justify-between py-2 border-b border-[#262E38]"><Text className="text-slate-200 text-[14px] flex-1">{label}</Text><TextInput className={`${field} w-24 text-right`} keyboardType="decimal-pad" value={String(v[k])} onChangeText={(t) => setV({ ...v, [k]: t })} /></View>
+    <View className="flex-row items-center justify-between py-2 border-b border-[#262E38]"><Text className="text-[#E3E7EB] text-[14px] flex-1">{label}</Text><TextInput className={`${field} w-24 text-right`} keyboardType="decimal-pad" value={String(v[k])} onChangeText={(t) => setV({ ...v, [k]: t })} /></View>
   );
   const save = () => run(async () => {
     const body: any = { ...v, allowedExchanges: v.exText.split(',').map((x: string) => x.trim().toLowerCase()).filter(Boolean), allowedPairs: v.pairText.split(',').map((x: string) => x.trim().toUpperCase()).filter(Boolean) };
@@ -443,25 +443,25 @@ function SettingsPane({ s, flags, run, busy, reload, onStop }: any) {
     for (const k of ['minNetRoiPct', 'minNetProfitUsd', 'maxInvestmentPerTradeUsd', 'maxDailyCapitalUsd', 'maxDailyExecutions', 'maxDailyLossUsd', 'maxSlippagePct', 'maxDataAgeSec', 'maxOpenExposureUsd', 'unwindMaxLossPct']) body[k] = Number(body[k]);
     await api.fast('/settings', 'PUT', body); reload();
   });
-  const chip = (label: string, active: boolean, on: () => void) => <TouchableOpacity onPress={on} className={`px-3 py-2 rounded-xl border ${active ? 'bg-[#B6F23A] border-[#B6F23A]' : 'border-[#323C48]'}`}><Text className={`text-xs font-bold ${active ? 'text-slate-950' : 'text-slate-300'}`}>{label}</Text></TouchableOpacity>;
+  const chip = (label: string, active: boolean, on: () => void) => <TouchableOpacity onPress={on} className={`px-3 py-2 rounded-xl border ${active ? 'bg-[#B6F23A] border-[#B6F23A]' : 'border-[#323C48]'}`}><Text className={`text-xs font-bold ${active ? 'text-black' : 'text-[#C7CED6]'}`}>{label}</Text></TouchableOpacity>;
   return (
     <View>
-      <View className={card}><Text className="text-white font-bold text-[15px] mb-1">Profitability Thresholds</Text>{num('minNetRoiPct', 'Minimum Net ROI (%)')}{num('minNetProfitUsd', 'Minimum Net Profit (USD)')}</View>
-      <View className={card}><Text className="text-white font-bold text-[15px] mb-1">Capital Limits</Text>{num('maxInvestmentPerTradeUsd', 'Max per Trade (USD)')}{num('maxDailyCapitalUsd', 'Daily Capital Limit (USD)')}{num('maxDailyExecutions', 'Max Executions Per Day')}{num('maxDailyLossUsd', 'Max Daily Loss (USD)')}{num('maxOpenExposureUsd', 'Max Open Exposure (USD)')}</View>
-      <View className={card}><Text className="text-white font-bold text-[15px] mb-1">Market Safety</Text>{num('maxSlippagePct', 'Maximum Slippage (%)')}{num('maxDataAgeSec', 'Max Data Age (seconds)')}</View>
+      <View className={card}><Text className="text-[#F4F6F8] font-bold text-[15px] mb-1">Profitability Thresholds</Text>{num('minNetRoiPct', 'Minimum Net ROI (%)')}{num('minNetProfitUsd', 'Minimum Net Profit (USD)')}</View>
+      <View className={card}><Text className="text-[#F4F6F8] font-bold text-[15px] mb-1">Capital Limits</Text>{num('maxInvestmentPerTradeUsd', 'Max per Trade (USD)')}{num('maxDailyCapitalUsd', 'Daily Capital Limit (USD)')}{num('maxDailyExecutions', 'Max Executions Per Day')}{num('maxDailyLossUsd', 'Max Daily Loss (USD)')}{num('maxOpenExposureUsd', 'Max Open Exposure (USD)')}</View>
+      <View className={card}><Text className="text-[#F4F6F8] font-bold text-[15px] mb-1">Market Safety</Text>{num('maxSlippagePct', 'Maximum Slippage (%)')}{num('maxDataAgeSec', 'Max Data Age (seconds)')}</View>
       <View className={card}>
-        <Text className="text-white font-bold text-[15px] mb-2">Risk Policy</Text>
+        <Text className="text-[#F4F6F8] font-bold text-[15px] mb-2">Risk Policy</Text>
         <View className="flex-row gap-2 mb-3">{chip('Strict', v.riskPolicy === 'strict', () => setV({ ...v, riskPolicy: 'strict' }))}{chip('Standard', v.riskPolicy === 'standard', () => setV({ ...v, riskPolicy: 'standard' }))}</View>
-        <Text className="text-slate-400 text-[12px] mb-1">If one leg fails</Text>
+        <Text className="text-[#8F9BA8] text-[12px] mb-1">If one leg fails</Text>
         <View className="flex-row gap-2 mb-2">{chip('Hold & alert', v.recoveryPolicy === 'hold_and_alert', () => setV({ ...v, recoveryPolicy: 'hold_and_alert' }))}{chip('Unwind at market', v.recoveryPolicy === 'unwind_at_market', () => setV({ ...v, recoveryPolicy: 'unwind_at_market' }))}</View>
         {v.recoveryPolicy === 'unwind_at_market' && num('unwindMaxLossPct', 'Unwind max loss (%)')}
       </View>
       <View className={card}>
-        <Text className="text-white font-bold text-[15px] mb-2">Allowed Markets</Text>
-        <Text className="text-slate-400 text-[12px] mb-1">Exchanges (comma separated)</Text><TextInput className={`${field} mb-2`} autoCapitalize="none" value={v.exText} onChangeText={(t) => setV({ ...v, exText: t })} />
-        <Text className="text-slate-400 text-[12px] mb-1">Pairs (empty = any)</Text><TextInput className={field} autoCapitalize="characters" value={v.pairText} onChangeText={(t) => setV({ ...v, pairText: t })} />
+        <Text className="text-[#F4F6F8] font-bold text-[15px] mb-2">Allowed Markets</Text>
+        <Text className="text-[#8F9BA8] text-[12px] mb-1">Exchanges (comma separated)</Text><TextInput className={`${field} mb-2`} autoCapitalize="none" value={v.exText} onChangeText={(t) => setV({ ...v, exText: t })} />
+        <Text className="text-[#8F9BA8] text-[12px] mb-1">Pairs (empty = any)</Text><TextInput className={field} autoCapitalize="characters" value={v.pairText} onChangeText={(t) => setV({ ...v, pairText: t })} />
       </View>
-      <View className={`${card} flex-row items-center gap-3`}><Switch value={!!v.liveEnabled} onValueChange={(x) => setV({ ...v, liveEnabled: x })} /><View className="flex-1"><Text className="text-white text-sm font-bold">Enable live (real-money) trading</Text><Text className="text-slate-500 text-[11px]">Also needs the server switch, currently {flags.liveServerSwitch ? 'ON' : 'OFF'}. Leave off until tested in paper mode.</Text></View></View>
+      <View className={`${card} flex-row items-center gap-3`}><Switch value={!!v.liveEnabled} onValueChange={(x) => setV({ ...v, liveEnabled: x })} /><View className="flex-1"><Text className="text-[#F4F6F8] text-sm font-bold">Enable live (real-money) trading</Text><Text className="text-[#6F7B88] text-[11px]">Also needs the server switch, currently {flags.liveServerSwitch ? 'ON' : 'OFF'}. Leave off until tested in paper mode.</Text></View></View>
       <Btn kind="blue" label="Save Settings" onPress={save} disabled={busy} />
       <View className="h-2" />
       <Btn kind="outline" label="Reset Settings" disabled={busy} onPress={() => Alert.alert('Reset settings?', 'All limits go back to the safe defaults and live trading is switched off.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', style: 'destructive', onPress: () => run(async () => { const r = await api.fast('/settings', 'DELETE'); setV({ ...r.settings, exText: r.settings.allowedExchanges.join(','), pairText: r.settings.allowedPairs.join(',') }); reload(); }) }])} />
@@ -479,19 +479,19 @@ function Emergency({ stopped, result, busy, onActivate, onRelease, onCancel }: a
       <View className="rounded-2xl border border-[#FF5C5C]/60 bg-[#FF5C5C]/10 p-5 items-center mb-4">
         <AlertTriangle size={54} color="#FF5C5C" />
         <Text className="text-[#FF5C5C] text-[28px] font-extrabold mt-2">Emergency Stop</Text>
-        <Text className="text-slate-200 text-center text-[14px] mt-2">No new trade can start and any review waiting for confirmation is cancelled. A trade already in progress is not interrupted, so check it with Reconcile.</Text>
+        <Text className="text-[#E3E7EB] text-center text-[14px] mt-2">No new trade can start and any review waiting for confirmation is cancelled. A trade already in progress is not interrupted, so check it with Reconcile.</Text>
         <View className="self-stretch mt-4 gap-2">
           {['No new trades will be started', 'Pending reviews are cancelled', 'You can release the stop at any time'].map((t) => (
-            <View key={t} className="flex-row items-center gap-2"><CheckCircle2 size={18} color="#FF5C5C" /><Text className="text-slate-200 text-[13px] flex-1">{t}</Text></View>
+            <View key={t} className="flex-row items-center gap-2"><CheckCircle2 size={18} color="#FF5C5C" /><Text className="text-[#E3E7EB] text-[13px] flex-1">{t}</Text></View>
           ))}
         </View>
       </View>
       {stopped && result && (
         <View className={card}>
-          <Text className="text-white font-bold text-[14px] mb-1">Status after stop</Text>
-          <Text className="text-slate-300 text-[13px]">{result.cancelled} waiting review(s) cancelled.</Text>
-          {result.outstanding?.length ? result.outstanding.map((o: any) => <Text key={o.orderId} className="text-[#FFB547] text-[13px] mt-1">Order still open on {o.exchange}: {o.orderId} ({o.status}{o.cancelAttempted ? ', cancel was attempted' : ''}). Check the exchange.</Text>) : <Text className="text-slate-300 text-[13px] mt-1">No open orders were found.</Text>}
-          {result.exposure?.length ? result.exposure.map((x: any) => <Text key={x.executionId} className="text-[#FF5C5C] text-[13px] mt-1">Unmatched {n(x.unmatchedQty, 6)} on {x.exchange} ({x.pair}). Nothing was sold automatically.</Text>) : <Text className="text-slate-300 text-[13px] mt-1">No unmatched exposure recorded.</Text>}
+          <Text className="text-[#F4F6F8] font-bold text-[14px] mb-1">Status after stop</Text>
+          <Text className="text-[#C7CED6] text-[13px]">{result.cancelled} waiting review(s) cancelled.</Text>
+          {result.outstanding?.length ? result.outstanding.map((o: any) => <Text key={o.orderId} className="text-[#FFB547] text-[13px] mt-1">Order still open on {o.exchange}: {o.orderId} ({o.status}{o.cancelAttempted ? ', cancel was attempted' : ''}). Check the exchange.</Text>) : <Text className="text-[#C7CED6] text-[13px] mt-1">No open orders were found.</Text>}
+          {result.exposure?.length ? result.exposure.map((x: any) => <Text key={x.executionId} className="text-[#FF5C5C] text-[13px] mt-1">Unmatched {n(x.unmatchedQty, 6)} on {x.exchange} ({x.pair}). Nothing was sold automatically.</Text>) : <Text className="text-[#C7CED6] text-[13px] mt-1">No unmatched exposure recorded.</Text>}
         </View>
       )}
       {stopped ? <Btn label="Release Emergency Stop" onPress={onRelease} /> : <Btn kind="red" label="Activate Emergency Stop" onPress={onActivate} disabled={busy} />}
