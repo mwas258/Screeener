@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { LayoutDashboard, Radar, Bookmark, User } from 'lucide-react-native';
+import { LayoutDashboard, Radar, Bookmark, User, TrendingUp, MessageSquare } from 'lucide-react-native';
 import React from 'react';
 
 export default function TabLayout() {
@@ -34,10 +34,24 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="markets"
+        options={{
+          title: 'Markets',
+          tabBarIcon: ({ color }) => <TrendingUp color={color} size={22} />,
+        }}
+      />
+      <Tabs.Screen
         name="scanner"
         options={{
           title: 'Scanner',
           tabBarIcon: ({ color }) => <Radar color={color} size={22} />,
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: 'Chat',
+          tabBarIcon: ({ color }) => <MessageSquare color={color} size={22} />,
         }}
       />
       <Tabs.Screen
