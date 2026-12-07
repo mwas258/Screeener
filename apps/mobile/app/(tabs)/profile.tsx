@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useTheme, type ThemePref } from '../../src/theme';
 import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone, Trash2, Gem, LifeBuoy, Zap } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
@@ -8,6 +9,7 @@ import { useAuth } from '../../src/auth/AuthContext';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { pref, setPref } = useTheme();
   const { signOut } = useAuth();
 
   const { data } = useQuery({
@@ -109,6 +111,17 @@ export default function ProfileScreen() {
           </View>
           <Text className="text-slate-500 text-xs">→</Text>
         </TouchableOpacity>
+
+        <View className="p-3 border-b border-slate-800/80">
+          <Text className="text-white text-sm font-medium mb-2">Appearance</Text>
+          <View className="flex-row gap-2">
+            {(['system', 'light', 'dark'] as ThemePref[]).map((t) => (
+              <TouchableOpacity key={t} onPress={() => setPref(t)} accessibilityLabel={`${t} theme`} className={`flex-1 rounded-xl items-center justify-center border ${pref === t ? 'bg-[#FFC107] border-[#FFC107]' : 'border-slate-700'}`} style={{ minHeight: 44 }}>
+                <Text className={`text-xs font-bold capitalize ${pref === t ? 'text-black' : 'text-slate-300'}`}>{t}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
 
         <TouchableOpacity
           onPress={() => router.push('/exchanges' as any)}

@@ -103,7 +103,7 @@ export default function SignInScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: mode === m }}
             >
-              <Text className={mode === m ? 'text-slate-950 font-bold' : 'text-slate-400 font-semibold'}>
+              <Text className={mode === m ? 'text-black font-bold' : 'text-slate-400 font-semibold'}>
                 {m === 'signin' ? 'Sign in' : 'Sign up'}
               </Text>
             </Pressable>
@@ -231,7 +231,7 @@ export default function SignInScreen() {
           className="rounded-xl py-3.5 items-center flex-row justify-center gap-2"
         >
           {busy && <ActivityIndicator color="#2C2C2E" />}
-          <Text className="text-slate-950 font-bold text-sm">{isSignUp ? 'Create account' : 'Sign in'}</Text>
+          <Text className="text-black font-bold text-sm">{isSignUp ? 'Create account' : 'Sign in'}</Text>
         </Pressable>
 
         <View className="flex-row items-center my-4">

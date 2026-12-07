@@ -186,7 +186,7 @@ export default function ChatScreen() {
               className={`flex-1 items-center justify-center rounded-xl ${filter === f.id ? 'bg-[#FFC107]' : ''}`}
               style={{ minHeight: 48 }}
             >
-              <Text className={`text-xs font-bold ${filter === f.id ? 'text-slate-950' : 'text-slate-400'}`}>{f.label}</Text>
+              <Text className={`text-xs font-bold ${filter === f.id ? 'text-black' : 'text-slate-400'}`}>{f.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -251,7 +251,7 @@ export default function ChatScreen() {
             className="bg-[#FFC107] rounded-xl items-center justify-center"
             style={{ minHeight: 48 }}
           >
-            <Text className="text-slate-950 font-bold text-sm">Sign in to join the chat</Text>
+            <Text className="text-black font-bold text-sm">Sign in to join the chat</Text>
           </TouchableOpacity>
         )}
       </View>

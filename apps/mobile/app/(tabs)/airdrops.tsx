@@ -241,7 +241,7 @@ export default function AirdropsScreen() {
                     )}
                     {item.isNew && (
                       <View className="bg-amber-400 px-2 py-0.5 rounded">
-                        <Text className="text-[10px] font-bold text-slate-900">NEW</Text>
+                        <Text className="text-[10px] font-bold text-black">NEW</Text>
                       </View>
                     )}
                     {item.isLive && (

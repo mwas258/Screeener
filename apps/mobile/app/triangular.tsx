@@ -90,7 +90,7 @@ export default function TriangularScreen() {
                 exchange === id ? 'bg-[#FFC107] border-[#FFC107]' : 'bg-slate-950 border-slate-800'
               }`}
             >
-              <Text className={`text-xs font-semibold capitalize ${exchange === id ? 'text-slate-950 font-bold' : 'text-slate-400'}`}>
+              <Text className={`text-xs font-semibold capitalize ${exchange === id ? 'text-black font-bold' : 'text-slate-400'}`}>
                 {id === 'all' ? 'All exchanges' : id}
               </Text>
             </TouchableOpacity>
