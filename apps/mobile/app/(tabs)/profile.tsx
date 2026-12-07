@@ -111,6 +111,17 @@ export default function ProfileScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
+          onPress={() => router.push('/exchanges' as any)}
+          className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
+        >
+          <View className="flex-row items-center gap-3">
+            <Text className="text-slate-400">🔗</Text>
+            <Text className="text-white text-sm font-medium">Exchange Links</Text>
+          </View>
+          <Text className="text-slate-500 text-xs">→</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           onPress={() => router.push('/security' as any)}
           className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
         >

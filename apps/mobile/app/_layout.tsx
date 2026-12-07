@@ -58,6 +58,7 @@ export default function RootLayout() {
         <Stack.Screen name="fast" options={{ headerShown: false, presentation: 'card' }} />
         <Stack.Screen name="dex" options={{ headerShown: false, presentation: 'card' }} />
         <Stack.Screen name="triangular" options={{ headerShown: false, presentation: 'card' }} />
+        <Stack.Screen name="exchanges" options={{ title: 'Exchange Links', presentation: 'card' }} />
         <Stack.Screen name="alerts" options={{ title: 'Alert Rules', presentation: 'card' }} />
         <Stack.Screen name="security" options={{ title: 'Security Guide', presentation: 'card' }} />
         <Stack.Screen name="support" options={{ title: 'Contact Support', presentation: 'card' }} />
