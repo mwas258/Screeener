@@ -152,3 +152,16 @@ export async function getDbStatus(force = false): Promise<DbStatus> {
   lastStatus = { at: Date.now(), value };
   return value;
 }
+
+/** Call a Postgres function (migration 009), e.g. dbRpc('af_admin_stats'). Throws DbError; see isMissingFunction. */
+export async function dbRpc<T = any>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const res = await request(`rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(args) });
+  if (!res.ok) throw await failure(res);
+  return (await res.json().catch(() => null)) as T;
+}
+
+/** True when the function does not exist yet (migration 009 not run): callers fall back to the older code path. */
+export function isMissingFunction(err: unknown): boolean {
+  const e = err as DbError;
+  return Boolean(e && (e.code === 'PGRST202' || e.code === '42883' || e.status === 404));
+}

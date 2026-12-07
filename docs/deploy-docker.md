@@ -40,3 +40,10 @@ the rewrite) or the host directly.
 Set `SCREENER_FAST_LIVE=true` on the host, turn on "Enable live trading" in Screener Fast settings, save a
 trade-only exchange key (withdrawals disabled). Live adapters are untested against real exchanges: start with
 the smallest amounts.
+
+## Database functions and Edge Functions
+- `supabase/migrations/009_database_functions.sql`: run once in the SQL editor. The API uses it for atomic chat likes and
+  Screener Fast daily usage (falls back to the old path if it is not installed), plus admin-only
+  `GET /api/admin/stats` and `POST /api/admin/purge` (deletes chat older than 30 days and resolved tickets older than 180; only an admin triggers it, nothing runs on a schedule).
+- `supabase/functions/health` and `supabase/functions/admin-stats`: optional Supabase Edge Functions, deployed by pasting
+  the file in Dashboard > Edge Functions. Instructions are at the top of each file.

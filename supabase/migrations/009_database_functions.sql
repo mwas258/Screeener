@@ -33,14 +33,14 @@ begin
 end $$;
 
 -- 3. Screener Fast: add to today's usage atomically ----------------------------------------------
-create or replace function public.sf_add_daily_usage(p_user_id text, p_day text, p_capital_usd numeric, p_realised_usd numeric default 0) returns jsonb
+create or replace function public.sf_add_daily_usage(p_user_id text, p_day text, p_capital_usd numeric, p_realised_usd numeric default 0, p_executions integer default 1) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare r sf_daily_limits;
 begin
   insert into sf_daily_limits (id, user_id, day, capital_usd, executions, realised_usd)
-  values (p_user_id || ':' || p_day, p_user_id, p_day, p_capital_usd, 1, p_realised_usd)
+  values (p_user_id || ':' || p_day, p_user_id, p_day, p_capital_usd, p_executions, p_realised_usd)
   on conflict (id) do update set capital_usd = sf_daily_limits.capital_usd + excluded.capital_usd,
-    executions = sf_daily_limits.executions + 1,
+    executions = sf_daily_limits.executions + excluded.executions,
     realised_usd = coalesce(sf_daily_limits.realised_usd, 0) + excluded.realised_usd
   returning * into r;
   return jsonb_build_object('capitalUsd', r.capital_usd, 'executions', r.executions, 'realisedUsd', r.realised_usd);
@@ -77,7 +77,7 @@ end $$;
 -- 6. Lock everything to the server -----------------------------------------------------------------
 do $$ declare f text; begin
   foreach f in array array[
-    'af_touch_updated_at()', 'af_toggle_chat_like(text,text)', 'sf_add_daily_usage(text,text,numeric,numeric)',
+    'af_touch_updated_at()', 'af_toggle_chat_like(text,text)', 'sf_add_daily_usage(text,text,numeric,numeric,integer)',
     'af_admin_stats()', 'af_purge_old_data(integer,integer)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
