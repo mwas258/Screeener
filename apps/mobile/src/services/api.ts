@@ -137,6 +137,9 @@ export const api = {
 
   fillCheck: (body: { pair: string; buyExchangeId: string; sellExchangeId: string; capitalUsd: number; buyFeePercent: number; sellFeePercent: number }) =>
     request<any>('/fill-check', { method: 'POST', body: JSON.stringify(body) }),
+  // Generic call for the Markets, Chat, DEX and Triangular screens: path is relative to /api, e.g. call('/markets').
+  call: (path: string, method = 'GET', body?: unknown) =>
+    request<any>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
   fast: (path: string, method = 'GET', body?: unknown) =>
     request<any>(`/fast${path}`, { method, ...(method === 'GET' ? {} : { body: JSON.stringify(body ?? {}) }) }),
   sendSupport: (body: { name: string; email: string; category: string; message: string; platform: string; appInfo: string }) =>

@@ -68,6 +68,14 @@ export default function ScannerScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
+        <View className="flex-row gap-2 mt-2">
+          <TouchableOpacity onPress={() => router.push('/dex' as any)} className="flex-1 bg-slate-950 border border-slate-800 rounded-lg items-center justify-center" style={{ minHeight: 44 }}>
+            <Text className="text-[#FFC107] text-xs font-bold">DEX Spreads</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/triangular' as any)} className="flex-1 bg-slate-950 border border-slate-800 rounded-lg items-center justify-center" style={{ minHeight: 44 }}>
+            <Text className="text-[#FFC107] text-xs font-bold">Triangular</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Main List */}
