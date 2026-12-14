@@ -215,7 +215,7 @@ function sendServerError(res: Response, err: unknown) {
     console.error('[database]', err.message);
     // The message names the problem (missing table, wrong key type, paused project) and never contains a key; /api/health
     // already publishes the same text, so showing it here only saves the administrator a step.
-    return res.status(503).json({ error: 'Account service is temporarily unavailable. Please try again shortly.', detail: err.message });
+    return res.status(503).json({ error: `Account service unavailable. ${err.message}`, detail: err.message });
   }
   console.error('[server]', err);
   res.status(500).json({ error: 'Unexpected server error' });
