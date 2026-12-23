@@ -138,6 +138,7 @@ export const api = {
   fillCheck: (body: { pair: string; buyExchangeId: string; sellExchangeId: string; capitalUsd: number; buyFeePercent: number; sellFeePercent: number }) =>
     request<any>('/fill-check', { method: 'POST', body: JSON.stringify(body) }),
   // Generic call for the Markets, Chat, DEX and Triangular screens: path is relative to /api, e.g. call('/markets').
+  forgotPassword: (email: string) => request<{ ok: boolean; emailEnabled: boolean }>('/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
   call: (path: string, method = 'GET', body?: unknown) =>
     request<any>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
   fast: (path: string, method = 'GET', body?: unknown) =>

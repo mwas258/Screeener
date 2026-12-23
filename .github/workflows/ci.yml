@@ -1,0 +1,25 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ['public/downloads/**', 'android-signing/**']
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Tests (must pass)
+        run: npx tsx --test tests/*.test.ts
+      - name: Type check (reported, does not block yet)
+        # tsc has never been run on this project before this workflow, so existing errors are expected.
+        # Remove continue-on-error once it is green.
+        continue-on-error: true
+        run: npm run lint

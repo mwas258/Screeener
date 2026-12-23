@@ -3637,7 +3637,31 @@ async function findOrCreateSocialUser(profile, displayNameHint) {
   }
   return { user, isNew: true };
 }
-var devSecret, ADMIN_EMAILS, usersStore, CACHE_TTL_MS2, cachedAt, adminGrants;
+function createResetToken(user) {
+  const body = Buffer.from(JSON.stringify({ u: user.id, f: resetFingerprint(user), exp: Math.floor(Date.now() / 1e3) + RESET_MINUTES * 60 })).toString("base64url");
+  return { token: `${body}.${resetSig(body)}`, expiresInMinutes: RESET_MINUTES };
+}
+async function userForResetToken(token) {
+  try {
+    const [body, sig] = String(token).split(".");
+    if (!body || !sig) return void 0;
+    const want = Buffer.from(resetSig(body));
+    const got = Buffer.from(sig);
+    if (want.length !== got.length || !crypto3.timingSafeEqual(want, got)) return void 0;
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!p?.u || !p?.f || typeof p.exp !== "number" || p.exp < Math.floor(Date.now() / 1e3)) return void 0;
+    const user = await getUserById(p.u);
+    return user && resetFingerprint(user) === p.f ? user : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function setPassword(user, newPassword) {
+  user.passwordSalt = crypto3.randomBytes(16).toString("hex");
+  user.passwordHash = hashPassword(newPassword, user.passwordSalt);
+  await saveUser(user);
+}
+var devSecret, ADMIN_EMAILS, usersStore, CACHE_TTL_MS2, cachedAt, adminGrants, RESET_MINUTES, resetFingerprint, resetSig;
 var init_auth_service = __esm({
   "apps/api/src/services/auth-service.ts"() {
     init_db();
@@ -3647,6 +3671,38 @@ var init_auth_service = __esm({
     CACHE_TTL_MS2 = 1e4;
     cachedAt = /* @__PURE__ */ new Map();
     adminGrants = /* @__PURE__ */ new WeakMap();
+    RESET_MINUTES = 30;
+    resetFingerprint = (u) => crypto3.createHash("sha256").update(`${u.passwordSalt}:${u.passwordHash}`).digest("hex").slice(0, 20);
+    resetSig = (body) => crypto3.createHmac("sha256", getJwtSecret()).update(`password-reset:${body}`).digest("base64url");
+  }
+});
+
+// apps/api/src/services/mail-service.ts
+async function sendResetEmail(to, link, minutes) {
+  const key2 = process.env.RESEND_API_KEY;
+  if (!key2) return false;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key2}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.MAIL_FROM || process.env.SUPPORT_FROM || "Arbitrage Finder <onboarding@resend.dev>",
+        to: [to],
+        subject: "Reset your Arbitrage Finder password",
+        html: `<p>Someone asked to reset the password for this account. Open the link within ${minutes} minutes:</p><p><a href="${esc2(link)}">${esc2(link)}</a></p><p>If this was not you, ignore this email and your password stays the same.</p>`
+      }),
+      signal: AbortSignal.timeout(8e3)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+var esc2, emailEnabled;
+var init_mail_service = __esm({
+  "apps/api/src/services/mail-service.ts"() {
+    esc2 = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    emailEnabled = () => Boolean(process.env.RESEND_API_KEY);
   }
 });
 
@@ -6712,7 +6768,7 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, fastHits, fastUid, fastMode, fillCheckLimiter, dbFunctionError, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, fastHits, fastUid, fastMode, fillCheckLimiter, dbFunctionError, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -6728,6 +6784,7 @@ var init_server = __esm({
     init_pricing();
     init_validation();
     init_auth_service();
+    init_mail_service();
     init_social_auth();
     init_odds_service();
     init_mpesa_service();
@@ -6931,6 +6988,35 @@ var init_server = __esm({
     });
     app.post("/api/auth/google", requireConfigured, authRateLimit, (req, res) => handleSocialLogin("google", req, res));
     app.post("/api/auth/apple", requireConfigured, authRateLimit, (req, res) => handleSocialLogin("apple", req, res));
+    resetLink = (token) => `${(process.env.APP_URL || "https://screeneri.vercel.app").replace(/\/+$/, "")}/?reset=${encodeURIComponent(token)}`;
+    app.post("/api/auth/forgot", requireConfigured, authRateLimit, wrap(async (req, res) => {
+      const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const enabled = emailEnabled();
+      if (email && email.length <= 254 && enabled) {
+        const user = await getUserByEmail(email);
+        if (user) {
+          const { token, expiresInMinutes } = createResetToken(user);
+          await sendResetEmail(user.email, resetLink(token), expiresInMinutes);
+        }
+      }
+      res.json({ ok: true, emailEnabled: enabled });
+    }));
+    app.post("/api/auth/reset", requireConfigured, authRateLimit, wrap(async (req, res) => {
+      const { token, password } = req.body || {};
+      const rule = registerSchema.shape.password.safeParse(password);
+      if (!rule.success) return res.status(400).json({ error: rule.error.issues[0]?.message || "Invalid password" });
+      const user = typeof token === "string" ? await userForResetToken(token) : void 0;
+      if (!user) return res.status(400).json({ error: "This reset link is invalid, already used, or expired. Ask for a new one." });
+      await setPassword(user, rule.data);
+      res.json({ token: issueSession(res, user), user: toPublicUser(user) });
+    }));
+    app.post("/api/admin/reset-link", adminMiddleware, authRateLimit, wrap(async (req, res) => {
+      const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const user = email ? await getUserByEmail(email) : void 0;
+      if (!user) return res.status(404).json({ error: "No account with that email" });
+      const { token, expiresInMinutes } = createResetToken(user);
+      res.json({ link: resetLink(token), expiresInMinutes });
+    }));
     app.post("/api/auth/logout", (_req, res) => {
       clearSessionCookie(res);
       res.json({ ok: true });

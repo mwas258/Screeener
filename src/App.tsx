@@ -7,6 +7,7 @@
 import MarketsView from './components/MarketsView';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
+import { ResetPage, AdminResetLink } from './components/PasswordReset';
 import TriangularView from './components/TriangularView';
 import DexView from './components/DexView';
 import ExchangeLinksModal from './components/ExchangeLinksModal';
@@ -635,6 +636,12 @@ export default function App() {
   });
 
   const topArb = opportunities[0];
+
+  // Password reset link from email or from an administrator: /?reset=TOKEN
+  const resetToken = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reset') : null;
+  if (resetToken) {
+    return <ResetPage token={resetToken} onDone={handleAuthenticated} />;
+  }
 
   // Authentication gate: everything below requires a signed-in session
   if (!token) {
@@ -1972,6 +1979,8 @@ export default function App() {
                           <ChevronRight className="w-4 h-4 text-[color:var(--color-disabled-text)]" />
                         </button>
                       )}
+
+                      {userProfile?.role === 'admin' && token && <AdminResetLink token={token} />}
 
                       {/* Contact Support */}
                       <button
