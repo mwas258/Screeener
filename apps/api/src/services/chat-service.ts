@@ -44,7 +44,7 @@ const toMessage = (r: Row, viewerId?: string): ChatMessage => ({
   text: r.text,
   likes: r.liked_by.length,
   likedByMe: Boolean(viewerId && r.liked_by.includes(viewerId)),
-  mine: Boolean(viewerId && r.user_id === viewerId),
+  mine: Boolean(viewerId && r.user_id === viewerId && r.badge !== 'BOT'),
   createdAt: r.created_at,
 });
 
@@ -117,7 +117,23 @@ export async function deleteMessage(user: { id: string; isAdmin: boolean }, id: 
   if (isDbEnabled()) row = (await dbSelect<Row>('chat_messages', { id }))[0];
   else row = memory.find(r => r.id === id);
   if (!row) throw new ChatError(404, 'Message not found');
-  if (row.user_id !== user.id && !user.isAdmin) throw new ChatError(403, 'You can only delete your own messages');
+  if (row.badge === 'BOT' ? !user.isAdmin : row.user_id !== user.id && !user.isAdmin) throw new ChatError(403, row.badge === 'BOT' ? 'Only an admin can delete assistant replies' : 'You can only delete your own messages');
   if (isDbEnabled()) await dbDelete('chat_messages', { id });
   else memory.splice(memory.indexOf(row), 1);
+}
+
+/** Assistant reply posted into the room. Stored under the asker's id (the table requires a real user) but shown as BOT. */
+export async function postBotMessage(forUserId: string, category: ChatCategory, text: string): Promise<void> {
+  const row: Row = {
+    id: 'c_' + crypto.randomBytes(9).toString('hex'),
+    user_id: forUserId,
+    sender: 'Assistant',
+    badge: 'BOT',
+    category,
+    text: text.replace(/\s+/g, ' ').trim().slice(0, MAX_LEN),
+    liked_by: [],
+    created_at: new Date().toISOString(),
+  };
+  if (isDbEnabled()) await dbInsert('chat_messages', row as unknown as Record<string, unknown>);
+  else memory.unshift(row);
 }

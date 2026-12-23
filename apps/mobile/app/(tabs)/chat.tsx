@@ -190,6 +190,7 @@ export default function ChatScreen() {
             </TouchableOpacity>
           ))}
         </View>
+        <Text className="text-[#FFC107] text-[11px] mt-2">Need the admin? Type @admin in your message and the assistant answers here.</Text>
         <Text className="text-slate-500 text-[11px] mt-2">No links, no advice-giving, never share keys or codes.</Text>
       </View>
 

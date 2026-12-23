@@ -6,6 +6,7 @@ import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartpho
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
 import { useAuth } from '../../src/auth/AuthContext';
+import AssistantBubble from '../../src/components/AssistantBubble';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -28,7 +29,8 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-slate-950 px-4 pt-4">
+    <View className="flex-1 bg-slate-950">
+    <ScrollView className="flex-1 px-4 pt-4">
       {/* User Info Card */}
       <View className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-4">
         <View className="flex-row items-center gap-3">
@@ -188,5 +190,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
     </ScrollView>
+    <AssistantBubble />
+    </View>
   );
 }
