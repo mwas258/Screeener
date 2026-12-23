@@ -1351,7 +1351,7 @@ app.get('/api/airdrops/security/guide', (req, res) => {
 
 app.get('/api/airdrops/user/portfolio', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const portfolio = getUserAirdropPortfolio(userId);
   res.json({ portfolio });
 });
@@ -1371,7 +1371,7 @@ app.get('/api/airdrops/:id', optionalAuthMiddleware, async (req, res) => {
 
 app.post('/api/airdrops/:id/track', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const { status, notes } = req.body;
 
   if (!status) {
@@ -1384,14 +1384,14 @@ app.post('/api/airdrops/:id/track', authMiddleware, (req, res) => {
 
 app.delete('/api/airdrops/:id/track', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const success = removeTrackedAirdrop(userId, req.params.id);
   res.json({ success });
 });
 
 app.post('/api/airdrops/:id/tasks/toggle', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const { taskId } = req.body;
 
   if (!taskId) {
@@ -1408,7 +1408,7 @@ app.post('/api/airdrops/:id/tasks/toggle', authMiddleware, (req, res) => {
 
 app.post('/api/airdrops/:id/reward', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const { tokenAmount, tokenSymbol, estimatedValueUsd, claimedAt, txHash, notes } = req.body;
 
   if (typeof tokenAmount !== 'number' || !tokenSymbol) {
@@ -1432,14 +1432,14 @@ app.post('/api/airdrops/:id/reward', authMiddleware, (req, res) => {
 // -------------------------------------------------------------
 app.get('/api/rewards/status', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const summary = getUserRewardsSummary(userId);
   res.json({ success: true, summary });
 });
 
 app.post('/api/rewards/check-in', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
 
   try {
     const result = claimDailyCheckIn(userId);
@@ -1451,7 +1451,7 @@ app.post('/api/rewards/check-in', authMiddleware, (req, res) => {
 
 app.post('/api/rewards/tasks/:taskId/complete', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const taskId = req.params.taskId as DailyTaskId;
 
   try {
@@ -1464,7 +1464,7 @@ app.post('/api/rewards/tasks/:taskId/complete', authMiddleware, (req, res) => {
 
 app.post('/api/rewards/tasks/:taskId/claim', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const taskId = req.params.taskId as DailyTaskId;
 
   try {
@@ -1485,7 +1485,7 @@ app.get('/api/rewards/quiz', (req, res) => {
 
 app.post('/api/rewards/quiz/submit', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const { selectedOptionId } = req.body;
 
   if (!selectedOptionId) {
@@ -1501,7 +1501,7 @@ app.post('/api/rewards/quiz/submit', authMiddleware, (req, res) => {
 
 app.get('/api/rewards/transactions', authMiddleware, (req, res) => {
   const user: StoredUser | undefined = (req as any).user;
-  const userId = user.id;
+  const userId = user!.id;
   const summary = getUserRewardsSummary(userId);
   res.json({
     success: true,
