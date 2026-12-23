@@ -27,7 +27,8 @@ const TextInput = ({ className = '', value, onChangeText, placeholder, keyboardT
 );
 const Switch = ({ value, onValueChange }: P) => <input type="checkbox" checked={!!value} onChange={(e) => onValueChange?.(e.target.checked)} className="w-5 h-5 shrink-0" />;
 const Alert = {
-  alert(title: string, message: string, buttons: { text: string; style?: string; onPress?: () => void }[]) {
+  alert(title: string, message: string, buttons?: { text: string; style?: string; onPress?: () => void }[]) {
+    if (!buttons) return window.alert(`${title}\n\n${message}`); // info only
     if (window.confirm(`${title}\n\n${message}`)) buttons.find((b) => b.style !== 'cancel')?.onPress?.();
   },
 };
@@ -222,12 +223,12 @@ function Dashboard({ st, mode, setMode, opps, form, setForm, busy, onReview, go 
           </View>
         ) : <Text className="text-slate-500 text-xs mb-3">Pick an opportunity above, or type one in below.</Text>}
         <View className="flex-row gap-2 mb-2">
-          <TextInput className={`${field} flex-1 text-left`} placeholder="Pair e.g. BTC/USDT" placeholderTextColor={MUTED} autoCapitalize="characters" value={form.pair} onChangeText={(v) => setForm({ ...form, pair: v, est: null })} />
-          <TextInput className={`${field} w-28`} placeholder="Amount" placeholderTextColor={MUTED} keyboardType="decimal-pad" value={form.amount} onChangeText={(v) => setForm({ ...form, amount: v })} />
+          <TextInput className={`${field} flex-1 text-left`} placeholder="Pair e.g. BTC/USDT" placeholderTextColor={MUTED} autoCapitalize="characters" value={form.pair} onChangeText={(v: any) => setForm({ ...form, pair: v, est: null })} />
+          <TextInput className={`${field} w-28`} placeholder="Amount" placeholderTextColor={MUTED} keyboardType="decimal-pad" value={form.amount} onChangeText={(v: any) => setForm({ ...form, amount: v })} />
         </View>
         <View className="flex-row gap-2 mb-3">
-          <TextInput className={`${field} flex-1 text-left`} placeholder="Buy exchange" placeholderTextColor={MUTED} autoCapitalize="none" value={form.buy} onChangeText={(v) => setForm({ ...form, buy: v.toLowerCase(), est: null })} />
-          <TextInput className={`${field} flex-1 text-left`} placeholder="Sell exchange" placeholderTextColor={MUTED} autoCapitalize="none" value={form.sell} onChangeText={(v) => setForm({ ...form, sell: v.toLowerCase(), est: null })} />
+          <TextInput className={`${field} flex-1 text-left`} placeholder="Buy exchange" placeholderTextColor={MUTED} autoCapitalize="none" value={form.buy} onChangeText={(v: any) => setForm({ ...form, buy: v.toLowerCase(), est: null })} />
+          <TextInput className={`${field} flex-1 text-left`} placeholder="Sell exchange" placeholderTextColor={MUTED} autoCapitalize="none" value={form.sell} onChangeText={(v: any) => setForm({ ...form, sell: v.toLowerCase(), est: null })} />
         </View>
         <Btn kind="green" icon={<Zap size={16} color="#052e16" />} label={busy ? 'Checking…' : 'Review Opportunity'} disabled={busy || !sel || !(Number(form.amount) > 0)} onPress={onReview} />
       </View>
@@ -459,10 +460,10 @@ function ConnectionsPage({ st, mode, run, busy, reload }: any) {
           <Text className="text-white font-bold mb-1">Add exchange</Text>
           <Text className="text-slate-400 text-xs mb-2">Use a trade-only API key with withdrawals OFF, and restrict it to your server IP if possible. Keys are encrypted before storage and never shown again.</Text>
           {!st.flags.vaultConfigured && <Text className="text-[#F87171] text-xs mb-2">Secure storage is not set up (SCREENER_FAST_ENC_KEY). Keys cannot be saved yet.</Text>}
-          <TextInput className={`${field} mb-2 text-left`} placeholder="Exchange id (binance, bybit, okx…)" placeholderTextColor={MUTED} autoCapitalize="none" value={f.exchange} onChangeText={(v) => setF({ ...f, exchange: v.toLowerCase() })} />
-          <TextInput className={`${field} mb-2 text-left`} placeholder="API key" placeholderTextColor={MUTED} autoCapitalize="none" autoCorrect={false} value={f.apiKey} onChangeText={(v) => setF({ ...f, apiKey: v })} />
-          <TextInput className={`${field} mb-2 text-left`} placeholder="API secret" placeholderTextColor={MUTED} autoCapitalize="none" autoCorrect={false} secureTextEntry value={f.secret} onChangeText={(v) => setF({ ...f, secret: v })} />
-          <TextInput className={`${field} mb-2 text-left`} placeholder="Passphrase (only if required)" placeholderTextColor={MUTED} autoCapitalize="none" secureTextEntry value={f.password} onChangeText={(v) => setF({ ...f, password: v })} />
+          <TextInput className={`${field} mb-2 text-left`} placeholder="Exchange id (binance, bybit, okx…)" placeholderTextColor={MUTED} autoCapitalize="none" value={f.exchange} onChangeText={(v: any) => setF({ ...f, exchange: v.toLowerCase() })} />
+          <TextInput className={`${field} mb-2 text-left`} placeholder="API key" placeholderTextColor={MUTED} autoCapitalize="none" autoCorrect={false} value={f.apiKey} onChangeText={(v: any) => setF({ ...f, apiKey: v })} />
+          <TextInput className={`${field} mb-2 text-left`} placeholder="API secret" placeholderTextColor={MUTED} autoCapitalize="none" autoCorrect={false} secureTextEntry value={f.secret} onChangeText={(v: any) => setF({ ...f, secret: v })} />
+          <TextInput className={`${field} mb-2 text-left`} placeholder="Passphrase (only if required)" placeholderTextColor={MUTED} autoCapitalize="none" secureTextEntry value={f.password} onChangeText={(v: any) => setF({ ...f, password: v })} />
           <View className="flex-row items-center gap-2 mb-3"><Switch value={f.attest} onValueChange={(v) => setF({ ...f, attest: v })} /><Text className="text-slate-400 text-[11px] flex-1">I confirm withdrawals are disabled on this key (needed only if the exchange cannot report it).</Text></View>
           <Btn kind="green" label="Save & test" disabled={busy || !f.apiKey || !f.secret || !st.flags.vaultConfigured} onPress={() => run(async () => { await api.fast('/connections', 'POST', { exchange: f.exchange, apiKey: f.apiKey, secret: f.secret, password: f.password || undefined, withdrawAttested: f.attest }); setF({ ...f, apiKey: '', secret: '', password: '' }); reload(); })} />
         </View>
@@ -474,7 +475,7 @@ function ConnectionsPage({ st, mode, run, busy, reload }: any) {
 function SettingsPage({ s, flags, run, busy, reload, onStop }: any) {
   const [v, setV] = useState<any>({ ...s, exText: s.allowedExchanges.join(','), pairText: s.allowedPairs.join(',') });
   const num = (k: string, label: string) => (
-    <View className="flex-row items-center justify-between py-1.5"><Text className="text-slate-200 text-[13px] flex-1 pr-2">{label}</Text><TextInput className={`${field} w-28`} keyboardType="decimal-pad" value={String(v[k])} onChangeText={(t) => setV({ ...v, [k]: t })} /></View>
+    <View className="flex-row items-center justify-between py-1.5"><Text className="text-slate-200 text-[13px] flex-1 pr-2">{label}</Text><TextInput className={`${field} w-28`} keyboardType="decimal-pad" value={String(v[k])} onChangeText={(t: any) => setV({ ...v, [k]: t })} /></View>
   );
   const chip = (label: string, active: boolean, on: () => void) => <TouchableOpacity onPress={on} className={`px-3 py-2 rounded-xl border ${active ? 'bg-[#B6F23A] border-transparent' : 'border-[#262E38]'}`}><Text className={`${active ? 'text-black' : 'text-white'} text-xs font-bold`}>{label}</Text></TouchableOpacity>;
   const save = () => run(async () => {
@@ -495,10 +496,10 @@ function SettingsPage({ s, flags, run, busy, reload, onStop }: any) {
         <Text className="text-slate-400 text-[11px] mb-1">If one leg fails</Text>
         <View className="flex-row gap-2 mb-2">{chip('Hold & alert', v.recoveryPolicy === 'hold_and_alert', () => setV({ ...v, recoveryPolicy: 'hold_and_alert' }))}{chip('Unwind at market', v.recoveryPolicy === 'unwind_at_market', () => setV({ ...v, recoveryPolicy: 'unwind_at_market' }))}</View>
         {v.recoveryPolicy === 'unwind_at_market' && num('unwindMaxLossPct', 'Unwind max loss (%)')}
-        <Text className="text-slate-400 text-[11px] mt-2 mb-1">Allowed exchanges (comma separated)</Text><TextInput className={`${field} text-left`} autoCapitalize="none" value={v.exText} onChangeText={(t) => setV({ ...v, exText: t })} />
-        <Text className="text-slate-400 text-[11px] mt-2 mb-1">Allowed pairs (empty = any)</Text><TextInput className={`${field} text-left`} autoCapitalize="characters" value={v.pairText} onChangeText={(t) => setV({ ...v, pairText: t })} />
+        <Text className="text-slate-400 text-[11px] mt-2 mb-1">Allowed exchanges (comma separated)</Text><TextInput className={`${field} text-left`} autoCapitalize="none" value={v.exText} onChangeText={(t: any) => setV({ ...v, exText: t })} />
+        <Text className="text-slate-400 text-[11px] mt-2 mb-1">Allowed pairs (empty = any)</Text><TextInput className={`${field} text-left`} autoCapitalize="characters" value={v.pairText} onChangeText={(t: any) => setV({ ...v, pairText: t })} />
       </View>
-      <View className={`${card} flex-row items-center gap-3`}><Switch value={!!v.liveEnabled} onValueChange={(x) => setV({ ...v, liveEnabled: x })} /><View className="flex-1"><Text className="text-white text-sm font-bold">Enable live (real-money) trading</Text><Text className="text-slate-500 text-[11px]">Also needs the server switch, currently {flags.liveServerSwitch ? 'ON' : 'OFF'}. Leave off until tested in paper mode.</Text></View></View>
+      <View className={`${card} flex-row items-center gap-3`}><Switch value={!!v.liveEnabled} onValueChange={(x: boolean) => setV({ ...v, liveEnabled: x })} /><View className="flex-1"><Text className="text-white text-sm font-bold">Enable live (real-money) trading</Text><Text className="text-slate-500 text-[11px]">Also needs the server switch, currently {flags.liveServerSwitch ? 'ON' : 'OFF'}. Leave off until tested in paper mode.</Text></View></View>
       <Btn kind="blue" label="Save Settings" onPress={save} disabled={busy} />
       <Btn kind="outline" label="View Risk Policy" onPress={() => Alert.alert('Risk policy', 'Strict: refuse when any qualification check fails. Standard: same checks, with warnings for soft limits. Live orders are price-capped immediate-or-cancel and sent together. Withdrawals are never used. A failed leg follows your "If one leg fails" choice.')} />
       <Btn kind="outline" label="Reset Settings" disabled={busy} onPress={() => Alert.alert('Reset settings?', 'Restores safe defaults. Live trading stays off.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', style: 'destructive', onPress: () => run(async () => { await api.fast('/settings', 'DELETE'); reload(); }) }])} />
