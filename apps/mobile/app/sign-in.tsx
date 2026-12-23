@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Linking,
@@ -12,7 +13,7 @@ import {
 } from 'react-native';
 import { Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { useAuth } from '../src/auth/AuthContext';
-import { API_BASE_URL } from '../src/services/api';
+import { API_BASE_URL, api } from '../src/services/api';
 
 const GOLD = '#FFC107';
 const SITE = API_BASE_URL.replace(/\/api\/?$/, '');
@@ -168,6 +169,25 @@ export default function SignInScreen() {
             </Pressable>
           </View>
         </View>
+
+        {!isSignUp && (
+          <Pressable
+            onPress={async () => {
+              if (!/^\S+@\S+\.\S+$/.test(email.trim())) return Alert.alert('Forgot password', 'Type your email above first.');
+              try {
+                const r = await api.forgotPassword(email.trim().toLowerCase());
+                Alert.alert('Forgot password', r.emailEnabled
+                  ? 'If that email has an account, a reset link is on its way. Open it in your phone browser. It works for 30 minutes.'
+                  : 'Email sending is not set up yet. Ask the administrator for a reset link and open it in your phone browser.');
+              } catch (e: any) { Alert.alert('Forgot password', e.message); }
+            }}
+            accessibilityRole="button"
+            className="mb-3 self-start justify-center"
+            style={{ minHeight: 44 }}
+          >
+            <Text className="text-[#FFC107] text-xs font-bold">Forgot password?</Text>
+          </Pressable>
+        )}
 
         {isSignUp && (
           <>

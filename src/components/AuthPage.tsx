@@ -8,6 +8,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ForgotPanel } from './PasswordReset';
 import {
   TrendingUp,
   Mail,
@@ -95,6 +96,7 @@ const GoogleLogo = () => (
 
 export default function AuthPage({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<Mode>('signin');
+  const [forgot, setForgot] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -504,6 +506,12 @@ export default function AuthPage({ onAuthenticated }: Props) {
                   </button>
                 </div>
 
+                {mode === 'signin' && (
+                  <button type="button" onClick={() => setForgot(true)} className="mt-2 text-xs text-[color:var(--color-gold)] min-h-[44px] underline-offset-2 hover:underline">
+                    Forgot password?
+                  </button>
+                )}
+
                 {mode === 'signup' && (
                   <div className="mt-2.5 space-y-2">
                     <div className="flex gap-1" aria-hidden>
@@ -575,6 +583,7 @@ export default function AuthPage({ onAuthenticated }: Props) {
                 {mode === 'signin' ? 'Sign in' : 'Create account'}
               </button>
             </form>
+            {forgot && mode === 'signin' && <ForgotPanel initialEmail={email} onClose={() => setForgot(false)} />}
 
             <p className="text-center text-[13px] text-[color:var(--color-secondary-text)]">
               {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}

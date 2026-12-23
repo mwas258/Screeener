@@ -57,8 +57,12 @@ import {
   deleteAccount,
   createUser,
   saveUser,
+  createResetToken,
+  userForResetToken,
+  setPassword,
   StoredUser,
 } from './apps/api/src/services/auth-service.js';
+import { emailEnabled, sendResetEmail } from './apps/api/src/services/mail-service.js';
 import {
   getSocialConfig,
   verifySocialIdToken,
@@ -526,6 +530,41 @@ async function handleSocialLogin(provider: SocialProvider, req: Request, res: Re
 
 app.post('/api/auth/google', requireConfigured, authRateLimit, (req, res) => handleSocialLogin('google', req, res));
 app.post('/api/auth/apple', requireConfigured, authRateLimit, (req, res) => handleSocialLogin('apple', req, res));
+
+// Password reset. The answer never says whether the email has an account (no account guessing).
+const resetLink = (token: string) => `${(process.env.APP_URL || 'https://screeneri.vercel.app').replace(/\/+$/, '')}/?reset=${encodeURIComponent(token)}`;
+
+app.post('/api/auth/forgot', requireConfigured, authRateLimit, wrap(async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const enabled = emailEnabled();
+  if (email && email.length <= 254 && enabled) {
+    const user = await getUserByEmail(email);
+    if (user) {
+      const { token, expiresInMinutes } = createResetToken(user);
+      await sendResetEmail(user.email, resetLink(token), expiresInMinutes);
+    }
+  }
+  res.json({ ok: true, emailEnabled: enabled });
+}));
+
+app.post('/api/auth/reset', requireConfigured, authRateLimit, wrap(async (req, res) => {
+  const { token, password } = (req.body || {}) as { token?: unknown; password?: unknown };
+  const rule = registerSchema.shape.password.safeParse(password);
+  if (!rule.success) return res.status(400).json({ error: rule.error.issues[0]?.message || 'Invalid password' });
+  const user = typeof token === 'string' ? await userForResetToken(token) : undefined;
+  if (!user) return res.status(400).json({ error: 'This reset link is invalid, already used, or expired. Ask for a new one.' });
+  await setPassword(user, rule.data);
+  res.json({ token: issueSession(res, user), user: toPublicUser(user) });
+}));
+
+// Admin hands a user a one-time link (for example over WhatsApp) when email is not set up. Valid 30 minutes, single use.
+app.post('/api/admin/reset-link', adminMiddleware, authRateLimit, wrap(async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const user = email ? await getUserByEmail(email) : undefined;
+  if (!user) return res.status(404).json({ error: 'No account with that email' });
+  const { token, expiresInMinutes } = createResetToken(user);
+  res.json({ link: resetLink(token), expiresInMinutes });
+}));
 
 app.post('/api/auth/logout', (_req, res) => {
   clearSessionCookie(res);

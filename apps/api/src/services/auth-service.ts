@@ -444,3 +444,36 @@ export async function findOrCreateSocialUser(profile: SocialProfile, displayName
   }
   return { user, isNew: true };
 }
+
+// ---- Password reset (stateless, single-use, 30 minutes) ----
+// The token carries a fingerprint of the current password. Once the password changes the fingerprint no longer
+// matches, so a reset link can be used exactly once and a stolen old link is dead.
+const RESET_MINUTES = 30;
+const resetFingerprint = (u: StoredUser) => crypto.createHash('sha256').update(`${u.passwordSalt}:${u.passwordHash}`).digest('hex').slice(0, 20);
+const resetSig = (body: string) => crypto.createHmac('sha256', getJwtSecret()).update(`password-reset:${body}`).digest('base64url');
+
+export function createResetToken(user: StoredUser): { token: string; expiresInMinutes: number } {
+  const body = Buffer.from(JSON.stringify({ u: user.id, f: resetFingerprint(user), exp: Math.floor(Date.now() / 1000) + RESET_MINUTES * 60 })).toString('base64url');
+  return { token: `${body}.${resetSig(body)}`, expiresInMinutes: RESET_MINUTES };
+}
+
+/** Returns the user when the token is genuine, unexpired and unused; otherwise undefined. */
+export async function userForResetToken(token: string): Promise<StoredUser | undefined> {
+  try {
+    const [body, sig] = String(token).split('.');
+    if (!body || !sig) return undefined;
+    const want = Buffer.from(resetSig(body)); const got = Buffer.from(sig);
+    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return undefined;
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!p?.u || !p?.f || typeof p.exp !== 'number' || p.exp < Math.floor(Date.now() / 1000)) return undefined;
+    const user = await getUserById(p.u);
+    return user && resetFingerprint(user) === p.f ? user : undefined;
+  } catch { return undefined; }
+}
+
+/** Sets a new password (fresh salt). The caller has already validated the token and the password rules. */
+export async function setPassword(user: StoredUser, newPassword: string): Promise<void> {
+  user.passwordSalt = crypto.randomBytes(16).toString('hex');
+  user.passwordHash = hashPassword(newPassword, user.passwordSalt);
+  await saveUser(user);
+}
