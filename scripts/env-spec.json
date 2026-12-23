@@ -11,6 +11,7 @@
   },
   "optional": {
     "GOOGLE_CLIENT_ID": "Google sign-in",
+    "ANTHROPIC_API_KEY": "AI support assistant (optional; without it the assistant uses built-in answers)",
     "APPLE_CLIENT_ID": "Apple sign-in (Services ID)",
     "APPLE_REDIRECT_URI": "Apple sign-in HTTPS redirect",
     "NOWPAYMENTS_API_KEY": "Crypto payments (nowpayments.io)",

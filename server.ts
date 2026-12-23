@@ -28,6 +28,7 @@ import { validateSettings, SettingsError } from './apps/api/src/services/fast/se
 import { DEFAULT_SETTINGS as DEFAULT_FAST_SETTINGS } from './apps/api/src/services/fast/types.js';
 import { InvalidTransitionError } from './apps/api/src/services/fast/state-machine.js';
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
+import { askAssistant, cleanTurns } from './apps/api/src/services/assistant-service.js';
 import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
 import {
   SUBSCRIPTION_PLANS,
@@ -115,7 +116,7 @@ import {
   getServerUtcDate,
 } from './apps/api/src/services/rewards-service.js';
 import { scanDexArbitrage } from './apps/api/src/services/dex-arbitrage-service.js';
-import { listMessages as listChatMessages, postMessage as postChatMessage, toggleLike as toggleChatLike, deleteMessage as deleteChatMessage, ChatError } from './apps/api/src/services/chat-service.js';
+import { listMessages as listChatMessages, postMessage as postChatMessage, toggleLike as toggleChatLike, deleteMessage as deleteChatMessage, postBotMessage as postChatBotMessage, ChatError } from './apps/api/src/services/chat-service.js';
 import { initiateCryptoPayment, handleCryptoIpn, verifyIpnSignature, cryptoConfig } from './apps/api/src/services/crypto-pay-service.js';
 import { listCoins, coinDetail } from './apps/api/src/services/market-data-service.js';
 import { DbError, DbConflictError, getDbStatus, isDbEnabled, dbSelect, dbUpsert, dbRpc, isMissingFunction } from './apps/api/src/services/db.js';
@@ -691,7 +692,19 @@ app.post('/api/chat', authMiddleware, async (req, res) => {
   try {
     const user: StoredUser = (req as any).user;
     const { text, category } = (req.body || {}) as { text?: unknown; category?: unknown };
-    res.status(201).json({ message: await postChatMessage(chatActor(user), text, category) });
+    const message = await postChatMessage(chatActor(user), text, category);
+    // "@admin" or "@assistant" in the room: the assistant answers publicly (general help only, never account details).
+    let assistantMessage: unknown;
+    if (typeof text === 'string' && /@(admin|assistant|bot|help)\b/i.test(text)) {
+      try {
+        const question = text.replace(/@(admin|assistant|bot|help)\b/gi, '').trim() || 'How can you help me?';
+        const r = await askAssistant([{ role: 'user', content: question }]);
+        const note = r.suggestEscalate ? ' (For anything personal, use Profile, then Contact Support.)' : '';
+        await postChatBotMessage(user.id, message.category, `@${user.displayName.slice(0, 20)} ${r.reply}${note}`);
+        assistantMessage = true;
+      } catch (e: any) { console.error('[chat assistant]', String(e?.message || e).slice(0, 100)); }
+    }
+    res.status(201).json({ message, assistantReplied: Boolean(assistantMessage) });
   } catch (err) {
     sendChatError(res, err);
   }
@@ -863,6 +876,52 @@ app.post('/api/calculations', (req, res) => {
 // Customer support form (public; signed-in users are linked automatically)
 const supportLimiter = new Map<string, number[]>();
 app.get('/api/support/categories', (_req, res) => res.json({ categories: SUPPORT_CATEGORIES, available: supportConfigured() }));
+// ---- Support assistant ----
+const assistantHits = new Map<string, number[]>();
+function assistantAllowed(key: string): boolean {
+  const now = Date.now();
+  const recent = (assistantHits.get(key) || []).filter(t => now - t < 10 * 60_000);
+  if (recent.length >= 20) { assistantHits.set(key, recent); return false; }
+  recent.push(now); assistantHits.set(key, recent);
+  if (assistantHits.size > 5000) for (const [k, v] of assistantHits) if (!v.some(t => now - t < 10 * 60_000)) assistantHits.delete(k);
+  return true;
+}
+
+app.post('/api/assistant', optionalAuthMiddleware, wrap(async (req, res) => {
+  const user: StoredUser | undefined = (req as any).user;
+  if (!assistantAllowed(user?.id || String(req.ip || 'x'))) return res.status(429).json({ error: 'Please wait a few minutes before asking more questions, or tap "Send to admin".' });
+  res.json(await askAssistant(req.body?.messages));
+}));
+
+// Hand the conversation to the admin as a support ticket (saved in Supabase, emailed when email is set up).
+app.post('/api/assistant/escalate', optionalAuthMiddleware, wrap(async (req, res) => {
+  const user: StoredUser | undefined = (req as any).user;
+  const ip = String(req.ip || 'x');
+  const now = Date.now();
+  const recent = (supportLimiter.get(ip) || []).filter(t => now - t < 3600_000);
+  if (recent.length >= 5) return res.status(429).json({ error: 'You have already contacted the admin several times. Please wait an hour.' });
+  const turns = cleanTurns(req.body?.messages);
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 1500) : '';
+  const transcript = turns.map(t => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.content}`).join('\n');
+  const parsed = supportSchema.safeParse({
+    name: user?.displayName || (typeof req.body?.name === 'string' && req.body.name.trim()) || 'App user',
+    email: user?.email || req.body?.email,
+    category: 'Other',
+    message: `${note || 'User asked to talk to the admin.'}\n\n--- Assistant conversation ---\n${transcript}`.slice(0, 3900),
+    platform: typeof req.body?.platform === 'string' ? req.body.platform.slice(0, 40) : 'assistant',
+    appInfo: 'via assistant',
+  });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Please add your email so the admin can reply.' });
+  recent.push(now); supportLimiter.set(ip, recent);
+  try {
+    const { id } = await createSupportTicket(parsed.data, user?.id);
+    res.status(201).json({ ok: true, id });
+  } catch (err: any) {
+    console.error('assistant escalation failed:', err?.message);
+    res.status(503).json({ error: 'We could not reach the admin right now. Please try again in a few minutes.' });
+  }
+}));
+
 app.post('/api/support', optionalAuthMiddleware, async (req, res) => {
   const ip = String(req.ip || 'x');
   const now = Date.now();

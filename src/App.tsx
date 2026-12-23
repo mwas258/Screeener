@@ -8,6 +8,7 @@ import MarketsView from './components/MarketsView';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import { ResetPage, AdminResetLink } from './components/PasswordReset';
+import AssistantBubble from './components/AssistantBubble';
 import TriangularView from './components/TriangularView';
 import DexView from './components/DexView';
 import ExchangeLinksModal from './components/ExchangeLinksModal';
@@ -1736,6 +1737,7 @@ export default function App() {
             {/* ----------------- TAB: PROFILE ----------------- */}
             {activeTab === 'profile' && (
               <div className="space-y-4">
+                {token && <AssistantBubble token={token} />}
                 {/* SUB-SCREEN 1: AIRDROPS & WAVES */}
                 {profileSubScreen === 'airdrops' && (
                   <div className="space-y-4 animate-in fade-in duration-200">
@@ -2284,6 +2286,9 @@ export default function App() {
                   ))}
                 </div>
 
+                <p className="text-[11px] text-[color:var(--color-gold-text)] px-1">
+                  Need the admin? Type <b>@admin</b> in your message and the assistant will answer here.
+                </p>
                 <p className="text-[11px] text-[color:var(--color-disabled-text)] px-1">
                   No links, no advice-giving, never share keys or codes.{' '}
                   <a href="/community-guidelines.html" target="_blank" rel="noopener noreferrer" className="text-[color:var(--color-gold-text)] underline">
