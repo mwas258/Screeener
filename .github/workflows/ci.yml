@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+      - run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Tests (must pass)
         run: npx tsx --test tests/*.test.ts
       - name: Type check (reported, does not block yet)
