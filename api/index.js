@@ -240,7 +240,7 @@ async function refreshMarketData(now) {
     (id) => EXCHANGES_REGISTRY[id].enabled
   );
   const fetchPromises = activeExchangeIds.map(
-    (id) => Promise.race([fetchExchangeQuotes(id), new Promise((resolve) => setTimeout(() => resolve([]), 7e3))])
+    (id) => Promise.race([fetchExchangeQuotes(id), new Promise((resolve2) => setTimeout(() => resolve2([]), 7e3))])
   );
   const allQuotesResults = await Promise.all(fetchPromises);
   const newQuotesByPair = /* @__PURE__ */ new Map();
@@ -1355,7 +1355,7 @@ function qualify(i) {
   const add = (id, label, ok, detail, critical = true) => checks.push({ id, label, ok, critical, detail });
   const [base, quote] = i.pair.split("/");
   const s = i.settings;
-  const usd = i.investmentQuote * (i.quotePriceUsd || 0);
+  const usd2 = i.investmentQuote * (i.quotePriceUsd || 0);
   add("owner_selected", "Opportunity selected by the owner", i.ownerSelected, i.ownerSelected ? "Selected and requested by you" : "Not requested by the owner");
   add("engine_active", "Engine not stopped", !i.engineStopped, i.engineStopped ? "Emergency stop is active. Release it first." : "Engine is active");
   add("duplicate", "No duplicate execution", !i.duplicate, i.duplicate ? "The same request is already running or was already executed" : "No matching earlier request");
@@ -1392,10 +1392,10 @@ function qualify(i) {
   const bookCheck = i.buyBook && i.sellBook ? [validateBook(i.buyBook.asks, "asks"), validateBook(i.sellBook.bids, "bids")] : null;
   const bookOk = Boolean(bookCheck && bookCheck.every((c2) => c2.ok));
   add("book_valid", "Valid order-book data", bookOk, bookOk ? "Order books are valid" : bookCheck ? bookCheck.find((c2) => !c2.ok).reason || "Invalid order book" : "Order books unavailable");
-  const maxPer = usd <= s.maxInvestmentPerTradeUsd + 1e-9;
-  add("max_per_trade", "Within maximum capital per trade", maxPer, `$${usd.toFixed(2)} requested, limit $${s.maxInvestmentPerTradeUsd}`);
-  const dailyCap = i.usage.capitalUsedUsd + usd <= s.maxDailyCapitalUsd + 1e-9;
-  add("daily_capital", "Within daily capital limit", dailyCap, `$${i.usage.capitalUsedUsd.toFixed(2)} used today + $${usd.toFixed(2)}, limit $${s.maxDailyCapitalUsd}`);
+  const maxPer = usd2 <= s.maxInvestmentPerTradeUsd + 1e-9;
+  add("max_per_trade", "Within maximum capital per trade", maxPer, `$${usd2.toFixed(2)} requested, limit $${s.maxInvestmentPerTradeUsd}`);
+  const dailyCap = i.usage.capitalUsedUsd + usd2 <= s.maxDailyCapitalUsd + 1e-9;
+  add("daily_capital", "Within daily capital limit", dailyCap, `$${i.usage.capitalUsedUsd.toFixed(2)} used today + $${usd2.toFixed(2)}, limit $${s.maxDailyCapitalUsd}`);
   const dailyCount = i.usage.executionsToday < s.maxDailyExecutions;
   add("daily_count", "Within daily execution limit", dailyCount, `${i.usage.executionsToday} of ${s.maxDailyExecutions} used today`);
   const lossToday = Math.max(0, -(i.usage.realisedTodayUsd || 0));
@@ -1918,7 +1918,7 @@ var init_engine = __esm({
         const c = q.calculation;
         e.startedAt = new Date(this.now()).toISOString();
         this.move(e, "EXECUTING", "Sending both orders (price-capped, immediate-or-cancel)");
-        const mk = (leg, ex, side, limit) => ({
+        const mk2 = (leg, ex, side, limit) => ({
           id: `${e.id}_${leg}`,
           executionId: e.id,
           leg,
@@ -1936,7 +1936,7 @@ var init_engine = __esm({
           createdAt: new Date(this.now()).toISOString(),
           updatedAt: new Date(this.now()).toISOString()
         });
-        const buyO = mk("buy", e.buyExchange, "buy", c.buy.limitPrice), sellO = mk("sell", e.sellExchange, "sell", c.sell.limitPrice);
+        const buyO = mk2("buy", e.buyExchange, "buy", c.buy.limitPrice), sellO = mk2("sell", e.sellExchange, "sell", c.sell.limitPrice);
         e.orders.push(buyO, sellO);
         await this.d.store.saveExecution(e);
         let buyA, sellA;
@@ -3013,6 +3013,741 @@ async function runFillCheck(p) {
 var init_fill_check_service = __esm({
   "apps/api/src/services/fill-check-service.ts"() {
     init_crypto_arbitrage_service();
+  }
+});
+
+// apps/api/src/services/evaluation/engine.ts
+function walkBudget(asks, budgetNet) {
+  let left = budgetNet, qty = 0, notional = 0, worst = 0;
+  for (const [p, a] of asks) {
+    if (left <= EPS) break;
+    const cost = p * a;
+    if (cost <= left) {
+      qty += a;
+      notional += cost;
+      left -= cost;
+    } else {
+      const part = left / p;
+      qty += part;
+      notional += left;
+      left = 0;
+    }
+    worst = p;
+  }
+  return { qty, notional, worst, unspent: left };
+}
+function walkQty2(bids, qty) {
+  let left = qty, sold = 0, received = 0, worst = 0;
+  for (const [p, a] of bids) {
+    if (left <= EPS) break;
+    const take = Math.min(a, left);
+    sold += take;
+    received += take * p;
+    left -= take;
+    worst = p;
+  }
+  return { sold, received, worst };
+}
+function simulate(i, capitalUsd) {
+  const bestAsk = i.asks[0]?.[0] || 0, bestBid = i.bids[0]?.[0] || 0;
+  const empty = {
+    capitalUsd,
+    buyFillPct: 0,
+    sellFillPct: 0,
+    fillPct: 0,
+    boughtQty: 0,
+    soldQty: 0,
+    unsoldQty: 0,
+    transferCoins: 0,
+    bestAsk,
+    bestBid,
+    avgBuy: 0,
+    avgSell: 0,
+    buyImpactPct: 0,
+    sellImpactPct: 0,
+    buySlippagePct: 0,
+    sellSlippagePct: 0,
+    grossSpreadPct: bestAsk > 0 ? (bestBid - bestAsk) / bestAsk * 100 : 0,
+    deployedUsd: 0,
+    grossTradingProfitUsd: 0,
+    buySlippageUsd: 0,
+    sellSlippageUsd: 0,
+    slippageUsd: 0,
+    buyFeeUsd: 0,
+    sellFeeUsd: 0,
+    withdrawalFeeUsd: 0,
+    rebalanceUsd: 0,
+    otherCostsUsd: 0,
+    totalCostsUsd: 0,
+    netProfitUsd: 0,
+    netRoiPct: 0,
+    breakEvenSpreadPct: 0,
+    executableSpreadPct: 0
+  };
+  if (!(capitalUsd > 0) || !(bestAsk > 0) || !(bestBid > 0) || !(i.quoteUsd > 0)) return empty;
+  const q = i.quoteUsd;
+  const budgetQ = capitalUsd / q;
+  const buyFee = i.buyFeePct / 100, sellFee = i.sellFeePct / 100;
+  const buy = walkBudget(i.asks, budgetQ / (1 + buyFee));
+  const boughtQty = buy.qty;
+  if (!(boughtQty > 0)) return empty;
+  const avgBuy = buy.notional / boughtQty;
+  const buyFeeQ = buy.notional * buyFee;
+  const spentQ = buy.notional + buyFeeQ;
+  const buyFillPct = Math.min(100, spentQ / budgetQ * 100);
+  const transferQ = i.mode === "transfer" ? i.transferFeeUsd / q : 0;
+  const transferCoins = i.mode === "transfer" ? Math.min(boughtQty, transferQ / (avgBuy * (1 + buyFee))) : 0;
+  const sellable = boughtQty - transferCoins;
+  const sell = walkQty2(i.bids, sellable);
+  const soldQty = sell.sold;
+  const avgSell = soldQty > 0 ? sell.received / soldQty : 0;
+  const sellFillPct = sellable > 0 ? soldQty / sellable * 100 : 0;
+  const unsoldQty = Math.max(0, sellable - soldQty);
+  const buyNotionalSold = soldQty * avgBuy;
+  const buyFeeSoldQ = buyNotionalSold * buyFee;
+  const sellFeeQ = sell.received * sellFee;
+  const transferCostQ = transferCoins * avgBuy * (1 + buyFee);
+  const rebalanceQ = i.mode === "prefunded" ? buyNotionalSold * (i.rebalanceCostPct / 100) : 0;
+  const netQ = sell.received - buyNotionalSold - buyFeeSoldQ - sellFeeQ - transferCostQ - rebalanceQ;
+  const grossQ = soldQty * (bestBid - bestAsk);
+  const buySlipQ = soldQty * (avgBuy - bestAsk);
+  const sellSlipQ = soldQty * (bestBid - avgSell);
+  const netUsd = netQ * q;
+  const deployedUsd = spentQ * q;
+  const totalCostsQ = buySlipQ + sellSlipQ + buyFeeSoldQ + sellFeeQ + transferCostQ + rebalanceQ;
+  const basisQ = (soldQty + transferCoins) * bestAsk;
+  return {
+    capitalUsd,
+    buyFillPct,
+    sellFillPct,
+    fillPct: Math.min(buyFillPct, sellFillPct),
+    boughtQty,
+    soldQty,
+    unsoldQty,
+    transferCoins,
+    bestAsk,
+    bestBid,
+    avgBuy,
+    avgSell,
+    buyImpactPct: buy.worst > 0 ? (buy.worst - bestAsk) / bestAsk * 100 : 0,
+    sellImpactPct: sell.worst > 0 ? (bestBid - sell.worst) / bestBid * 100 : 0,
+    buySlippagePct: (avgBuy - bestAsk) / bestAsk * 100,
+    sellSlippagePct: soldQty > 0 ? (bestBid - avgSell) / bestBid * 100 : 0,
+    grossSpreadPct: (bestBid - bestAsk) / bestAsk * 100,
+    deployedUsd,
+    grossTradingProfitUsd: grossQ * q,
+    buySlippageUsd: buySlipQ * q,
+    sellSlippageUsd: sellSlipQ * q,
+    slippageUsd: (buySlipQ + sellSlipQ) * q,
+    buyFeeUsd: buyFeeSoldQ * q,
+    sellFeeUsd: sellFeeQ * q,
+    withdrawalFeeUsd: transferCostQ * q,
+    rebalanceUsd: rebalanceQ * q,
+    otherCostsUsd: 0,
+    totalCostsUsd: totalCostsQ * q,
+    netProfitUsd: netUsd,
+    netRoiPct: deployedUsd > 0 ? netUsd / deployedUsd * 100 : 0,
+    breakEvenSpreadPct: basisQ > 0 ? totalCostsQ / basisQ * 100 : 0,
+    executableSpreadPct: avgBuy > 0 && avgSell > 0 ? (avgSell - avgBuy) / avgBuy * 100 : 0
+  };
+}
+function mk(p) {
+  return { difference: "\u2014", ...p };
+}
+function resolve(input) {
+  const config = { ...DEFAULT_EVAL_CONFIG, ...input.config || {} };
+  const assumptions = [];
+  const buyKnown = input.buyFeePct != null && input.buyFeePct >= 0, sellKnown = input.sellFeePct != null && input.sellFeePct >= 0;
+  const buyFeePct = buyKnown ? input.buyFeePct : config.unknownFeePct;
+  const sellFeePct = sellKnown ? input.sellFeePct : config.unknownFeePct;
+  if (!buyKnown) assumptions.push(`Buy fee unknown on ${input.buyExchange}: assumed ${config.unknownFeePct}% (never zero).`);
+  if (!sellKnown) assumptions.push(`Sell fee unknown on ${input.sellExchange}: assumed ${config.unknownFeePct}% (never zero).`);
+  let transferFeeUsd = 0;
+  if (input.mode === "transfer") {
+    if (input.transferFeeUsd == null) {
+      transferFeeUsd = 5;
+      assumptions.push("Transfer fee unknown: assumed $5 (never zero).");
+    } else transferFeeUsd = input.transferFeeUsd;
+  } else assumptions.push("Pre-funded: both exchanges already hold the funds, so no withdrawal or network fee is charged. A small rebalancing allowance is included instead.");
+  const sim = { asks: input.asks, bids: input.bids, quoteUsd: input.quoteUsd, mode: input.mode, buyFeePct, sellFeePct, transferFeeUsd, rebalanceCostPct: config.rebalanceCostPct };
+  return { config, assumptions, sim, buyKnown, sellKnown };
+}
+function validBook(levels, side) {
+  if (!Array.isArray(levels) || !levels.length) return false;
+  let prev = side === "asks" ? -Infinity : Infinity;
+  for (const l of levels) {
+    if (!Array.isArray(l) || !(l[0] > 0) || !(l[1] > 0) || !Number.isFinite(l[0]) || !Number.isFinite(l[1])) return false;
+    if (side === "asks" ? l[0] < prev : l[0] > prev) return false;
+    prev = l[0];
+  }
+  return true;
+}
+function sizeOk(s, cfg, minVolume, volume) {
+  return s.fillPct >= cfg.minFillPct && s.netProfitUsd >= cfg.minNetProfitUsd && s.netRoiPct >= cfg.minNetRoiPct && Math.max(s.buySlippagePct, s.sellSlippagePct) <= cfg.maxSlippagePct && Math.max(s.buyImpactPct, s.sellImpactPct) <= cfg.maxImpactPct && (minVolume == null || volume != null && volume >= minVolume);
+}
+function searchSizes(sim, cfg, capitalUsd) {
+  const q = sim.quoteUsd;
+  const askDepthUsd = sim.asks.reduce((a, [p, x]) => a + p * x, 0) * q;
+  const bidDepthUsd = sim.bids.reduce((a, [, x]) => a + x, 0) * (sim.asks[0]?.[0] || 0) * q;
+  const hi = Math.max(10, Math.min(askDepthUsd, bidDepthUsd) * 1.05);
+  const base = [50, 100, 200, 300, 400, 500, 750, 1e3, 1500, 2e3, 3e3, 5e3, 7500, 1e4, 15e3, 25e3, 5e4, 75e3, 1e5, 25e4, 5e5, 1e6, 25e5, 5e6];
+  const geo = [];
+  for (let k = 0; k <= 30; k++) geo.push(10 * Math.pow(hi / 10, k / 30));
+  const sizes = Array.from(new Set([...base.filter((x) => x <= hi), ...geo.map((x) => Math.round(x)), capitalUsd].filter((x) => x >= 10 && x <= hi * 1.0001 || x === capitalUsd))).sort((a, b) => a - b);
+  const pts = sizes.map((s) => ({ s, r: simulate(sim, s) }));
+  const fullyFilled = (r) => r.fillPct >= cfg.minFillPct;
+  let bi = 0;
+  pts.forEach((p, i) => {
+    if (p.r.netProfitUsd > pts[bi].r.netProfitUsd) bi = i;
+  });
+  let optimal = pts[bi].r.netProfitUsd > 0 ? pts[bi] : null;
+  if (optimal) {
+    let lo = pts[Math.max(0, bi - 1)].s, up = pts[Math.min(pts.length - 1, bi + 1)].s;
+    for (let k = 0; k < 40; k++) {
+      const m1 = lo + (up - lo) / 3, m2 = up - (up - lo) / 3;
+      if (simulate(sim, m1).netProfitUsd < simulate(sim, m2).netProfitUsd) lo = m1;
+      else up = m2;
+    }
+    const s = Math.round((lo + up) / 2);
+    const r = simulate(sim, s);
+    if (r.netProfitUsd >= optimal.r.netProfitUsd && fullyFilled(r)) optimal = { s, r };
+  }
+  const meets = (r) => fullyFilled(r) && r.netProfitUsd >= cfg.minNetProfitUsd;
+  let ai = -1;
+  pts.forEach((p, i) => {
+    if (meets(p.r)) ai = i;
+  });
+  let maxProfitable = null;
+  if (ai >= 0) {
+    let lo = pts[ai].s, up = ai + 1 < pts.length ? pts[ai + 1].s : lo;
+    for (let k = 0; k < 40 && up > lo; k++) {
+      const m = (lo + up) / 2;
+      if (meets(simulate(sim, m))) lo = m;
+      else up = m;
+    }
+    maxProfitable = Math.floor(lo);
+  }
+  const nonNeg = pts.filter((p) => fullyFilled(p.r) && p.r.netProfitUsd >= 0);
+  let beMin = null, beMax = null;
+  if (nonNeg.length) {
+    const first = pts.findIndex((p) => fullyFilled(p.r) && p.r.netProfitUsd >= 0);
+    let lo = first > 0 ? pts[first - 1].s : pts[first].s, up = pts[first].s;
+    for (let k = 0; k < 40 && up > lo; k++) {
+      const m = (lo + up) / 2;
+      if (fullyFilled(simulate(sim, m)) && simulate(sim, m).netProfitUsd >= 0) up = m;
+      else lo = m;
+    }
+    beMin = Math.ceil(up);
+    const lastI = pts.reduce((a, p, i) => fullyFilled(p.r) && p.r.netProfitUsd >= 0 ? i : a, -1);
+    let l2 = pts[lastI].s, u2 = lastI + 1 < pts.length ? pts[lastI + 1].s : l2;
+    for (let k = 0; k < 40 && u2 > l2; k++) {
+      const m = (l2 + u2) / 2;
+      const r = simulate(sim, m);
+      if (fullyFilled(r) && r.netProfitUsd >= 0) l2 = m;
+      else u2 = m;
+    }
+    beMax = Math.floor(l2);
+  }
+  return { pts, optimal, maxProfitable, beMin, beMax, hi };
+}
+function evaluate(input, _depth = 0) {
+  const { config: cfg, assumptions, sim, buyKnown, sellKnown } = resolve(input);
+  const capital = input.capitalUsd;
+  const limit = cfg.maxCapitalUsd ?? capital;
+  const booksOk = validBook(input.asks, "asks") && validBook(input.bids, "bids");
+  const s = booksOk ? simulate(sim, capital) : simulate({ ...sim, asks: [], bids: [] }, capital);
+  const minVolume = cfg.minVolumeUsd ?? Math.max(1e5, capital * 50);
+  const volMin = input.volumeBuyUsd != null && input.volumeSellUsd != null ? Math.min(input.volumeBuyUsd, input.volumeSellUsd) : null;
+  const params = [];
+  const add = (p) => params.push(mk(p));
+  const worstAge = input.buyBookAgeSec == null || input.sellBookAgeSec == null ? null : Math.max(input.buyBookAgeSec, input.sellBookAgeSec);
+  add({
+    id: "priceFresh",
+    group: "MARKET DATA",
+    name: "Price freshness",
+    mandatory: false,
+    status: input.quotedPriceAgeSec == null ? "UNKNOWN" : input.quotedPriceAgeSec <= cfg.maxBookAgeSec * 3 ? "PASS" : "FAIL",
+    actual: input.quotedPriceAgeSec == null ? "unknown" : `${input.quotedPriceAgeSec.toFixed(0)}s old`,
+    required: `\u2264 ${cfg.maxBookAgeSec * 3}s`,
+    difference: input.quotedPriceAgeSec == null ? "\u2014" : `${(input.quotedPriceAgeSec - cfg.maxBookAgeSec * 3).toFixed(0)}s`,
+    reason: input.quotedPriceAgeSec == null ? "The age of the scanner price is not known." : "The scanner price is older than allowed.",
+    action: "Refresh the scanner and re-check."
+  });
+  add({
+    id: "bookFresh",
+    group: "MARKET DATA",
+    name: "Order-book freshness",
+    mandatory: true,
+    status: worstAge == null ? "UNKNOWN" : worstAge <= cfg.maxBookAgeSec ? "PASS" : "FAIL",
+    actual: worstAge == null ? "unknown" : `${worstAge.toFixed(1)}s old`,
+    required: `\u2264 ${cfg.maxBookAgeSec}s`,
+    difference: worstAge == null ? "\u2014" : `${(worstAge - cfg.maxBookAgeSec).toFixed(1)}s`,
+    reason: worstAge == null ? "The order-book timestamp is not known, so staleness cannot be ruled out." : "An order book is older than the allowed age; its prices may no longer be real.",
+    action: "Re-run the check to fetch fresh order books."
+  });
+  add({
+    id: "connectivity",
+    group: "MARKET DATA",
+    name: "Exchange connectivity",
+    mandatory: true,
+    status: input.buyConnected && input.sellConnected ? "PASS" : "FAIL",
+    actual: `${input.buyExchange}: ${input.buyConnected ? "ok" : "down"}, ${input.sellExchange}: ${input.sellConnected ? "ok" : "down"}`,
+    required: "both reachable",
+    reason: "At least one exchange did not answer.",
+    action: "Wait and retry, or pick another exchange."
+  });
+  add({
+    id: "pairValid",
+    group: "MARKET DATA",
+    name: "Trading pair validity",
+    mandatory: true,
+    status: input.pairValid && booksOk ? "PASS" : "FAIL",
+    actual: input.pairValid && booksOk ? `${input.pair} has valid books` : booksOk ? `${input.pair} is not a valid pair` : "an order book is empty or malformed",
+    required: "valid pair with sorted, positive order books",
+    reason: "The pair or its order book could not be validated.",
+    action: "Choose another market."
+  });
+  add({
+    id: "grossSpread",
+    group: "PROFITABILITY",
+    name: "Gross spread",
+    mandatory: false,
+    status: !booksOk ? "UNKNOWN" : s.grossSpreadPct <= 0 ? "FAIL" : s.grossSpreadPct > s.breakEvenSpreadPct ? "PASS" : "WARNING",
+    actual: pct(s.grossSpreadPct),
+    required: `> break-even ${pct(s.breakEvenSpreadPct)}`,
+    difference: pct(s.grossSpreadPct - s.breakEvenSpreadPct),
+    reason: s.grossSpreadPct <= 0 ? "The best bid is not above the best ask." : "The headline spread is smaller than the real cost of trading it.",
+    action: "A positive gross spread alone is not a signal; look at net profit."
+  });
+  add({
+    id: "grossProfit",
+    group: "PROFITABILITY",
+    name: "Gross profit",
+    mandatory: false,
+    status: !booksOk ? "UNKNOWN" : s.grossTradingProfitUsd > 0 ? "PASS" : "FAIL",
+    actual: usd(s.grossTradingProfitUsd),
+    required: "> $0",
+    difference: usd(s.grossTradingProfitUsd),
+    reason: "There is no price difference to trade at the top of the books.",
+    action: "Wait for a wider spread."
+  });
+  add({
+    id: "netProfit",
+    group: "PROFITABILITY",
+    name: "Net profit",
+    mandatory: true,
+    status: !booksOk ? "UNKNOWN" : s.netProfitUsd >= cfg.minNetProfitUsd ? "PASS" : "FAIL",
+    actual: usd(s.netProfitUsd),
+    required: `\u2265 ${usd(cfg.minNetProfitUsd)}`,
+    difference: usd(s.netProfitUsd - cfg.minNetProfitUsd),
+    reason: s.netProfitUsd < 0 ? "Costs and slippage are larger than the price gap at this size." : "Net profit after all costs is below the minimum you set.",
+    action: "Try the recommended size below, or wait for a wider spread."
+  });
+  add({
+    id: "netRoi",
+    group: "PROFITABILITY",
+    name: "Net ROI",
+    mandatory: true,
+    status: !booksOk ? "UNKNOWN" : s.netRoiPct >= cfg.minNetRoiPct ? "PASS" : "FAIL",
+    actual: pct(s.netRoiPct),
+    required: `\u2265 ${pct(cfg.minNetRoiPct)}`,
+    difference: pct(s.netRoiPct - cfg.minNetRoiPct),
+    reason: "Return on the capital deployed is below your minimum.",
+    action: "Use a size where profit per dollar is higher."
+  });
+  add({
+    id: "breakEven",
+    group: "PROFITABILITY",
+    name: "Break-even spread",
+    mandatory: false,
+    status: !booksOk ? "UNKNOWN" : s.grossSpreadPct > s.breakEvenSpreadPct ? "PASS" : "FAIL",
+    actual: `spread ${pct(s.grossSpreadPct)}`,
+    required: `> ${pct(s.breakEvenSpreadPct)}`,
+    difference: pct(s.grossSpreadPct - s.breakEvenSpreadPct),
+    reason: "The spread does not cover fees, slippage and other costs at this size.",
+    action: "Reduce size to cut slippage, or wait."
+  });
+  add({
+    id: "minProfit",
+    group: "PROFITABILITY",
+    name: "Minimum required profitability",
+    mandatory: true,
+    status: !booksOk ? "UNKNOWN" : s.netProfitUsd >= cfg.minNetProfitUsd && s.netRoiPct >= cfg.minNetRoiPct ? "PASS" : "FAIL",
+    actual: `${usd(s.netProfitUsd)} / ${pct(s.netRoiPct)}`,
+    required: `${usd(cfg.minNetProfitUsd)} and ${pct(cfg.minNetRoiPct)}`,
+    reason: "Both the profit and the return requirements must be met together.",
+    action: "Adjust the size or the thresholds."
+  });
+  const fillStatus = (f) => !booksOk ? "UNKNOWN" : f >= cfg.minFillPct ? "PASS" : f >= 90 ? "WARNING" : "FAIL";
+  add({
+    id: "buyDepth",
+    group: "LIQUIDITY",
+    name: "Buy-side order-book depth",
+    mandatory: true,
+    status: fillStatus(s.buyFillPct),
+    actual: `${s.buyFillPct.toFixed(1)}% fills`,
+    required: `\u2265 ${cfg.minFillPct}%`,
+    difference: `${(s.buyFillPct - cfg.minFillPct).toFixed(1)}%`,
+    reason: `The asks on ${input.buyExchange} cannot absorb this order.`,
+    action: "Reduce the investment size."
+  });
+  add({
+    id: "sellDepth",
+    group: "LIQUIDITY",
+    name: "Sell-side order-book depth",
+    mandatory: true,
+    status: fillStatus(s.sellFillPct),
+    actual: `${s.sellFillPct.toFixed(1)}% fills`,
+    required: `\u2265 ${cfg.minFillPct}%`,
+    difference: `${(s.sellFillPct - cfg.minFillPct).toFixed(1)}%`,
+    reason: `The bids on ${input.sellExchange} cannot absorb the coins you would sell.`,
+    action: "Reduce the investment size."
+  });
+  add({
+    id: "fillPct",
+    group: "LIQUIDITY",
+    name: "Expected fill percentage",
+    mandatory: true,
+    status: fillStatus(s.fillPct),
+    actual: `${s.fillPct.toFixed(1)}%`,
+    required: `\u2265 ${cfg.minFillPct}%`,
+    difference: `${(s.fillPct - cfg.minFillPct).toFixed(1)}%`,
+    reason: s.unsoldQty > 0 ? `About ${s.unsoldQty.toPrecision(4)} coins would stay unsold, leaving an unhedged position.` : "Part of the order would not fill.",
+    action: "Reduce the investment size."
+  });
+  add({
+    id: "volume",
+    group: "LIQUIDITY",
+    name: "24-hour trading volume",
+    mandatory: true,
+    status: volMin == null ? "UNKNOWN" : volMin >= minVolume ? "PASS" : "FAIL",
+    actual: volMin == null ? "unknown" : usd(volMin),
+    required: `\u2265 ${usd(minVolume)}`,
+    difference: volMin == null ? "\u2014" : usd(volMin - minVolume),
+    reason: volMin == null ? "24-hour volume could not be read." : "Trading volume is below the configured minimum.",
+    action: volMin == null ? "Retry; do not trade without knowing the volume." : "Find another market or wait for volume to improve."
+  });
+  const impact = Math.max(s.buyImpactPct, s.sellImpactPct);
+  add({
+    id: "impact",
+    group: "LIQUIDITY",
+    name: "Maximum market impact",
+    mandatory: false,
+    status: !booksOk ? "UNKNOWN" : impact <= cfg.maxImpactPct ? "PASS" : impact <= cfg.maxImpactPct * 2 ? "WARNING" : "FAIL",
+    actual: pct(impact),
+    required: `\u2264 ${pct(cfg.maxImpactPct)}`,
+    difference: pct(impact - cfg.maxImpactPct),
+    reason: "The order reaches far into the book, moving the price against you.",
+    action: "Reduce the investment size."
+  });
+  const feesKnown = buyKnown && sellKnown;
+  add({
+    id: "fees",
+    group: "EXECUTION",
+    name: "Trading fees",
+    mandatory: true,
+    status: feesKnown ? "PASS" : "UNKNOWN",
+    actual: `buy ${pct(sim.buyFeePct, 2)}, sell ${pct(sim.sellFeePct, 2)}${feesKnown ? "" : " (assumed)"}`,
+    required: "exact fees known",
+    reason: "A fee could not be read, so a conservative fee was assumed. Unknown is not treated as a pass.",
+    action: "Enter your real fee tier, then re-check."
+  });
+  const slip = Math.max(s.buySlippagePct, s.sellSlippagePct);
+  add({
+    id: "slippage",
+    group: "EXECUTION",
+    name: "Slippage",
+    mandatory: false,
+    status: !booksOk ? "UNKNOWN" : slip <= cfg.maxSlippagePct ? "PASS" : slip <= cfg.maxSlippagePct * 2 ? "WARNING" : "FAIL",
+    actual: `buy ${pct(s.buySlippagePct)}, sell ${pct(s.sellSlippagePct)}`,
+    required: `\u2264 ${pct(cfg.maxSlippagePct)} each side`,
+    difference: pct(slip - cfg.maxSlippagePct),
+    reason: "The average fill price is much worse than the best displayed price.",
+    action: "Reduce the investment size."
+  });
+  const minQuote = Math.max(input.minOrderQuoteBuy || 0, input.minOrderQuoteSell || 0), minBase = Math.max(input.minOrderBaseBuy || 0, input.minOrderBaseSell || 0);
+  const ruleUnknown = input.minOrderQuoteBuy == null && input.minOrderBaseBuy == null && input.minOrderQuoteSell == null && input.minOrderBaseSell == null;
+  const belowMin = s.boughtQty > 0 && (s.boughtQty < minBase || s.deployedUsd / input.quoteUsd < minQuote) || s.soldQty > 0 && s.soldQty < minBase;
+  add({
+    id: "minOrder",
+    group: "EXECUTION",
+    name: "Minimum order size",
+    mandatory: true,
+    status: ruleUnknown ? "UNKNOWN" : belowMin ? "FAIL" : "PASS",
+    actual: ruleUnknown ? "unknown" : `${s.boughtQty.toPrecision(4)} coins / ${usd(s.deployedUsd)}`,
+    required: ruleUnknown ? "exchange minimums" : `\u2265 ${minBase || 0} coins / ${usd(minQuote * input.quoteUsd)}`,
+    reason: ruleUnknown ? "The exchange minimum order size could not be read." : "The order is smaller than the exchange allows.",
+    action: "Increase the investment size."
+  });
+  const tradable = input.buyTradable === false || input.sellTradable === false ? false : input.buyTradable == null || input.sellTradable == null ? null : true;
+  add({
+    id: "restrictions",
+    group: "EXECUTION",
+    name: "Exchange trading restrictions",
+    mandatory: true,
+    status: tradable == null ? "UNKNOWN" : tradable ? "PASS" : "FAIL",
+    actual: tradable == null ? "unknown" : tradable ? "trading enabled" : "trading disabled",
+    required: "spot trading enabled on both",
+    reason: tradable === false ? "Trading is disabled on one of the markets." : "Market status could not be read.",
+    action: "Choose another market."
+  });
+  add({
+    id: "withdrawal",
+    group: "EXECUTION",
+    name: "Deposit and withdrawal availability",
+    mandatory: input.mode === "transfer",
+    status: input.mode === "prefunded" ? "PASS" : input.transferAvailable == null ? "UNKNOWN" : input.transferAvailable ? "PASS" : "FAIL",
+    actual: input.mode === "prefunded" ? "not needed (pre-funded)" : input.transferAvailable == null ? "unknown" : input.transferAvailable ? "open" : "suspended",
+    required: input.mode === "prefunded" ? "not required" : "withdrawal and deposit open",
+    reason: input.mode === "transfer" ? "A transfer is needed and its availability is not confirmed open." : "",
+    action: "Check the wallet status on both exchanges, or use pre-funded balances."
+  });
+  const vol = input.volatilityPct;
+  add({
+    id: "volatility",
+    group: "RISK",
+    name: "Price volatility",
+    mandatory: false,
+    status: vol == null ? "UNKNOWN" : vol <= cfg.maxVolatilityPct ? "PASS" : vol <= cfg.maxVolatilityPct * 1.5 ? "WARNING" : "FAIL",
+    actual: vol == null ? "unknown" : `${vol.toFixed(1)}% 24h range`,
+    required: `\u2264 ${cfg.maxVolatilityPct}%`,
+    difference: vol == null ? "\u2014" : `${(vol - cfg.maxVolatilityPct).toFixed(1)}%`,
+    reason: vol == null ? "24-hour range could not be read." : "The price moved a lot in 24 hours, so it can move against the two legs.",
+    action: "Use a smaller size or wait for calmer markets."
+  });
+  const uncertain = [worstAge != null && worstAge > cfg.maxBookAgeSec / 2, slip > cfg.maxSlippagePct / 2, s.fillPct < 100, impact > cfg.maxImpactPct / 2];
+  add({
+    id: "execRisk",
+    group: "RISK",
+    name: "Execution uncertainty",
+    mandatory: false,
+    status: !booksOk ? "UNKNOWN" : uncertain.some(Boolean) ? "WARNING" : "PASS",
+    actual: uncertain.filter(Boolean).length ? `${uncertain.filter(Boolean).length} warning sign(s)` : "low",
+    required: "no warning signs",
+    reason: "The two legs are separate orders; ageing books, slippage or thin depth raise the chance one leg fills worse than simulated.",
+    action: "Use limit-capped orders and a smaller size."
+  });
+  add({
+    id: "transferRisk",
+    group: "RISK",
+    name: "Transfer risk",
+    mandatory: false,
+    status: input.mode === "prefunded" ? "PASS" : "WARNING",
+    actual: input.mode === "prefunded" ? "no transfer" : "transfer takes minutes; price can move",
+    required: "no transfer or short",
+    reason: "While coins move between exchanges the spread can disappear.",
+    action: "Prefer pre-funded balances."
+  });
+  add({
+    id: "capital",
+    group: "RISK",
+    name: "Available capital and trading limits",
+    mandatory: true,
+    status: capital <= limit + 1e-9 && capital >= 10 ? "PASS" : "FAIL",
+    actual: usd(capital),
+    required: `${usd(10)} to ${usd(limit)}`,
+    difference: capital > limit ? usd(capital - limit) : "\u2014",
+    reason: "The size is outside your configured capital limit.",
+    action: "Choose a size inside your limit."
+  });
+  const failedMand = params.filter((p) => p.mandatory && p.status === "FAIL");
+  const unknownMand = params.filter((p) => p.mandatory && p.status === "UNKNOWN");
+  const attention = params.filter((p) => !(p.mandatory && (p.status === "FAIL" || p.status === "UNKNOWN")) && p.status !== "PASS");
+  let verdict, verdictReason;
+  if (failedMand.length) {
+    verdict = "NOT FAVOURABLE";
+    verdictReason = `Mandatory condition failed: ${failedMand.map((p) => p.name).join(", ")}.`;
+  } else if (unknownMand.length) {
+    verdict = "INSUFFICIENT DATA";
+    verdictReason = `Cannot be established reliably: ${unknownMand.map((p) => p.name).join(", ")}.`;
+  } else if (attention.length) {
+    verdict = "CONDITIONAL";
+    verdictReason = `Profitable after all costs, but needs attention: ${attention.map((p) => p.name).join(", ")}.`;
+  } else {
+    verdict = "FAVOURABLE";
+    verdictReason = `All mandatory conditions pass and expected net profit is ${usd(s.netProfitUsd)} (${pct(s.netRoiPct, 2)}).`;
+  }
+  const failed = params.filter((p) => p.status === "FAIL" || p.status === "WARNING");
+  let sizes = { maxProfitableUsd: null, optimalUsd: null, recommendedUsd: null, optimalNetProfitUsd: null, recommendedNetProfitUsd: null, breakEvenMinUsd: null, breakEvenMaxUsd: null, curve: [] };
+  let alternative = null;
+  const whyFailed = [];
+  if (booksOk) {
+    const r = searchSizes(sim, cfg, capital);
+    let rec = null;
+    const volOkAt = (usdSize) => volMin != null && volMin >= Math.max(cfg.minVolumeUsd ?? 0, 1e5, usdSize * 50);
+    const cands = r.pts.map((p) => p).filter((p) => p.s <= limit + 1e-9);
+    if (!cands.find((p) => p.s === limit) && limit >= 10 && limit <= r.hi) cands.push({ s: limit, r: simulate(sim, limit) });
+    for (const c of cands) {
+      if (!sizeOk(c.r, cfg, null, null) || !volOkAt(c.s)) continue;
+      if (!rec || c.r.netProfitUsd > rec.r.netProfitUsd) rec = c;
+    }
+    sizes = {
+      maxProfitableUsd: r.maxProfitable,
+      optimalUsd: r.optimal ? r.optimal.s : null,
+      recommendedUsd: rec ? rec.s : null,
+      optimalNetProfitUsd: r.optimal ? r.optimal.r.netProfitUsd : null,
+      recommendedNetProfitUsd: rec ? rec.r.netProfitUsd : null,
+      breakEvenMinUsd: r.beMin,
+      breakEvenMaxUsd: r.beMax,
+      curve: r.pts.filter((_, i) => i % Math.max(1, Math.floor(r.pts.length / 24)) === 0 || r.pts[i].s === capital).map((p) => ({
+        investmentUsd: p.s,
+        netProfitUsd: Number(p.r.netProfitUsd.toFixed(2)),
+        netRoiPct: Number(p.r.netRoiPct.toFixed(3)),
+        fillPct: Number(p.r.fillPct.toFixed(1)),
+        slippagePct: Number(Math.max(p.r.buySlippagePct, p.r.sellSlippagePct).toFixed(3)),
+        verdictOk: sizeOk(p.r, cfg, null, null)
+      }))
+    };
+    if (verdict !== "FAVOURABLE" && _depth === 0) {
+      if (s.netProfitUsd < cfg.minNetProfitUsd) {
+        whyFailed.push(`At ${usd(capital)} the order costs ${usd(s.totalCostsUsd)} (slippage ${usd(s.slippageUsd)}, fees ${usd(s.buyFeeUsd + s.sellFeeUsd)}${input.mode === "transfer" ? `, transfer ${usd(s.withdrawalFeeUsd)}` : `, rebalancing ${usd(s.rebalanceUsd)}`}) against ${usd(s.grossTradingProfitUsd)} of price gap, leaving ${usd(s.netProfitUsd)}.`);
+        if (s.breakEvenSpreadPct > s.grossSpreadPct) whyFailed.push(`The spread (${pct(s.grossSpreadPct)}) must exceed ${pct(s.breakEvenSpreadPct)} at this size.`);
+      }
+      for (const p of failedMand) whyFailed.push(`${p.name}: ${p.reason}`);
+      if (rec && Math.abs(rec.s - capital) > 0.5) {
+        const alt = evaluate({ ...input, capitalUsd: rec.s, config: { ...input.config, maxCapitalUsd: Math.max(limit, rec.s) } }, 1);
+        alternative = {
+          investmentUsd: rec.s,
+          netProfitUsd: alt.selected.netProfitUsd,
+          netRoiPct: alt.selected.netRoiPct,
+          verdict: alt.verdict,
+          passesMandatory: !alt.params.some((p) => p.mandatory && p.status !== "PASS"),
+          why: `At ${usd(rec.s)} slippage and fixed costs shrink, giving ${usd(alt.selected.netProfitUsd)} net. Your own limit of ${usd(limit)} was not changed.`
+        };
+      } else if (!rec) whyFailed.push("No tested size passes every requirement right now, so no smaller size is recommended.");
+    }
+  }
+  const executeAllowed = (verdict === "FAVOURABLE" || verdict === "CONDITIONAL") && !failedMand.length && !unknownMand.length;
+  return { pair: input.pair, buyExchange: input.buyExchange, sellExchange: input.sellExchange, mode: input.mode, verdict, verdictReason, selected: s, params, failed, sizes, alternative, whyFailed, executeAllowed, config: cfg, assumptions };
+}
+var DEFAULT_EVAL_CONFIG, EPS, usd, pct;
+var init_engine2 = __esm({
+  "apps/api/src/services/evaluation/engine.ts"() {
+    DEFAULT_EVAL_CONFIG = {
+      minNetProfitUsd: 1,
+      minNetRoiPct: 0.1,
+      maxSlippagePct: 0.3,
+      maxImpactPct: 1,
+      minFillPct: 99.5,
+      maxBookAgeSec: 10,
+      minVolumeUsd: null,
+      maxVolatilityPct: 8,
+      unknownFeePct: 0.2,
+      rebalanceCostPct: 0.05,
+      maxCapitalUsd: null
+    };
+    EPS = 1e-12;
+    usd = (n) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: n !== 0 && Math.abs(n) < 100 ? 2 : 0 })}`;
+    pct = (n, d = 3) => `${n.toFixed(d)}%`;
+  }
+});
+
+// apps/api/src/services/evaluation/service.ts
+async function readSide(exchangeId, pair) {
+  const client = await getClient(exchangeId);
+  if (!client) return { connected: false };
+  const started = Date.now();
+  try {
+    const book2 = await withTimeout(client.fetchOrderBook(pair, 100), 6e3);
+    const fetchedAt2 = Date.now();
+    const ts = typeof book2?.timestamp === "number" ? book2.timestamp : null;
+    const ageSec = ts ? Math.max(0, (fetchedAt2 - ts) / 1e3) : (fetchedAt2 - started) / 1e3;
+    const [ticker, rules, currencies] = await Promise.all([
+      withTimeout(client.fetchTicker(pair), 4e3).catch(() => null),
+      (async () => {
+        try {
+          if (!client.markets) await withTimeout(client.loadMarkets(), 8e3);
+          return client.markets?.[pair] || null;
+        } catch {
+          return null;
+        }
+      })(),
+      withTimeout(client.fetchCurrencies?.() ?? Promise.resolve(null), 5e3).catch(() => null)
+    ]);
+    return { connected: true, client, asks: book2.asks || [], bids: book2.bids || [], ageSec, ticker, market: rules, currencies };
+  } catch {
+    return { connected: false };
+  }
+}
+function volumeUsd(t, quoteUsd) {
+  if (!t) return null;
+  const qv = Number(t.quoteVolume) || (Number(t.baseVolume) && Number(t.last) ? Number(t.baseVolume) * Number(t.last) : 0);
+  return qv > 0 ? qv * quoteUsd : null;
+}
+function rangePct(t) {
+  const hi = Number(t?.high), lo = Number(t?.low), last = Number(t?.last);
+  return hi > 0 && lo > 0 && last > 0 && hi >= lo ? (hi - lo) / last * 100 : null;
+}
+function walletOpen(side, coin, dir) {
+  const c = side?.currencies?.[coin];
+  if (!c) return null;
+  const flag = dir === "withdraw" ? c.withdraw : c.deposit;
+  const nets = c.networks ? Object.values(c.networks) : [];
+  const netFlags = nets.map((n) => dir === "withdraw" ? n.withdraw : n.deposit).filter((x) => typeof x === "boolean");
+  if (netFlags.length) return netFlags.some(Boolean);
+  return typeof flag === "boolean" ? flag : null;
+}
+async function runEvaluation(r) {
+  const [buy, sell] = await Promise.all([readSide(r.buyExchangeId, r.pair), readSide(r.sellExchangeId, r.pair)]);
+  const [base, quote = "USDT"] = r.pair.split("/");
+  let quoteUsd = 1;
+  if (!["USDT", "USDC"].includes(quote) && buy.connected) {
+    try {
+      const t = await withTimeout(buy.client.fetchTicker(`${quote}/USDT`), 4e3);
+      quoteUsd = t?.bid > 0 && t?.ask > 0 ? (t.bid + t.ask) / 2 : Number(t?.last) || 0;
+    } catch {
+      quoteUsd = 0;
+    }
+  }
+  const mode = r.mode === "transfer" ? "transfer" : "prefunded";
+  const mk2 = (s) => s.connected ? s.market : null;
+  const rule = (m, k) => m?.limits?.[k]?.min > 0 ? Number(m.limits[k].min) : m ? 0 : null;
+  const tradable = (m) => m == null ? null : m.active === false ? false : true;
+  const transferAvailable = mode === "transfer" && buy.connected && sell.connected ? (() => {
+    const w = walletOpen(buy, base, "withdraw"), d = walletOpen(sell, base, "deposit");
+    return w == null || d == null ? null : w && d;
+  })() : null;
+  const ev = evaluate({
+    pair: r.pair,
+    buyExchange: r.buyExchangeName || r.buyExchangeId,
+    sellExchange: r.sellExchangeName || r.sellExchangeId,
+    asks: buy.connected ? buy.asks : [],
+    bids: sell.connected ? sell.bids : [],
+    quoteUsd: quoteUsd > 0 ? quoteUsd : 1,
+    capitalUsd: r.capitalUsd,
+    mode,
+    buyFeePct: r.buyFeePct ?? null,
+    sellFeePct: r.sellFeePct ?? null,
+    transferFeeUsd: r.transferFeeUsd ?? null,
+    transferAvailable,
+    buyBookAgeSec: buy.connected ? buy.ageSec : null,
+    sellBookAgeSec: sell.connected ? sell.ageSec : null,
+    quotedPriceAgeSec: r.quotedPriceAgeSec ?? null,
+    buyConnected: buy.connected,
+    sellConnected: sell.connected,
+    pairValid: quoteUsd > 0 && /^[A-Z0-9]{1,15}\/[A-Z0-9]{2,10}$/.test(r.pair),
+    volumeBuyUsd: buy.connected ? volumeUsd(buy.ticker, quoteUsd || 1) : null,
+    volumeSellUsd: sell.connected ? volumeUsd(sell.ticker, quoteUsd || 1) : null,
+    minOrderQuoteBuy: rule(mk2(buy), "cost"),
+    minOrderQuoteSell: rule(mk2(sell), "cost"),
+    minOrderBaseBuy: rule(mk2(buy), "amount"),
+    minOrderBaseSell: rule(mk2(sell), "amount"),
+    buyTradable: tradable(mk2(buy)),
+    sellTradable: tradable(mk2(sell)),
+    volatilityPct: buy.connected && sell.connected ? (() => {
+      const a = rangePct(buy.ticker), b = rangePct(sell.ticker);
+      return a == null && b == null ? null : Math.max(a ?? 0, b ?? 0);
+    })() : null,
+    config: r.config
+  });
+  return { ...ev, checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+}
+var withTimeout;
+var init_service = __esm({
+  "apps/api/src/services/evaluation/service.ts"() {
+    init_crypto_arbitrage_service();
+    init_engine2();
+    withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
   }
 });
 
@@ -5988,7 +6723,7 @@ function opportunitiesForToken(symbol, chain, pools, cex, now = Date.now()) {
   if (pools.length === 0) return [];
   const gas = GAS_USD[chain] ?? 1;
   const out = [];
-  const mk = (kind, buy, sell, gross, feesPercent, impactPct, gasUsd, liq, transfer) => {
+  const mk2 = (kind, buy, sell, gross, feesPercent, impactPct, gasUsd, liq, transfer) => {
     if (!(gross > 0) || gross > MAX_PLAUSIBLE_GROSS_PERCENT2) return;
     const net = gross - feesPercent - impactPct - gasUsd / TRADE_USD * 100;
     out.push({
@@ -6014,13 +6749,13 @@ function opportunitiesForToken(symbol, chain, pools, cex, now = Date.now()) {
   if (sorted.length >= 2 && lo.pairAddress !== hi.pairAddress) {
     const gross = (num2(hi.priceUsd) - num2(lo.priceUsd)) / num2(lo.priceUsd) * 100;
     const liq = Math.min(num2(lo.liquidity?.usd), num2(hi.liquidity?.usd));
-    mk("dex-dex", toVenue(lo), toVenue(hi), gross, DEX_FEE_PERCENT * 2, impactPercent(num2(lo.liquidity?.usd)) + impactPercent(num2(hi.liquidity?.usd)), gas * 2, liq, false);
+    mk2("dex-dex", toVenue(lo), toVenue(hi), gross, DEX_FEE_PERCENT * 2, impactPercent(num2(lo.liquidity?.usd)) + impactPercent(num2(hi.liquidity?.usd)), gas * 2, liq, false);
   }
   const deepest = [...pools].sort((a, b) => num2(b.liquidity?.usd) - num2(a.liquidity?.usd))[0];
   const dexP = num2(deepest.priceUsd);
   const dexLiq = num2(deepest.liquidity?.usd);
   const dexImpact = impactPercent(dexLiq);
-  mk(
+  mk2(
     "dex-cex",
     toVenue(deepest),
     { name: cex.bidExchange, type: "cex", priceUsd: cex.bestBid },
@@ -6031,7 +6766,7 @@ function opportunitiesForToken(symbol, chain, pools, cex, now = Date.now()) {
     dexLiq,
     true
   );
-  mk(
+  mk2(
     "dex-cex",
     { name: cex.askExchange, type: "cex", priceUsd: cex.bestAsk },
     toVenue(deepest),
@@ -6933,7 +7668,7 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, assistantHits, fastHits, fastUid, fastMode, fillCheckLimiter, dbFunctionError, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, assistantHits, fastHits, fastUid, fastMode, evalLimiter, fillCheckLimiter, dbFunctionError, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -6945,6 +7680,7 @@ var init_server = __esm({
     init_types();
     init_state_machine();
     init_fill_check_service();
+    init_service();
     init_assistant_service();
     init_support_service();
     init_pricing();
@@ -7587,6 +8323,45 @@ ${transcript}`.slice(0, 3900),
         res.json(await getEngine().emergencyStop(fastUid(req), req.body?.stopped !== false));
       } catch (e) {
         fastError(res, e);
+      }
+    }));
+    evalLimiter = /* @__PURE__ */ new Map();
+    app.post("/api/evaluate", wrap(async (req, res) => {
+      const ip = String(req.ip || "x");
+      const now = Date.now();
+      const recent = (evalLimiter.get(ip) || []).filter((t) => now - t < 6e4);
+      if (recent.length >= 20) return res.status(429).json({ error: "Too many evaluations. Wait a minute." });
+      recent.push(now);
+      evalLimiter.set(ip, recent);
+      const b = req.body || {};
+      const capitalUsd = Number(b.capitalUsd);
+      if (typeof b.pair !== "string" || !/^[A-Z0-9]{1,15}\/[A-Z0-9]{2,10}$/.test(b.pair)) return res.status(400).json({ error: "Invalid pair." });
+      if (typeof b.buyExchangeId !== "string" || typeof b.sellExchangeId !== "string" || !EXCHANGES_REGISTRY[b.buyExchangeId] || !EXCHANGES_REGISTRY[b.sellExchangeId]) return res.status(400).json({ error: "Unknown exchange." });
+      if (!(capitalUsd >= 10 && capitalUsd <= 1e7)) return res.status(400).json({ error: "capitalUsd must be between 10 and 10,000,000." });
+      const numOrNull = (v) => v === null || v === void 0 || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+      const cfgIn = b.config && typeof b.config === "object" ? b.config : {};
+      const config = {};
+      for (const k of ["minNetProfitUsd", "minNetRoiPct", "maxSlippagePct", "maxImpactPct", "minFillPct", "maxBookAgeSec", "minVolumeUsd", "maxVolatilityPct", "unknownFeePct", "rebalanceCostPct", "maxCapitalUsd"]) {
+        const v = numOrNull(cfgIn[k]);
+        if (v != null && v >= 0 && v <= 1e9) config[k] = v;
+      }
+      try {
+        res.json(await runEvaluation({
+          pair: b.pair,
+          buyExchangeId: b.buyExchangeId,
+          sellExchangeId: b.sellExchangeId,
+          buyExchangeName: EXCHANGES_REGISTRY[b.buyExchangeId].name,
+          sellExchangeName: EXCHANGES_REGISTRY[b.sellExchangeId].name,
+          capitalUsd,
+          mode: b.mode === "transfer" ? "transfer" : "prefunded",
+          buyFeePct: numOrNull(b.buyFeePct),
+          sellFeePct: numOrNull(b.sellFeePct),
+          transferFeeUsd: numOrNull(b.transferFeeUsd),
+          quotedPriceAgeSec: numOrNull(b.quotedPriceAgeSec),
+          config
+        }));
+      } catch (err) {
+        res.status(502).json({ error: err?.message || "Could not evaluate this opportunity right now." });
       }
     }));
     fillCheckLimiter = /* @__PURE__ */ new Map();

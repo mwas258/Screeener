@@ -5,7 +5,7 @@
  */
 
 import MarketsView from './components/MarketsView';
-import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import { ResetPage, AdminResetLink } from './components/PasswordReset';
 import AssistantBubble from './components/AssistantBubble';
@@ -61,6 +61,7 @@ import {
   UserProfile,
 } from './types';
 import { calculateCryptoArbitrage } from '../packages/shared/src/arbitrage';
+import { EvaluationReport } from './components/EvaluationReport';
 const SubscriptionModal = lazy(() => import('./components/SubscriptionModal').then((m) => ({ default: m.SubscriptionModal })));
 import { AdSlot } from './components/AdSlot';
 import { ThemeSelector } from './theme-context';
@@ -238,7 +239,11 @@ export default function App() {
   const [calcBuyExchange, setCalcBuyExchange] = useState<string>('Binance');
   const [calcBuyExchangeId, setCalcBuyExchangeId] = useState<string>('');
   const [calcSellExchangeId, setCalcSellExchangeId] = useState<string>('');
-  const [fillCheck, setFillCheck] = useState<any>(null);
+  const [evalResult, setEvalResult] = useState<any>(null);
+  const [evalMode, setEvalMode] = useState<'prefunded' | 'transfer'>('prefunded');
+  const [evalNonce, setEvalNonce] = useState(0);
+  const [execBusy, setExecBusy] = useState(false);
+  const [execMsg, setExecMsg] = useState<string | null>(null);
   const [fillLoading, setFillLoading] = useState(false);
   const [fillError, setFillError] = useState<string | null>(null);
   const [calcBuyAskPrice, setCalcBuyAskPrice] = useState<number>(80650);
@@ -539,37 +544,52 @@ export default function App() {
     setActiveTab('calculator');
   };
 
-  // Real order-book check: can this trade size actually be filled on both exchanges?
+  // Intelligent Opportunity Evaluation: ONE order-book simulation drives every profit figure on this screen.
+  const evaluateNow = useCallback(async (): Promise<any> => {
+    const res = await fetch('/api/evaluate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pair: calcPair, buyExchangeId: calcBuyExchangeId, sellExchangeId: calcSellExchangeId, capitalUsd: calcCapital, mode: evalMode,
+        buyFeePct: calcBuyFee, sellFeePct: calcSellFee, transferFeeUsd: evalMode === 'transfer' ? calcNetworkFee : null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not evaluate this opportunity.');
+    return data;
+  }, [calcPair, calcBuyExchangeId, calcSellExchangeId, calcCapital, evalMode, calcBuyFee, calcSellFee, calcNetworkFee]);
+
   useEffect(() => {
     if (activeTab !== 'calculator' || !calcBuyExchangeId || !calcSellExchangeId || !(calcCapital >= 10)) {
-      setFillCheck(null);
-      setFillError(null);
+      setEvalResult(null); setFillError(null); setExecMsg(null);
       return;
     }
     let cancelled = false;
     setFillLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch('/api/fill-check', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            pair: calcPair, buyExchangeId: calcBuyExchangeId, sellExchangeId: calcSellExchangeId,
-            capitalUsd: calcCapital, buyFeePercent: calcBuyFee, sellFeePercent: calcSellFee,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (cancelled) return;
-        if (res.ok) { setFillCheck(data); setFillError(null); }
-        else { setFillCheck(null); setFillError(data.error || 'Could not check liquidity.'); }
-      } catch {
-        if (!cancelled) { setFillCheck(null); setFillError('Could not reach the server to check liquidity.'); }
+        const data = await evaluateNow();
+        if (!cancelled) { setEvalResult(data); setFillError(null); setExecMsg(null); }
+      } catch (e: any) {
+        if (!cancelled) { setEvalResult(null); setFillError(e?.message || 'Could not reach the server to evaluate.'); }
       } finally {
         if (!cancelled) setFillLoading(false);
       }
     }, 700);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [activeTab, calcPair, calcCapital, calcBuyExchangeId, calcSellExchangeId, calcBuyFee, calcSellFee]);
+  }, [activeTab, evaluateNow, evalNonce]);
+
+  // Execute: read fresh order books again, recalculate, and only continue if every mandatory condition still passes.
+  const executeChecked = async () => {
+    setExecBusy(true); setExecMsg(null);
+    try {
+      const fresh = await evaluateNow();
+      setEvalResult(fresh);
+      if (!fresh.executeAllowed) { setExecMsg(`Blocked after a fresh check: ${fresh.verdictReason}`); return; }
+      openInFast(calcPair, calcBuyExchangeId, calcSellExchangeId, calcCapital);
+    } catch (e: any) { setExecMsg(e?.message || 'Fresh check failed, nothing was sent.'); }
+    finally { setExecBusy(false); }
+  };
 
   // Toggle Exchange Enabled/Disabled (administrators only; the server enforces this too)
   const handleToggleExchange = async (exchangeId: string, currentStatus: boolean) => {
@@ -1506,71 +1526,17 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Liquidity check against the real order books */}
-                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--color-secondary-text)]">Liquidity check</span>
-                    {fillLoading && <span className="text-[10px] text-[color:var(--color-secondary-text)]">Checking order books…</span>}
+                {calcBuyExchangeId && calcSellExchangeId ? (
+                  <EvaluationReport ev={evalResult} loading={fillLoading} error={fillError} mode={evalMode} setMode={setEvalMode} capital={calcCapital}
+                    onUseSize={(n) => setCalcCapital(Math.max(10, Math.round(n)))} onRecheck={() => setEvalNonce((n) => n + 1)}
+                    onExecute={userProfile?.role === 'admin' ? executeChecked : undefined} canExecute executing={execBusy} execMessage={execMsg} />
+                ) : (
+                  <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 text-[11px] text-[color:var(--color-secondary-text)]">
+                    Open an opportunity from the Scanner and tap Calculate to evaluate it against the real order books. The numbers below are a manual top-of-book estimate only.
                   </div>
-                  {!calcBuyExchangeId || !calcSellExchangeId ? (
-                    <div className="text-[11px] text-[color:var(--color-secondary-text)]">Open an opportunity from the Scanner and tap Calculate to check whether the order books can fill your size.</div>
-                  ) : fillError ? (
-                    <div className="text-[11px] text-[color:var(--color-negative-text)]">{fillError}</div>
-                  ) : fillCheck ? (
-                    <>
-                      <div className="space-y-1.5" role="list" aria-label="Trade checks">
-                        {([
-                          ['Liquidity', fillCheck.checks?.liquidity],
-                          ['Volume', fillCheck.checks?.volume],
-                          ['Good to trade', fillCheck.checks?.trade],
-                        ] as const).map(([label, c]) => c && (
-                          <div key={label} role="listitem" className="flex items-start gap-2 text-[11px]">
-                            <span
-                              className={`mt-px w-4 h-4 shrink-0 rounded-full flex items-center justify-center text-[10px] font-black ${c.ok ? 'bg-[color:var(--color-positive)] text-[color:var(--color-on-gold)]' : 'bg-[color:var(--color-negative)] text-white'}`}
-                              aria-label={c.ok ? 'Pass' : 'Fail'}
-                            >
-                              {c.ok ? '✓' : '✕'}
-                            </span>
-                            <span>
-                              <span className="font-bold text-[color:var(--color-primary-text)]">{label}</span>
-                              <span className="block text-[color:var(--color-secondary-text)]">{c.detail}</span>
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className={`text-xs font-bold ${fillCheck.verdict === 'enough' ? 'text-[color:var(--color-positive-text)]' : fillCheck.verdict === 'partial' ? 'text-[color:var(--color-gold-text)]' : 'text-[color:var(--color-negative-text)]'}`}>
-                        {fillCheck.verdict === 'enough' ? '✅' : fillCheck.verdict === 'partial' ? '⚠️' : '⛔'} {fillCheck.message}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
-                          <div className="text-[color:var(--color-secondary-text)]">Buy fills</div>
-                          <div className="font-mono font-bold text-[color:var(--color-primary-text)]">{fillCheck.buyFillPercent}% · slip {fillCheck.buySlippagePercent}%</div>
-                        </div>
-                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
-                          <div className="text-[color:var(--color-secondary-text)]">Sell fills</div>
-                          <div className="font-mono font-bold text-[color:var(--color-primary-text)]">{fillCheck.sellFillPercent}% · slip {fillCheck.sellSlippagePercent}%</div>
-                        </div>
-                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
-                          <div className="text-[color:var(--color-secondary-text)]">Profit on filled part</div>
-                          <div className={`font-mono font-bold ${fillCheck.netProfitUsd > 0 ? 'text-[color:var(--color-positive-text)]' : 'text-[color:var(--color-negative-text)]'}`}>{fillCheck.netProfitUsd > 0 ? '+' : '-'}${Math.abs(fillCheck.netProfitUsd).toFixed(2)}</div>
-                        </div>
-                        <div className="p-2 bg-[color:var(--color-secondary-bg)] rounded-xl border border-[color:var(--color-border)]">
-                          <div className="text-[color:var(--color-secondary-text)]">Max profitable size</div>
-                          <div className="font-mono font-bold text-[color:var(--color-primary-text)]">${fillCheck.maxProfitableUsd.toLocaleString()}</div>
-                        </div>
-                      </div>
-                      <div className="text-[10px] text-[color:var(--color-secondary-text)]">Based on the top 100 order-book levels right now, before the network fee. Books move fast; re-check before trading.</div>
-                    </>
-                  ) : null}
-                </div>
-
-                {userProfile?.role === 'admin' && calcBuyExchangeId && calcSellExchangeId && (
-                  <button onClick={() => openInFast(calcPair, calcBuyExchangeId, calcSellExchangeId, calcCapital)} className="w-full py-3 bg-[#B6F23A] text-[#0B0D10] font-bold rounded-2xl flex items-center justify-center gap-2 min-h-[48px]">
-                    <Zap className="w-4 h-4" /> Execute with Screener Fast
-                  </button>
                 )}
-                {/* Detailed Calculation Results */}
-                <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3.5 shadow-xl">
+                {/* Manual estimate: only shown when no exchange pair is loaded, so two different profit numbers never appear together */}
+                {!(calcBuyExchangeId && calcSellExchangeId) && <div className="bg-[color:var(--color-card-surface)] border border-[color:var(--color-border)] rounded-3xl p-4 space-y-3.5 shadow-xl">
                   <div className="flex items-center justify-between pb-3 border-b border-[color:var(--color-border)]">
                     <div>
                       <div className="text-xs text-[color:var(--color-secondary-text)]">Trade Viability</div>
@@ -1654,6 +1620,7 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                }
               </div>
             )}
 
