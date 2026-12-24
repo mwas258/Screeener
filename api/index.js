@@ -3038,19 +3038,12 @@ async function askAssistant(rawTurns) {
   const last = [...turns].reverse().find((t) => t.role === "user");
   if (!last) return { reply: 'Hi! Ask me anything about the app, or tap "Send to admin" to reach a person.', source: "faq", suggestEscalate: false };
   const human = needsHuman(last.content);
-  const key2 = process.env.ANTHROPIC_API_KEY;
-  if (!key2 || !underCap()) return faqAnswer(last.content);
+  const gemini = process.env.GEMINI_API_KEY;
+  const claude = process.env.ANTHROPIC_API_KEY;
+  if (!gemini && !claude || !underCap()) return faqAnswer(last.content);
   try {
     used += 1;
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key2, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5", max_tokens: 400, system: SYSTEM, messages: turns }),
-      signal: AbortSignal.timeout(12e3)
-    });
-    if (!res.ok) throw new Error(`assistant model ${res.status}`);
-    const data = await res.json();
-    const text = (Array.isArray(data?.content) ? data.content.filter((c) => c?.type === "text").map((c) => c.text).join("\n") : "").trim();
+    const text = gemini ? await askGemini(gemini, turns) : await askClaude(claude, turns);
     if (!text) throw new Error("empty reply");
     const unsure = /not sure|send to admin|real person/i.test(text);
     return { reply: text.slice(0, 1200), source: "ai", suggestEscalate: human || unsure };
@@ -3058,6 +3051,34 @@ async function askAssistant(rawTurns) {
     console.error("[assistant]", String(err?.message || err).slice(0, 120));
     return faqAnswer(last.content);
   }
+}
+async function askGemini(key2, turns) {
+  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "x-goog-api-key": key2, "content-type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
+      generationConfig: { maxOutputTokens: 400, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } }
+    }),
+    signal: AbortSignal.timeout(12e3)
+  });
+  if (!res.ok) throw new Error(`gemini ${res.status}`);
+  const data = await res.json();
+  const parts = data?.candidates?.[0]?.content?.parts;
+  return (Array.isArray(parts) ? parts.map((p) => p?.text || "").join("\n") : "").trim();
+}
+async function askClaude(key2, turns) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key2, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5", max_tokens: 400, system: SYSTEM, messages: turns }),
+    signal: AbortSignal.timeout(12e3)
+  });
+  if (!res.ok) throw new Error(`assistant model ${res.status}`);
+  const data = await res.json();
+  return (Array.isArray(data?.content) ? data.content.filter((c) => c?.type === "text").map((c) => c.text).join("\n") : "").trim();
 }
 var MAX_TURNS, MAX_CHARS, KNOWLEDGE, SYSTEM, NEEDS_HUMAN, FAQ, HANDOFF, day, used;
 var init_assistant_service = __esm({
@@ -3087,6 +3108,10 @@ FACTS:
 ${KNOWLEDGE}`;
     NEEDS_HUMAN = /(talk|speak|chat|contact|reach|connect)\b.{0,25}\b(admin|human|person|agent|someone|support|owner)|\b(admin|human|agent)\b.{0,12}\b(please|pls|now|help)|refund|charged|deducted|money (was|got)|paid but|payment (failed|problem|issue)|not (activated|upgraded)|banned|hacked|account.{0,15}(locked|stolen|recover)|lost access|delete my data|complain|scam/i;
     FAQ = [
+      { test: /^\s*(hi|hello|hey|hola|jambo|habari|sasa|mambo|good (morning|afternoon|evening)|help|\?)\W*$/i, answer: 'Hi! I can help with sign-in, plans and M-Pesa payments, the APK download, spreads and the calculator. Ask me anything, or tap "Send to admin" to reach a person.' },
+      { test: /what is|what does|how does|how do i use|about (the )?app|screeneri|arbitrage finder/i, answer: "Arbitrage Finder shows the same coin priced differently on different exchanges (spreads). Use the Scanner to find them, the Calculator to check fees, and Alerts to get notified. It is never guaranteed profit." },
+      { test: /free|normal|difference between|which plan|price|cost|how much/i, answer: "There are Free, Normal and Pro plans. See Profile, then Subscription for the current prices and what each unlocks." },
+      { test: /alert|notif/i, answer: "Open Profile, then Alert Rules, to set a coin and a spread target. You are notified when it is reached." },
       { test: /password|forgot|reset|log ?in|sign ?in|cannot (get|log)|can't (get|log)/i, answer: 'On the sign-in screen tap "Forgot password?". If no email arrives, send this to the admin and they can give you a one-time reset link.' },
       { test: /pay|mpesa|m-pesa|subscription|upgrade|plan|premium|pro\b/i, answer: 'Plans are bought in Profile, then Subscription, and M-Pesa payments unlock the plan automatically. If you paid and it has not unlocked after a few minutes, tap "Send to admin" with your M-Pesa receipt code.' },
       { test: /download|install|apk|update the app|new version/i, answer: "Download the latest APK from screeneri.vercel.app/downloads/arbitrage-finder.apk and install it over the old app. Your account and data stay." },

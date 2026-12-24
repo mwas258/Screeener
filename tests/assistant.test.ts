@@ -46,3 +46,21 @@ test('if the model call fails it falls back instead of erroring', async () => {
     assert.equal(r.source, 'faq'); assert.match(r.reply, /apk/i);
   } finally { globalThis.fetch = real; delete process.env.ANTHROPIC_API_KEY; }
 });
+
+test('with GEMINI_API_KEY it calls Gemini (key in header), maps roles, and uses its answer', async () => {
+  process.env.GEMINI_API_KEY = 'g-key';
+  const real = globalThis.fetch; let url = ''; let body: any; let headers: any;
+  globalThis.fetch = (async (u: any, init: any) => { url = String(u); body = JSON.parse(init.body); headers = init.headers; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Go to Profile, then Subscription.' }] } }] }), { status: 200 }); }) as any;
+  try {
+    const r = await a.askAssistant([{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'Hello' }, { role: 'user', content: 'how do I upgrade?' }]);
+    assert.equal(r.source, 'ai'); assert.equal(r.reply, 'Go to Profile, then Subscription.');
+    assert.match(url, /generativelanguage\.googleapis\.com/); assert.ok(!url.includes('g-key'));
+    assert.equal(headers['x-goog-api-key'], 'g-key');
+    assert.equal(body.contents[1].role, 'model'); assert.match(body.systemInstruction.parts[0].text, /Never ask for passwords/);
+  } finally { globalThis.fetch = real; delete process.env.GEMINI_API_KEY; }
+});
+
+test('greeting gets a real answer without any key', async () => {
+  const r = await a.askAssistant([{ role: 'user', content: 'hello' }]);
+  assert.equal(r.source, 'faq'); assert.match(r.reply, /help with/i); assert.equal(r.suggestEscalate, false);
+});

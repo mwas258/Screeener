@@ -11,6 +11,7 @@
   },
   "optional": {
     "GOOGLE_CLIENT_ID": "Google sign-in",
+    "GEMINI_API_KEY": "Free Google Gemini key for the support assistant (aistudio.google.com/apikey); optional, built-in answers without it",
     "ANTHROPIC_API_KEY": "AI support assistant (optional; without it the assistant uses built-in answers)",
     "APPLE_CLIENT_ID": "Apple sign-in (Services ID)",
     "APPLE_REDIRECT_URI": "Apple sign-in HTTPS redirect",
