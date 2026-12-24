@@ -3,7 +3,8 @@
  * Pure: all live facts (books, balances, usage, connections) are passed in, so every rule is unit-testable.
  */
 import { validateBook, computeProfitability } from './profitability.js';
-import { BookSnapshot, Balances, CheckResult, FastSettings, FeeInfo, MarketRules, Qualification } from './types.js';
+import { evaluate } from '../evaluation/engine.js';
+import { BookSnapshot, Balances, CheckResult, EvaluationSummary, FastSettings, FeeInfo, MarketRules, MarketStats, Qualification } from './types.js';
 
 export interface ConnectionFacts {
   exchange: string;
@@ -34,6 +35,8 @@ export interface QualificationInput {
   sellConn: ConnectionFacts | null;
   balancesBuy: Balances | null;
   balancesSell: Balances | null;
+  buyStats?: MarketStats | null;
+  sellStats?: MarketStats | null;
   usage: { capitalUsedUsd: number; executionsToday: number; openExposureUsd: number; realisedTodayUsd?: number };
   duplicate: boolean;
   mode: 'paper' | 'live';
@@ -121,6 +124,35 @@ export function qualify(i: QualificationInput): Qualification {
   add('net_roi', 'Minimum net ROI', Boolean(c) && c!.netRoiPct >= s.minNetRoiPct && c!.netProfitQuote > 0, c ? `Estimated net ROI ${c.netRoiPct.toFixed(3)}% (min ${s.minNetRoiPct}%)` : 'Cannot check without market data');
   add('worst_case', 'Still profitable at the order price caps', Boolean(c) && c!.worstCaseNetQuote > 0, c ? `Worst case net ${c.worstCaseNetQuote.toFixed(4)} ${quote}` : 'Cannot check without market data');
 
+  // The Evaluation Engine runs on the very same books, fees and rules, so Screener Fast and the Calculator agree.
+  // Strict policy: anything short of FAVOURABLE/CONDITIONAL blocks (unknown is not a pass). Standard policy: only a failed mandatory condition blocks.
+  let evaluation: EvaluationSummary | undefined;
+  if (haveData && usd > 0) {
+    const bk = i.buyBook!, sk = i.sellBook!;
+    const ev = evaluate({
+      pair: i.pair, buyExchange: i.buyExchange, sellExchange: i.sellExchange, asks: bk.asks, bids: sk.bids, quoteUsd: qp, capitalUsd: usd, mode: 'prefunded',
+      buyFeePct: i.buyFee?.known ? i.buyFee.takerPct : null, sellFeePct: i.sellFee?.known ? i.sellFee.takerPct : null, transferFeeUsd: null, transferAvailable: null,
+      buyBookAgeSec: (i.now - bk.fetchedAt) / 1000, sellBookAgeSec: (i.now - sk.fetchedAt) / 1000,
+      buyConnected: connOk(i.buyConn), sellConnected: connOk(i.sellConn), pairValid: pairOk,
+      volumeBuyUsd: i.buyStats?.volumeUsd ?? null, volumeSellUsd: i.sellStats?.volumeUsd ?? null,
+      minOrderQuoteBuy: i.buyRules!.minQuoteCost, minOrderQuoteSell: i.sellRules!.minQuoteCost, minOrderBaseBuy: i.buyRules!.minBaseQty, minOrderBaseSell: i.sellRules!.minBaseQty,
+      buyTradable: i.buyRules!.tradable, sellTradable: i.sellRules!.tradable,
+      volatilityPct: i.buyStats?.volatilityPct != null || i.sellStats?.volatilityPct != null ? Math.max(i.buyStats?.volatilityPct ?? 0, i.sellStats?.volatilityPct ?? 0) : null,
+      config: { minNetProfitUsd: s.minNetProfitUsd, minNetRoiPct: s.minNetRoiPct, maxSlippagePct: s.maxSlippagePct, maxBookAgeSec: s.maxDataAgeSec, unknownFeePct: s.unknownFeePct, rebalanceCostPct: s.rebalanceCostPct, maxCapitalUsd: s.maxInvestmentPerTradeUsd },
+    });
+    evaluation = {
+      verdict: ev.verdict, reason: ev.verdictReason, netProfitUsd: ev.selected.netProfitUsd, netRoiPct: ev.selected.netRoiPct,
+      breakEvenSpreadPct: ev.selected.breakEvenSpreadPct, grossSpreadPct: ev.selected.grossSpreadPct,
+      maxProfitableUsd: ev.sizes.maxProfitableUsd, optimalUsd: ev.sizes.optimalUsd, recommendedUsd: ev.sizes.recommendedUsd,
+      attention: ev.params.filter((p) => p.status !== 'PASS').map((p) => ({ id: p.id, name: p.name, status: p.status, actual: p.actual, required: p.required, reason: p.reason, action: p.action })),
+    };
+    const strict = s.riskPolicy === 'strict';
+    const blocked = ev.verdict === 'NOT FAVOURABLE' || (strict && ev.verdict === 'INSUFFICIENT DATA');
+    add('evaluation', 'Opportunity evaluation', !blocked, `${ev.verdict}: ${ev.verdictReason}`);
+  } else {
+    add('evaluation', 'Opportunity evaluation', false, 'Cannot evaluate without valid market data');
+  }
+
   const failed = checks.filter((x) => !x.ok && x.critical);
-  return { eligible: failed.length === 0, passed: checks.filter((x) => x.ok), failed, calculation, evaluatedAt: new Date(i.now).toISOString() };
+  return { eligible: failed.length === 0, evaluation, passed: checks.filter((x) => x.ok), failed, calculation, evaluatedAt: new Date(i.now).toISOString() };
 }

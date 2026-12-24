@@ -97,12 +97,13 @@ export class FastEngine {
       if (!f) return null;
       return f.known && f.takerPct >= 0 ? f : { takerPct: settings.unknownFeePct, known: false };
     };
-    const [buyBook, sellBook, buyRules, sellRules, buyFee, sellFee, balancesBuy, balancesSell, buyConn, sellConn, stopped] = await Promise.all([
+    const [buyBook, sellBook, buyRules, sellRules, buyFee, sellFee, balancesBuy, balancesSell, buyConn, sellConn, stopped, buyStats, sellStats] = await Promise.all([
       buyA ? safe(() => buyA!.getBook(e.pair)) : null, sellA ? safe(() => sellA!.getBook(e.pair)) : null,
       buyA ? safe(() => buyA!.getRules(e.pair)) : null, sellA ? safe(() => sellA!.getRules(e.pair)) : null,
       feeOf(buyA), feeOf(sellA),
       buyA ? safe(() => buyA!.getBalances(pairs)) : null, sellA ? safe(() => sellA!.getBalances(pairs)) : null,
       conn(buyA, e.buyExchange), conn(sellA, e.sellExchange), this.d.store.isStopped(userId),
+      buyA?.getStats ? safe(() => buyA!.getStats!(e.pair)) : null, sellA?.getStats ? safe(() => sellA!.getStats!(e.pair)) : null,
     ]);
     const daily = await this.d.store.getDaily(userId, this.day());
     const all = await this.d.store.listExecutions(userId, 100);
@@ -114,7 +115,7 @@ export class FastEngine {
     return {
       now: this.now(), ownerSelected: true, engineStopped: stopped, pair: e.pair, buyExchange: e.buyExchange, sellExchange: e.sellExchange,
       investmentQuote: e.investmentQuote, quotePriceUsd: stable ? 1 : 0, settings, buyBook, sellBook, buyRules, sellRules, buyFee, sellFee,
-      buyConn, sellConn, balancesBuy, balancesSell,
+      buyConn, sellConn, balancesBuy, balancesSell, buyStats, sellStats,
       usage: { capitalUsedUsd: daily.capitalUsd, executionsToday: daily.executions, openExposureUsd, realisedTodayUsd: daily.realisedUsd || 0 },
       duplicate: recent.length > 0, mode,
     };

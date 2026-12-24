@@ -127,8 +127,20 @@ export interface CheckResult {
   detail: string;
 }
 
+export interface MarketStats { volumeUsd: number | null; volatilityPct: number | null }
+
+/** Summary of the Evaluation Engine run on the same books, fees and rules (shown in the review screen). */
+export interface EvaluationSummary {
+  verdict: 'FAVOURABLE' | 'CONDITIONAL' | 'NOT FAVOURABLE' | 'INSUFFICIENT DATA';
+  reason: string;
+  netProfitUsd: number; netRoiPct: number; breakEvenSpreadPct: number; grossSpreadPct: number;
+  maxProfitableUsd: number | null; optimalUsd: number | null; recommendedUsd: number | null;
+  attention: { id: string; name: string; status: string; actual: string; required: string; reason: string; action: string }[];
+}
+
 export interface Qualification {
   eligible: boolean;
+  evaluation?: EvaluationSummary;
   passed: CheckResult[];
   failed: CheckResult[];
   calculation: Calculation | null;

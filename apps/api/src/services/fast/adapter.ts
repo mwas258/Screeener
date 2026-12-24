@@ -3,7 +3,7 @@
  * - PaperAdapter: simulated wallet + fills against order books. No real money. Default for dev, tests and until live is enabled.
  * - CcxtAdapter: real orders through ccxt with the owner's trade-only API key (withdrawals are never called).
  */
-import { Balances, BookSnapshot, FeeInfo, Level, MarketRules } from './types.js';
+import { Balances, BookSnapshot, FeeInfo, Level, MarketRules, MarketStats } from './types.js';
 
 export interface OrderRequest {
   pair: string;
@@ -31,10 +31,20 @@ export interface ExchangeAdapter {
   getBook(pair: string): Promise<BookSnapshot>;
   getFee(pair: string): Promise<FeeInfo>;
   getBalances(pairs?: string[]): Promise<Balances>;
+  /** 24h volume and range for the evaluation engine. Optional: null means unknown (never treated as a pass). */
+  getStats?(pair: string): Promise<MarketStats>;
   checkAccess(): Promise<AccessInfo>;
   placeOrder(req: OrderRequest): Promise<OrderResult>;
   fetchOrder(pair: string, exchangeOrderId: string, clientOrderId: string): Promise<OrderResult>;
   cancelOrder(pair: string, exchangeOrderId: string): Promise<void>;
+}
+
+/** 24h quote volume (stablecoin quote assumed 1:1 USD) and 24h high-low range from a ccxt ticker. */
+export function tickerStats(t: any): MarketStats {
+  if (!t) return { volumeUsd: null, volatilityPct: null };
+  const qv = Number(t.quoteVolume) || (Number(t.baseVolume) && Number(t.last) ? Number(t.baseVolume) * Number(t.last) : 0);
+  const hi = Number(t.high), lo = Number(t.low), last = Number(t.last);
+  return { volumeUsd: qv > 0 ? qv : null, volatilityPct: hi > 0 && lo > 0 && last > 0 && hi >= lo ? ((hi - lo) / last) * 100 : null };
 }
 
 // ---------------------------------------------------------------- Paper
@@ -53,11 +63,12 @@ export class PaperAdapter implements ExchangeAdapter {
   private orders = new Map<string, OrderResult>();
   private seeded = new Set<string>();
   private n = 0;
-  constructor(public id: string, private provider: BookProvider, private startQuote: number, private now: () => number = Date.now) {
+  constructor(public id: string, private provider: BookProvider, private startQuote: number, private now: () => number = Date.now, private statsProvider?: (exchange: string, pair: string) => Promise<MarketStats>) {
     this.wallet.USDT = startQuote;
   }
 
   async getRules(): Promise<MarketRules | null> { return this.rules; }
+  async getStats(pair: string): Promise<MarketStats> { return this.statsProvider ? this.statsProvider(this.id, pair) : { volumeUsd: null, volatilityPct: null }; }
   async getFee(): Promise<FeeInfo> { return { takerPct: this.feePct, known: this.feeKnown }; }
   async checkAccess(): Promise<AccessInfo> { return { connected: true, canTrade: true, withdrawDisabled: true }; }
   async getBook(pair: string): Promise<BookSnapshot> {
@@ -155,6 +166,9 @@ export class CcxtAdapter implements ExchangeAdapter {
     const c = await this.c();
     const b = await c.fetchOrderBook(pair, 100);
     return { exchange: this.id, pair, asks: b.asks, bids: b.bids, fetchedAt: Date.now() };
+  }
+  async getStats(pair: string): Promise<MarketStats> {
+    try { return tickerStats(await (await this.c()).fetchTicker(pair)); } catch { return { volumeUsd: null, volatilityPct: null }; }
   }
   async getFee(pair: string): Promise<FeeInfo> {
     const c = await this.c();
