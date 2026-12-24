@@ -24,7 +24,7 @@ function setup(opts: { asks?: Levels; bids?: Levels; settings?: Record<string, u
   const engine = new FastEngine({
     store, now: () => clock.t, orderTimeoutMs: 500,
     adapterFor: async (_u, ex) => {
-      if (!adapters.has(ex)) adapters.set(ex, new PaperAdapter(ex, async (e) => books[e], 1000, () => clock.t));
+      if (!adapters.has(ex)) adapters.set(ex, new PaperAdapter(ex, async (e) => books[e], 1000, () => clock.t, async () => ({ volumeUsd: 5_000_000, volatilityPct: 3 })));
       return adapters.get(ex)!;
     },
   });
@@ -322,4 +322,36 @@ test('paper trades above 10,000 are refused, when created and when the amount is
   await assert.rejects(() => req(h, 10001), /capped at 10000/);
   const a = await req(h, 200);
   await assert.rejects(() => h.engine.reprice(U, a.execution.id, 20000), /capped at 10000/);
+});
+
+test('Screener Fast uses the Evaluation Engine: summary is attached and matches the calculation', async () => {
+  const h = setup(); await prep(h);
+  const a = await req(h, 200);
+  const ev = a.execution.qualification!.evaluation!;
+  assert.ok(ev, 'evaluation summary expected');
+  assert.ok(['FAVOURABLE', 'CONDITIONAL'].includes(ev.verdict), ev.verdict + ' ' + ev.reason);
+  assert.ok(ev.netProfitUsd > 0); assert.ok(ev.recommendedUsd !== undefined);
+  assert.ok(a.execution.qualification!.passed.some((c) => c.id === 'evaluation'));
+});
+
+test('Screener Fast refuses when 24h volume is too thin, with the engine reason', async () => {
+  const h = setup(); await prep(h);
+  const ad = await h.engine['d'].adapterFor(U, 'buyx', 'paper', DEFAULT_SETTINGS) as any;
+  ad.statsProvider = async () => ({ volumeUsd: 14_459, volatilityPct: 3 });
+  const a = await req(h, 200);
+  assert.equal(a.execution.state, 'REJECTED');
+  const f = a.execution.qualification!.failed.find((c) => c.id === 'evaluation');
+  assert.ok(f); assert.match(f!.detail, /NOT FAVOURABLE/);
+  assert.equal(a.execution.qualification!.evaluation!.attention.find((p) => p.id === 'volume')!.status, 'FAIL');
+});
+
+test('unknown volume blocks under strict policy (INSUFFICIENT DATA) and only warns under standard', async () => {
+  const h = setup(); await prep(h);
+  for (const ex of ['buyx', 'sellx']) ((await h.engine['d'].adapterFor(U, ex, 'paper', DEFAULT_SETTINGS)) as any).statsProvider = undefined;
+  const strict = await req(h, 200);
+  assert.equal(strict.execution.state, 'REJECTED');
+  assert.equal(strict.execution.qualification!.evaluation!.verdict, 'INSUFFICIENT DATA');
+  const s = await h.store.getSettings(U); await h.store.saveSettings(U, { ...s, riskPolicy: 'standard', allowedExchanges: ['buyx', 'sellx'] });
+  const std = await req(h, 200);
+  assert.ok(!std.execution.qualification!.failed.some((c) => c.id === 'evaluation'));
 });

@@ -223,6 +223,16 @@ function Review({ exec, busy, canConfirm, onConfirm, onCancel, onRefresh, onAmou
         ))}
       </View>
       {!ok && q && <View className={`${card} border-[#FF5C5C]/60`}><Text className="text-[#FF5C5C] font-bold text-sm mb-2">Rejection reasons</Text>{q.failed.map((f: any) => <Text key={f.id} className="text-[#E3E7EB] text-[13px] mb-1.5"><Text className="font-bold">{f.label}: </Text>{f.detail}</Text>)}</View>}
+      {q?.evaluation && (
+        <View className={card}>
+          <Text className="text-[#F4F6F8] font-bold text-[14px] mb-1">Evaluation: <Text style={{ color: q.evaluation.verdict === 'FAVOURABLE' ? '#35D07F' : q.evaluation.verdict === 'CONDITIONAL' ? '#FFB547' : q.evaluation.verdict === 'NOT FAVOURABLE' ? '#FF5C5C' : '#8F9BA8' }}>{q.evaluation.verdict}</Text></Text>
+          <Text className="text-[#E3E7EB] text-[12px] mb-1">{q.evaluation.reason}</Text>
+          <Text className="text-[#8F9BA8] text-[11px]">Spread {n(q.evaluation.grossSpreadPct, 3)}% vs break-even {n(q.evaluation.breakEvenSpreadPct, 3)}% at this size · max profitable {q.evaluation.maxProfitableUsd != null ? usd(q.evaluation.maxProfitableUsd, 0) : 'none'} · optimal {q.evaluation.optimalUsd != null ? usd(q.evaluation.optimalUsd, 0) : 'none'} · recommended {q.evaluation.recommendedUsd != null ? usd(q.evaluation.recommendedUsd, 0) : 'none'}</Text>
+          {q.evaluation.attention.map((p: any) => (
+            <View key={p.id} className="mt-1.5"><Text className="text-[#F4F6F8] text-[12px] font-bold">{p.status} · {p.name}</Text><Text className="text-[#8F9BA8] text-[11px]">Actual {p.actual} · Required {p.required}</Text><Text className="text-[#8F9BA8] text-[11px]">{p.reason} {p.action}</Text></View>
+          ))}
+        </View>
+      )}
       {c && (
         <>
           <View className="flex-row gap-3 mb-3">

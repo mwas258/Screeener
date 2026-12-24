@@ -289,6 +289,16 @@ function ReviewPage({ exec, onAmount, amount, busy, canConfirm, onConfirm, onCan
         </>
       )}
       {!ok && q && <View className={`${card} border-[#FF5C5C]`}><Text className="text-[#F87171] font-bold mb-1">Rejection reasons</Text>{q.failed.map((f: any) => <Text key={f.id} className="text-slate-200 text-xs mb-1"><Text className="font-bold">{f.label}: </Text>{f.detail}</Text>)}</View>}
+      {q?.evaluation && (
+        <View className={card}>
+          <Text className="text-white font-semibold mb-1">Evaluation: <Text style={{ color: q.evaluation.verdict === 'FAVOURABLE' ? '#35D07F' : q.evaluation.verdict === 'CONDITIONAL' ? '#FFB547' : q.evaluation.verdict === 'NOT FAVOURABLE' ? '#FF5C5C' : '#8F9BA8' }}>{q.evaluation.verdict}</Text></Text>
+          <Text className="text-slate-300 text-[12px] mb-1">{q.evaluation.reason}</Text>
+          <Text className="text-slate-500 text-[11px]">Spread {n(q.evaluation.grossSpreadPct, 3)}% vs break-even {n(q.evaluation.breakEvenSpreadPct, 3)}% at this size · max profitable {q.evaluation.maxProfitableUsd != null ? usd(q.evaluation.maxProfitableUsd, 0) : 'none'} · optimal {q.evaluation.optimalUsd != null ? usd(q.evaluation.optimalUsd, 0) : 'none'} · recommended {q.evaluation.recommendedUsd != null ? usd(q.evaluation.recommendedUsd, 0) : 'none'}</Text>
+          {q.evaluation.attention.map((p: any) => (
+            <View key={p.id} className="mt-1.5"><Text className="text-white text-[12px] font-bold">{p.status} · {p.name}</Text><Text className="text-slate-400 text-[11px]">Actual {p.actual} · Required {p.required}</Text><Text className="text-slate-400 text-[11px]">{p.reason} {p.action}</Text></View>
+          ))}
+        </View>
+      )}
       {q && (
         <View className={card}>{[...q.passed, ...q.failed].map((k: any) => (
           <View key={k.id} className="flex-row gap-2 py-1">{k.ok ? <CheckCircle2 size={16} color={GREEN} /> : <XCircle size={16} color={RED} />}<View className="flex-1"><Text className="text-white text-[13px]">{k.label}</Text><Text className="text-slate-500 text-[11px]">{k.detail}</Text></View></View>

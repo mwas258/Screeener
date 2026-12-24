@@ -1,7 +1,7 @@
 /** Wires the Screener Fast engine to the real app: storage, market data, exchange adapters and connection management. */
 import { FastEngine, EngineError } from './engine.js';
 import { getStore, type ConnectionRecord } from './store.js';
-import { PaperAdapter, CcxtAdapter, type ExchangeAdapter } from './adapter.js';
+import { PaperAdapter, CcxtAdapter, tickerStats, type ExchangeAdapter } from './adapter.js';
 import { encryptSecret, decryptSecret, vaultConfigured } from './vault.js';
 import { getClient } from '../crypto-arbitrage-service.js';
 
@@ -23,6 +23,14 @@ export function resetPaperWallet(userId: string) {
   for (const k of [...paperAdapters.keys()]) if (k.startsWith(`${userId}:`)) paperAdapters.delete(k);
 }
 
+async function statsProvider(exchange: string, pair: string) {
+  try {
+    const client = await getClient(exchange);
+    const t: any = await Promise.race([client.fetchTicker(pair), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
+    return tickerStats(t);
+  } catch { return { volumeUsd: null, volatilityPct: null }; }
+}
+
 let engine: FastEngine | null = null;
 export function getEngine(): FastEngine {
   if (!engine) {
@@ -32,7 +40,7 @@ export function getEngine(): FastEngine {
         if (!EX_ID.test(exchange)) throw new EngineError('Invalid exchange');
         if (mode === 'paper') {
           const k = `${userId}:${exchange}`;
-          if (!paperAdapters.has(k)) paperAdapters.set(k, new PaperAdapter(exchange, bookProvider, settings.paperQuoteBalanceUsd));
+          if (!paperAdapters.has(k)) paperAdapters.set(k, new PaperAdapter(exchange, bookProvider, settings.paperQuoteBalanceUsd, Date.now, statsProvider));
           return paperAdapters.get(k)!;
         }
         const rec = await getStore().getConnection(userId, exchange);
