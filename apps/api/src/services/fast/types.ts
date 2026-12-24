@@ -9,6 +9,11 @@ export type ExecState =
 export type RecoveryPolicy = 'hold_and_alert' | 'unwind_at_market';
 export type RiskPolicy = 'strict' | 'standard';
 
+/** Exchanges the owner can tick on. Any of them can be used in paper mode; live also needs an API connection. */
+export const FAST_EXCHANGES = ['binance', 'bybit', 'okx', 'kucoin', 'gateio', 'mexc', 'bitget', 'htx', 'kraken', 'coinbase', 'cryptocom', 'bingx', 'bitmart', 'lbank'];
+/** Paper trading never uses more than this per exchange or per trade, until the owner resets the paper wallet. */
+export const PAPER_CAP_USD = 10_000;
+
 export interface FastSettings {
   minNetRoiPct: number;
   minNetProfitUsd: number;

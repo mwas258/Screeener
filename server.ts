@@ -21,7 +21,7 @@ import {
   pingExchange,
   scanTriangularArbitrage,
 } from './apps/api/src/services/crypto-arbitrage-service.js';
-import { getEngine, dashboard as fastDashboard, saveConnection as fastSaveConnection, testConnection as fastTestConnection, removeConnection as fastRemoveConnection, fastStatusFlags } from './apps/api/src/services/fast/runtime.js';
+import { getEngine, dashboard as fastDashboard, saveConnection as fastSaveConnection, testConnection as fastTestConnection, removeConnection as fastRemoveConnection, fastStatusFlags, resetPaperWallet } from './apps/api/src/services/fast/runtime.js';
 import { EngineError } from './apps/api/src/services/fast/engine.js';
 import { getStore as getFastStore } from './apps/api/src/services/fast/store.js';
 import { validateSettings, SettingsError } from './apps/api/src/services/fast/settings.js';
@@ -979,10 +979,15 @@ app.get('/api/fast/state', fastGuard, wrap(async (req, res) => {
 app.put('/api/fast/settings', fastGuard, wrap(async (req, res) => {
   try {
     const store = getFastStore();
-    const next = validateSettings(req.body, await store.getSettings(fastUid(req)));
+    const before = await store.getSettings(fastUid(req));
+    const next = validateSettings(req.body, before);
     await store.saveSettings(fastUid(req), next);
+    if (next.paperQuoteBalanceUsd !== before.paperQuoteBalanceUsd) resetPaperWallet(fastUid(req)); // new starting balance applies at once
     res.json({ settings: next });
   } catch (e) { fastError(res, e); }
+}));
+app.post('/api/fast/paper/reset', fastGuard, wrap(async (req, res) => {
+  try { resetPaperWallet(fastUid(req)); res.json({ ok: true }); } catch (e) { fastError(res, e); }
 }));
 app.delete('/api/fast/settings', fastGuard, wrap(async (req, res) => {
   try {

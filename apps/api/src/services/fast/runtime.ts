@@ -18,6 +18,11 @@ async function bookProvider(exchange: string, pair: string) {
   return { asks: (b.asks || []) as [number, number][], bids: (b.bids || []) as [number, number][] };
 }
 
+/** Gives the user's paper wallets their starting balance back. Paper money never refills by itself. */
+export function resetPaperWallet(userId: string) {
+  for (const k of [...paperAdapters.keys()]) if (k.startsWith(`${userId}:`)) paperAdapters.delete(k);
+}
+
 let engine: FastEngine | null = null;
 export function getEngine(): FastEngine {
   if (!engine) {

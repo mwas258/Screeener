@@ -472,16 +472,18 @@ function ConnectionsPage({ st, mode, run, busy, reload }: any) {
   );
 }
 
+const EXCHANGE_OPTIONS = ['binance', 'bybit', 'okx', 'kucoin', 'gateio', 'mexc', 'bitget', 'htx', 'kraken', 'coinbase', 'cryptocom', 'bingx', 'bitmart', 'lbank'];
+
 function SettingsPage({ s, flags, run, busy, reload, onStop }: any) {
-  const [v, setV] = useState<any>({ ...s, exText: s.allowedExchanges.join(','), pairText: s.allowedPairs.join(',') });
+  const [v, setV] = useState<any>({ ...s, exSel: [...s.allowedExchanges], pairText: s.allowedPairs.join(',') });
   const num = (k: string, label: string) => (
     <View className="flex-row items-center justify-between py-1.5"><Text className="text-slate-200 text-[13px] flex-1 pr-2">{label}</Text><TextInput className={`${field} w-28`} keyboardType="decimal-pad" value={String(v[k])} onChangeText={(t: any) => setV({ ...v, [k]: t })} /></View>
   );
   const chip = (label: string, active: boolean, on: () => void) => <TouchableOpacity onPress={on} className={`px-3 py-2 rounded-xl border ${active ? 'bg-[#B6F23A] border-transparent' : 'border-[#262E38]'}`}><Text className={`${active ? 'text-black' : 'text-white'} text-xs font-bold`}>{label}</Text></TouchableOpacity>;
   const save = () => run(async () => {
-    const body: any = { ...v, allowedExchanges: v.exText.split(',').map((x: string) => x.trim().toLowerCase()).filter(Boolean), allowedPairs: v.pairText.split(',').map((x: string) => x.trim().toUpperCase()).filter(Boolean) };
-    delete body.exText; delete body.pairText;
-    for (const k of ['minNetRoiPct', 'minNetProfitUsd', 'maxInvestmentPerTradeUsd', 'maxDailyCapitalUsd', 'maxDailyExecutions', 'maxSlippagePct', 'maxDataAgeSec', 'maxOpenExposureUsd', 'maxDailyLossUsd', 'unwindMaxLossPct']) body[k] = Number(body[k]);
+    const body: any = { ...v, allowedExchanges: v.exSel, allowedPairs: v.pairText.split(',').map((x: string) => x.trim().toUpperCase()).filter(Boolean) };
+    delete body.exSel; delete body.pairText;
+    for (const k of ['minNetRoiPct', 'minNetProfitUsd', 'maxInvestmentPerTradeUsd', 'maxDailyCapitalUsd', 'maxDailyExecutions', 'maxSlippagePct', 'maxDataAgeSec', 'maxOpenExposureUsd', 'maxDailyLossUsd', 'unwindMaxLossPct', 'paperQuoteBalanceUsd']) body[k] = Number(body[k]);
     await api.fast('/settings', 'PUT', body); reload();
   });
   return (
@@ -496,7 +498,7 @@ function SettingsPage({ s, flags, run, busy, reload, onStop }: any) {
         <Text className="text-slate-400 text-[11px] mb-1">If one leg fails</Text>
         <View className="flex-row gap-2 mb-2">{chip('Hold & alert', v.recoveryPolicy === 'hold_and_alert', () => setV({ ...v, recoveryPolicy: 'hold_and_alert' }))}{chip('Unwind at market', v.recoveryPolicy === 'unwind_at_market', () => setV({ ...v, recoveryPolicy: 'unwind_at_market' }))}</View>
         {v.recoveryPolicy === 'unwind_at_market' && num('unwindMaxLossPct', 'Unwind max loss (%)')}
-        <Text className="text-slate-400 text-[11px] mt-2 mb-1">Allowed exchanges (comma separated)</Text><TextInput className={`${field} text-left`} autoCapitalize="none" value={v.exText} onChangeText={(t: any) => setV({ ...v, exText: t })} />
+        <Text className="text-slate-400 text-[11px] mt-2 mb-1">Exchanges to use (tick at least two)</Text><View className="flex-row flex-wrap gap-2 mb-2">{EXCHANGE_OPTIONS.map((x) => chip(`${v.exSel.includes(x) ? '✓ ' : ''}${x}`, v.exSel.includes(x), () => setV({ ...v, exSel: v.exSel.includes(x) ? v.exSel.filter((y: string) => y !== x) : [...v.exSel, x] })))}</View><Text className="text-slate-400 text-[11px] mt-2 mb-1">Paper wallet per exchange (USD, max 10,000)</Text><TextInput className={`${field} text-left`} keyboardType="decimal-pad" value={String(v.paperQuoteBalanceUsd)} onChangeText={(t: any) => setV({ ...v, paperQuoteBalanceUsd: t })} /><Text className="text-slate-400 text-[11px] mt-2 mt-1">Paper trades are capped at 10,000 each. The paper wallet does not refill by itself.</Text><Btn kind="outline" label="Reset paper wallet" disabled={busy} onPress={() => Alert.alert('Reset paper wallet?', 'Paper balances go back to the starting amount. Real money is never touched.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', onPress: () => run(async () => { await api.fast('/paper/reset', 'POST'); reload(); }) }])} />
         <Text className="text-slate-400 text-[11px] mt-2 mb-1">Allowed pairs (empty = any)</Text><TextInput className={`${field} text-left`} autoCapitalize="characters" value={v.pairText} onChangeText={(t: any) => setV({ ...v, pairText: t })} />
       </View>
       <View className={`${card} flex-row items-center gap-3`}><Switch value={!!v.liveEnabled} onValueChange={(x: boolean) => setV({ ...v, liveEnabled: x })} /><View className="flex-1"><Text className="text-white text-sm font-bold">Enable live (real-money) trading</Text><Text className="text-slate-500 text-[11px]">Also needs the server switch, currently {flags.liveServerSwitch ? 'ON' : 'OFF'}. Leave off until tested in paper mode.</Text></View></View>
