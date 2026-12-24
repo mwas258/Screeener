@@ -8,7 +8,7 @@ import { ExchangeAdapter, OrderResult } from './adapter.js';
 import { ConnectionFacts, qualify, QualificationInput } from './qualification.js';
 import { assertTransition, TERMINAL } from './state-machine.js';
 import { FastStore } from './store.js';
-import { ExecEvent, ExecState, ExecutionRecord, ExecutionReport, FastSettings, FeeInfo, OrderRecord, Qualification } from './types.js';
+import { PAPER_CAP_USD, ExecEvent, ExecState, ExecutionRecord, ExecutionReport, FastSettings, FeeInfo, OrderRecord, Qualification } from './types.js';
 import { floorToStep } from './profitability.js';
 
 export class EngineError extends Error {
@@ -137,6 +137,7 @@ export class FastEngine {
       if (!r.idempotencyKey || !/^[A-Za-z0-9_-]{8,80}$/.test(r.idempotencyKey)) throw new EngineError('A valid idempotency key is required');
       if (!/^[A-Z0-9]{2,15}\/[A-Z0-9]{2,15}$/.test(r.pair)) throw new EngineError('Invalid trading pair');
       if (!Number.isFinite(r.investment) || r.investment <= 0 || r.investment > 10_000_000) throw new EngineError('Invalid investment amount');
+      if (r.mode !== 'live' && r.investment > PAPER_CAP_USD) throw new EngineError(`Paper trading is capped at ${PAPER_CAP_USD} per trade. Use a smaller amount.`);
       const prior = await this.d.store.findByIdempotency(userId, r.idempotencyKey);
       if (prior) return { execution: prior }; // same request again: return the original, never create a second one
       const settings = await this.d.store.getSettings(userId);
@@ -191,6 +192,7 @@ export class FastEngine {
       const e = await this.mustGet(userId, id);
       if (e.state !== 'READY') throw new EngineError(`Cannot change the amount of a request in state ${e.state}. Start a new review instead.`);
       if (!Number.isFinite(investment) || investment <= 0 || investment > 10_000_000) throw new EngineError('Invalid investment amount');
+      if (e.mode !== 'live' && investment > PAPER_CAP_USD) throw new EngineError(`Paper trading is capped at ${PAPER_CAP_USD} per trade. Use a smaller amount.`);
       const settings = await this.d.store.getSettings(userId);
       e.investmentQuote = investment;
       this.move(e, 'VALIDATING', `Amount changed to ${investment}; re-validating`);

@@ -1508,6 +1508,35 @@ var init_state_machine = __esm({
   }
 });
 
+// apps/api/src/services/fast/types.ts
+var FAST_EXCHANGES, PAPER_CAP_USD, DEFAULT_SETTINGS;
+var init_types = __esm({
+  "apps/api/src/services/fast/types.ts"() {
+    FAST_EXCHANGES = ["binance", "bybit", "okx", "kucoin", "gateio", "mexc", "bitget", "htx", "kraken", "coinbase", "cryptocom", "bingx", "bitmart", "lbank"];
+    PAPER_CAP_USD = 1e4;
+    DEFAULT_SETTINGS = {
+      minNetRoiPct: 0.3,
+      minNetProfitUsd: 1,
+      maxInvestmentPerTradeUsd: 200,
+      maxDailyCapitalUsd: 1e3,
+      maxDailyExecutions: 10,
+      maxDailyLossUsd: 50,
+      maxSlippagePct: 0.15,
+      maxDataAgeSec: 5,
+      allowedExchanges: ["binance", "bybit", "okx"],
+      allowedPairs: [],
+      riskPolicy: "strict",
+      recoveryPolicy: "hold_and_alert",
+      unwindMaxLossPct: 1,
+      maxOpenExposureUsd: 500,
+      rebalanceCostPct: 0.05,
+      unknownFeePct: 0.2,
+      liveEnabled: false,
+      paperQuoteBalanceUsd: 1e3
+    };
+  }
+});
+
 // apps/api/src/services/fast/engine.ts
 import crypto from "crypto";
 var EngineError, STABLES, READY_TTL_MS, DUST, FastEngine;
@@ -1515,6 +1544,7 @@ var init_engine = __esm({
   "apps/api/src/services/fast/engine.ts"() {
     init_qualification();
     init_state_machine();
+    init_types();
     init_profitability();
     EngineError = class extends Error {
       constructor(message, status = 400) {
@@ -1652,6 +1682,7 @@ var init_engine = __esm({
           if (!r.idempotencyKey || !/^[A-Za-z0-9_-]{8,80}$/.test(r.idempotencyKey)) throw new EngineError("A valid idempotency key is required");
           if (!/^[A-Z0-9]{2,15}\/[A-Z0-9]{2,15}$/.test(r.pair)) throw new EngineError("Invalid trading pair");
           if (!Number.isFinite(r.investment) || r.investment <= 0 || r.investment > 1e7) throw new EngineError("Invalid investment amount");
+          if (r.mode !== "live" && r.investment > PAPER_CAP_USD) throw new EngineError(`Paper trading is capped at ${PAPER_CAP_USD} per trade. Use a smaller amount.`);
           const prior = await this.d.store.findByIdempotency(userId, r.idempotencyKey);
           if (prior) return { execution: prior };
           const settings = await this.d.store.getSettings(userId);
@@ -1724,6 +1755,7 @@ var init_engine = __esm({
           const e = await this.mustGet(userId, id);
           if (e.state !== "READY") throw new EngineError(`Cannot change the amount of a request in state ${e.state}. Start a new review instead.`);
           if (!Number.isFinite(investment) || investment <= 0 || investment > 1e7) throw new EngineError("Invalid investment amount");
+          if (e.mode !== "live" && investment > PAPER_CAP_USD) throw new EngineError(`Paper trading is capped at ${PAPER_CAP_USD} per trade. Use a smaller amount.`);
           const settings = await this.d.store.getSettings(userId);
           e.investmentQuote = investment;
           this.move(e, "VALIDATING", `Amount changed to ${investment}; re-validating`);
@@ -2206,33 +2238,6 @@ var init_db = __esm({
   }
 });
 
-// apps/api/src/services/fast/types.ts
-var DEFAULT_SETTINGS;
-var init_types = __esm({
-  "apps/api/src/services/fast/types.ts"() {
-    DEFAULT_SETTINGS = {
-      minNetRoiPct: 0.3,
-      minNetProfitUsd: 1,
-      maxInvestmentPerTradeUsd: 200,
-      maxDailyCapitalUsd: 1e3,
-      maxDailyExecutions: 10,
-      maxDailyLossUsd: 50,
-      maxSlippagePct: 0.15,
-      maxDataAgeSec: 5,
-      allowedExchanges: ["binance", "bybit", "okx"],
-      allowedPairs: [],
-      riskPolicy: "strict",
-      recoveryPolicy: "hold_and_alert",
-      unwindMaxLossPct: 1,
-      maxOpenExposureUsd: 500,
-      rebalanceCostPct: 0.05,
-      unknownFeePct: 0.2,
-      liveEnabled: false,
-      paperQuoteBalanceUsd: 1e3
-    };
-  }
-});
-
 // apps/api/src/services/fast/store.ts
 function getStore() {
   if (!shared) shared = isDbEnabled() ? new SupabaseStore() : new MemoryStore();
@@ -2678,6 +2683,9 @@ async function bookProvider(exchange, pair) {
   ]);
   return { asks: b.asks || [], bids: b.bids || [] };
 }
+function resetPaperWallet(userId) {
+  for (const k of [...paperAdapters.keys()]) if (k.startsWith(`${userId}:`)) paperAdapters.delete(k);
+}
 function getEngine() {
   if (!engine) {
     engine = new FastEngine({
@@ -2819,7 +2827,12 @@ function validateSettings(input, current = DEFAULT_SETTINGS) {
   if ("maxDailyLossUsd" in i) s.maxDailyLossUsd = num(i.maxDailyLossUsd, "maxDailyLossUsd", 0, 1e7);
   if ("maxSlippagePct" in i) s.maxSlippagePct = num(i.maxSlippagePct, "maxSlippagePct", 0, 10);
   if ("maxDataAgeSec" in i) s.maxDataAgeSec = num(i.maxDataAgeSec, "maxDataAgeSec", 1, 120);
-  if ("allowedExchanges" in i) s.allowedExchanges = list(i.allowedExchanges, "allowedExchanges", 20, /^[a-z0-9_]{2,30}$/);
+  if ("allowedExchanges" in i) {
+    s.allowedExchanges = list(i.allowedExchanges, "allowedExchanges", 20, /^[a-z0-9_]{2,30}$/);
+    const bad = s.allowedExchanges.find((x) => !FAST_EXCHANGES.includes(x));
+    if (bad) throw new SettingsError(`Exchange "${bad}" is not supported`);
+    if (s.allowedExchanges.length < 2) throw new SettingsError("Tick at least two exchanges (arbitrage needs a buy and a sell side)");
+  }
   if ("allowedPairs" in i) s.allowedPairs = list(i.allowedPairs, "allowedPairs", 200, /^[A-Z0-9]{2,15}\/[A-Z0-9]{2,15}$/);
   if ("riskPolicy" in i) {
     if (i.riskPolicy !== "strict" && i.riskPolicy !== "standard") throw new SettingsError("riskPolicy must be strict or standard");
@@ -2833,7 +2846,7 @@ function validateSettings(input, current = DEFAULT_SETTINGS) {
   if ("maxOpenExposureUsd" in i) s.maxOpenExposureUsd = num(i.maxOpenExposureUsd, "maxOpenExposureUsd", 0, 1e7);
   if ("rebalanceCostPct" in i) s.rebalanceCostPct = num(i.rebalanceCostPct, "rebalanceCostPct", 0, 5);
   if ("unknownFeePct" in i) s.unknownFeePct = num(i.unknownFeePct, "unknownFeePct", 0.01, 5);
-  if ("paperQuoteBalanceUsd" in i) s.paperQuoteBalanceUsd = num(i.paperQuoteBalanceUsd, "paperQuoteBalanceUsd", 0, 1e7);
+  if ("paperQuoteBalanceUsd" in i) s.paperQuoteBalanceUsd = num(i.paperQuoteBalanceUsd, "paperQuoteBalanceUsd", 0, PAPER_CAP_USD);
   if ("liveEnabled" in i) {
     if (typeof i.liveEnabled !== "boolean") throw new SettingsError("liveEnabled must be true or false");
     s.liveEnabled = i.liveEnabled;
@@ -7448,9 +7461,19 @@ ${transcript}`.slice(0, 3900),
     app.put("/api/fast/settings", fastGuard, wrap(async (req, res) => {
       try {
         const store = getStore();
-        const next = validateSettings(req.body, await store.getSettings(fastUid(req)));
+        const before = await store.getSettings(fastUid(req));
+        const next = validateSettings(req.body, before);
         await store.saveSettings(fastUid(req), next);
+        if (next.paperQuoteBalanceUsd !== before.paperQuoteBalanceUsd) resetPaperWallet(fastUid(req));
         res.json({ settings: next });
+      } catch (e) {
+        fastError(res, e);
+      }
+    }));
+    app.post("/api/fast/paper/reset", fastGuard, wrap(async (req, res) => {
+      try {
+        resetPaperWallet(fastUid(req));
+        res.json({ ok: true });
       } catch (e) {
         fastError(res, e);
       }

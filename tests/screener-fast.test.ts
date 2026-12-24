@@ -31,7 +31,7 @@ function setup(opts: { asks?: Levels; bids?: Levels; settings?: Record<string, u
   return { engine, store, adapters, books, clock };
 }
 async function prep(h: ReturnType<typeof setup>, over: Record<string, unknown> = {}) {
-  const s = validateSettings({ allowedExchanges: ['buyx', 'sellx'], maxInvestmentPerTradeUsd: 1000, maxDailyCapitalUsd: 5000, ...over }, DEFAULT_SETTINGS);
+  const s = { ...validateSettings({ allowedExchanges: ['binance', 'bybit'], maxInvestmentPerTradeUsd: 1000, maxDailyCapitalUsd: 5000, ...over }, DEFAULT_SETTINGS), allowedExchanges: ['buyx', 'sellx'] }; // test-only fake exchange ids
   await h.store.saveSettings(U, s);
   await h.engine['d'].adapterFor(U, 'buyx', 'paper', s); await h.engine['d'].adapterFor(U, 'sellx', 'paper', s);
 }
@@ -307,4 +307,19 @@ test('emergency stop reports outstanding orders and exposure instead of claiming
   assert.ok(Array.isArray(out.exposure));
   const blocked = await req(h);
   assert.equal(blocked.execution.state, 'REJECTED');
+});
+
+test('paper wallet is capped at 10,000 and exchanges must be supported, at least two', async () => {
+  assert.throws(() => validateSettings({ paperQuoteBalanceUsd: 10001 }), /between 0 and 10000/);
+  assert.equal(validateSettings({ paperQuoteBalanceUsd: 10000 }).paperQuoteBalanceUsd, 10000);
+  assert.throws(() => validateSettings({ allowedExchanges: ['binance'] }), /at least two/);
+  assert.throws(() => validateSettings({ allowedExchanges: ['binance', 'fakeex'] }), /not supported/);
+  assert.deepEqual(validateSettings({ allowedExchanges: ['kucoin', 'mexc', 'kucoin'] }).allowedExchanges, ['kucoin', 'mexc']);
+});
+
+test('paper trades above 10,000 are refused, when created and when the amount is changed', async () => {
+  const h = setup(); await prep(h);
+  await assert.rejects(() => req(h, 10001), /capped at 10000/);
+  const a = await req(h, 200);
+  await assert.rejects(() => h.engine.reprice(U, a.execution.id, 20000), /capped at 10000/);
 });
