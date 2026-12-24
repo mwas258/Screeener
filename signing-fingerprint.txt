@@ -1,0 +1,4 @@
+Owner: CN=Arbitrage Finder, O=Arbitrage Finder, C=KE
+	 SHA1: FD:0A:23:5F:AC:56:AD:BD:04:3C:3B:AA:37:D6:57:0B:07:19:E8:09
+	 SHA256: 6A:4D:01:BC:41:DC:F3:93:A8:59:B7:A8:FB:76:A0:F7:DA:4F:5C:81:7E:FC:09:4C:52:CC:A2:12:11:93:FB:83
+Signature algorithm name: SHA256withRSA
