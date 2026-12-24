@@ -1,6 +1,7 @@
 /**
  * Support assistant: answers people who want to "talk to the admin" and hands over to a real person when it cannot.
- * - With ANTHROPIC_API_KEY set it uses Claude (model ANTHROPIC_MODEL, default claude-haiku-5-5), a few hundred tokens a reply.
+ * - With GEMINI_API_KEY set it uses Google Gemini (free tier, model GEMINI_MODEL, default gemini-2.5-flash).
+ * - Else with ANTHROPIC_API_KEY set it uses Claude (model ANTHROPIC_MODEL, default claude-haiku-5-5), a few hundred tokens a reply.
  * - Without a key, or when the daily cap is reached or the call fails, it falls back to built-in answers. It always works.
  * It cannot see accounts, move money, change plans or promise refunds. Those go to the admin through a support ticket.
  */
@@ -41,6 +42,10 @@ export function needsHuman(text: string): boolean {
 }
 
 const FAQ: { test: RegExp; answer: string }[] = [
+  { test: /^\s*(hi|hello|hey|hola|jambo|habari|sasa|mambo|good (morning|afternoon|evening)|help|\?)\W*$/i, answer: 'Hi! I can help with sign-in, plans and M-Pesa payments, the APK download, spreads and the calculator. Ask me anything, or tap "Send to admin" to reach a person.' },
+  { test: /what is|what does|how does|how do i use|about (the )?app|screeneri|arbitrage finder/i, answer: 'Arbitrage Finder shows the same coin priced differently on different exchanges (spreads). Use the Scanner to find them, the Calculator to check fees, and Alerts to get notified. It is never guaranteed profit.' },
+  { test: /free|normal|difference between|which plan|price|cost|how much/i, answer: 'There are Free, Normal and Pro plans. See Profile, then Subscription for the current prices and what each unlocks.' },
+  { test: /alert|notif/i, answer: 'Open Profile, then Alert Rules, to set a coin and a spread target. You are notified when it is reached.' },
   { test: /password|forgot|reset|log ?in|sign ?in|cannot (get|log)|can't (get|log)/i, answer: 'On the sign-in screen tap "Forgot password?". If no email arrives, send this to the admin and they can give you a one-time reset link.' },
   { test: /pay|mpesa|m-pesa|subscription|upgrade|plan|premium|pro\b/i, answer: 'Plans are bought in Profile, then Subscription, and M-Pesa payments unlock the plan automatically. If you paid and it has not unlocked after a few minutes, tap "Send to admin" with your M-Pesa receipt code.' },
   { test: /download|install|apk|update the app|new version/i, answer: 'Download the latest APK from screeneri.vercel.app/downloads/arbitrage-finder.apk and install it over the old app. Your account and data stay.' },
@@ -86,19 +91,12 @@ export async function askAssistant(rawTurns: unknown): Promise<AssistantReply> {
   const last = [...turns].reverse().find((t) => t.role === 'user');
   if (!last) return { reply: 'Hi! Ask me anything about the app, or tap "Send to admin" to reach a person.', source: 'faq', suggestEscalate: false };
   const human = needsHuman(last.content);
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || !underCap()) return faqAnswer(last.content);
+  const gemini = process.env.GEMINI_API_KEY;
+  const claude = process.env.ANTHROPIC_API_KEY;
+  if ((!gemini && !claude) || !underCap()) return faqAnswer(last.content);
   try {
     used += 1;
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5', max_tokens: 400, system: SYSTEM, messages: turns }),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!res.ok) throw new Error(`assistant model ${res.status}`);
-    const data: any = await res.json();
-    const text = (Array.isArray(data?.content) ? data.content.filter((c: any) => c?.type === 'text').map((c: any) => c.text).join('\n') : '').trim();
+    const text = gemini ? await askGemini(gemini, turns) : await askClaude(claude as string, turns);
     if (!text) throw new Error('empty reply');
     const unsure = /not sure|send to admin|real person/i.test(text);
     return { reply: text.slice(0, 1200), source: 'ai', suggestEscalate: human || unsure };
@@ -106,4 +104,35 @@ export async function askAssistant(rawTurns: unknown): Promise<AssistantReply> {
     console.error('[assistant]', String(err?.message || err).slice(0, 120)); // never log the key or the user's text
     return faqAnswer(last.content);
   }
+}
+
+/** Google Gemini (free tier from aistudio.google.com). Key goes in a header, never in the URL or logs. */
+async function askGemini(key: string, turns: AssistantTurn[]): Promise<string> {
+  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').replace(/[^a-zA-Z0-9._-]/g, '');
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
+      generationConfig: { maxOutputTokens: 400, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
+    }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) throw new Error(`gemini ${res.status}`);
+  const data: any = await res.json();
+  const parts = data?.candidates?.[0]?.content?.parts;
+  return (Array.isArray(parts) ? parts.map((p: any) => p?.text || '').join('\n') : '').trim();
+}
+
+async function askClaude(key: string, turns: AssistantTurn[]): Promise<string> {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5', max_tokens: 400, system: SYSTEM, messages: turns }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) throw new Error(`assistant model ${res.status}`);
+  const data: any = await res.json();
+  return (Array.isArray(data?.content) ? data.content.filter((c: any) => c?.type === 'text').map((c: any) => c.text).join('\n') : '').trim();
 }
