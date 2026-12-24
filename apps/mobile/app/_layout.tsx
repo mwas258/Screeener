@@ -2,7 +2,8 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { checkForUpdate, APK_URL } from '../src/services/updates';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import '../global.css';
 import { ThemeProvider, useTheme } from '../src/theme';
@@ -32,11 +33,27 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function UpdatePrompt() {
+  useEffect(() => {
+    let alive = true;
+    checkForUpdate().then((u) => {
+      if (!alive || !u.available) return;
+      Alert.alert('Update available', `A newer version (build ${u.latest}${u.sizeMb ? `, ${u.sizeMb} MB` : ''}) is ready. You have build ${u.installed}. Download it and install it over this app. Your account and data stay.`, [
+        { text: 'Later', style: 'cancel' },
+        { text: 'Download', onPress: () => Linking.openURL(APK_URL).catch(() => {}) },
+      ]);
+    }).catch(() => { /* offline or the site is down: stay quiet */ });
+    return () => { alive = false; };
+  }, []);
+  return null;
+}
+
 function ThemedRoot({ children }: { children: React.ReactNode }) {
   const { themeVars } = useTheme();
   return (
     <View style={[{ flex: 1 }, themeVars]}>
       <StatusBar style="dark" />
+      <UpdatePrompt />
       {children}
     </View>
   );
