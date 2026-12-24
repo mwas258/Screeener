@@ -2111,7 +2111,7 @@ async function failure(res) {
   if (res.status === 409 || body?.code === "23505") {
     return new DbConflictError(body?.message || "Duplicate record");
   }
-  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: run the SQL files in supabase/migrations, in order, in the SQL editor)" : "";
+  const hint = res.status === 401 || res.status === 403 ? " (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)" : body?.code === "42P01" || body?.code === "PGRST205" ? " (tables are missing: paste supabase/setup-all.sql from the GitHub repo into the Supabase SQL editor and Run it)" : "";
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
 async function dbSelect(table, filters, limit = 1) {
@@ -6838,7 +6838,7 @@ function fastError(res, err) {
   if (err instanceof DbError) {
     console.error("[fast database]", err.message);
     const missing = /sf_|does not exist|schema cache|relation|column/i.test(err.message);
-    return res.status(503).json({ error: missing ? "Screener Fast database is not set up. In Supabase open SQL Editor and run supabase/screener-fast-setup.sql, then reopen this page." : `Database problem: ${err.message}` });
+    return res.status(503).json({ error: missing ? "Screener Fast database is not set up. In Supabase open SQL Editor and run supabase/setup-all.sql, then reopen this page." : `Database problem: ${err.message}` });
   }
   return sendServerError(res, err);
 }

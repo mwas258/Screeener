@@ -966,7 +966,7 @@ function fastError(res: Response, err: any) {
   if (err instanceof DbError) {
     console.error('[fast database]', err.message);
     const missing = /sf_|does not exist|schema cache|relation|column/i.test(err.message);
-    return res.status(503).json({ error: missing ? 'Screener Fast database is not set up. In Supabase open SQL Editor and run supabase/screener-fast-setup.sql, then reopen this page.' : `Database problem: ${err.message}` });
+    return res.status(503).json({ error: missing ? 'Screener Fast database is not set up. In Supabase open SQL Editor and run supabase/setup-all.sql, then reopen this page.' : `Database problem: ${err.message}` });
   }
   return sendServerError(res, err);
 }
