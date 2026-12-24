@@ -28,6 +28,7 @@ import { validateSettings, SettingsError } from './apps/api/src/services/fast/se
 import { DEFAULT_SETTINGS as DEFAULT_FAST_SETTINGS } from './apps/api/src/services/fast/types.js';
 import { InvalidTransitionError } from './apps/api/src/services/fast/state-machine.js';
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
+import { runEvaluation } from './apps/api/src/services/evaluation/service.js';
 import { askAssistant, cleanTurns } from './apps/api/src/services/assistant-service.js';
 import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
 import {
@@ -1047,6 +1048,36 @@ app.post('/api/fast/stop', fastGuard, wrap(async (req, res) => {
   try { res.json(await getEngine().emergencyStop(fastUid(req), req.body?.stopped !== false)); } catch (e) { fastError(res, e); }
 }));
 void fastStatusFlags;
+
+// Intelligent Opportunity Evaluation Engine: one simulation, one set of numbers (public, read-only market data)
+const evalLimiter = new Map<string, number[]>();
+app.post('/api/evaluate', wrap(async (req, res) => {
+  const ip = String(req.ip || 'x');
+  const now = Date.now();
+  const recent = (evalLimiter.get(ip) || []).filter(t => now - t < 60_000);
+  if (recent.length >= 20) return res.status(429).json({ error: 'Too many evaluations. Wait a minute.' });
+  recent.push(now); evalLimiter.set(ip, recent);
+  const b = req.body || {};
+  const capitalUsd = Number(b.capitalUsd);
+  if (typeof b.pair !== 'string' || !/^[A-Z0-9]{1,15}\/[A-Z0-9]{2,10}$/.test(b.pair)) return res.status(400).json({ error: 'Invalid pair.' });
+  if (typeof b.buyExchangeId !== 'string' || typeof b.sellExchangeId !== 'string' || !EXCHANGES_REGISTRY[b.buyExchangeId] || !EXCHANGES_REGISTRY[b.sellExchangeId]) return res.status(400).json({ error: 'Unknown exchange.' });
+  if (!(capitalUsd >= 10 && capitalUsd <= 10_000_000)) return res.status(400).json({ error: 'capitalUsd must be between 10 and 10,000,000.' });
+  const numOrNull = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const cfgIn = b.config && typeof b.config === 'object' ? b.config : {};
+  const config: Record<string, number> = {};
+  for (const k of ['minNetProfitUsd', 'minNetRoiPct', 'maxSlippagePct', 'maxImpactPct', 'minFillPct', 'maxBookAgeSec', 'minVolumeUsd', 'maxVolatilityPct', 'unknownFeePct', 'rebalanceCostPct', 'maxCapitalUsd']) {
+    const v = numOrNull((cfgIn as any)[k]); if (v != null && v >= 0 && v <= 1e9) config[k] = v;
+  }
+  try {
+    res.json(await runEvaluation({
+      pair: b.pair, buyExchangeId: b.buyExchangeId, sellExchangeId: b.sellExchangeId, buyExchangeName: EXCHANGES_REGISTRY[b.buyExchangeId].name, sellExchangeName: EXCHANGES_REGISTRY[b.sellExchangeId].name,
+      capitalUsd, mode: b.mode === 'transfer' ? 'transfer' : 'prefunded',
+      buyFeePct: numOrNull(b.buyFeePct), sellFeePct: numOrNull(b.sellFeePct), transferFeeUsd: numOrNull(b.transferFeeUsd), quotedPriceAgeSec: numOrNull(b.quotedPriceAgeSec), config,
+    }));
+  } catch (err: any) {
+    res.status(502).json({ error: err?.message || 'Could not evaluate this opportunity right now.' });
+  }
+}));
 
 // Order-book liquidity check for a trade size (public, read-only market data)
 const fillCheckLimiter = new Map<string, number[]>();

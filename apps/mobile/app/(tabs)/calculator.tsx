@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
 import { View, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { calculateCryptoArbitrage } from '../../../../packages/shared/src/arbitrage';
+import { EvaluationReport } from '../../src/components/EvaluationReport';
 
 export default function CalculatorScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
@@ -36,26 +37,46 @@ export default function CalculatorScreen() {
     setSellId(params.sellId || '');
   }, [params.pair, params.buyId, params.sellId]);
 
-  const [fill, setFill] = useState<any>(null);
-  const [fillBusy, setFillBusy] = useState(false);
-  const [fillErr, setFillErr] = useState<string | null>(null);
+  // One order-book simulation (Evaluation Engine) drives every profit figure on this screen.
+  const [ev, setEv] = useState<any>(null);
+  const [evBusy, setEvBusy] = useState(false);
+  const [evErr, setEvErr] = useState<string | null>(null);
+  const [mode, setMode] = useState<'prefunded' | 'transfer'>('prefunded');
+  const [nonce, setNonce] = useState(0);
+  const [execBusy, setExecBusy] = useState(false);
+  const [execMsg, setExecMsg] = useState<string | null>(null);
+  const evaluateNow = () => api.evaluate({
+    pair, buyExchangeId: buyId, sellExchangeId: sellId, capitalUsd: parseFloat(capital), mode,
+    buyFeePct: parseFloat(buyFee), sellFeePct: parseFloat(sellFee), transferFeeUsd: mode === 'transfer' ? parseFloat(networkFee) : null,
+  });
   useEffect(() => {
     const cap = parseFloat(capital);
-    if (!buyId || !sellId || !(cap >= 10)) { setFill(null); setFillErr(null); return; }
+    if (!buyId || !sellId || !(cap >= 10)) { setEv(null); setEvErr(null); setExecMsg(null); return; }
     let cancelled = false;
-    setFillBusy(true);
+    setEvBusy(true);
     const t = setTimeout(async () => {
       try {
-        const r = await api.fillCheck({ pair, buyExchangeId: buyId, sellExchangeId: sellId, capitalUsd: cap, buyFeePercent: parseFloat(buyFee) || 0, sellFeePercent: parseFloat(sellFee) || 0 });
-        if (!cancelled) { setFill(r); setFillErr(null); }
+        const r = await evaluateNow();
+        if (!cancelled) { setEv(r); setEvErr(null); setExecMsg(null); }
       } catch (e: any) {
-        if (!cancelled) { setFill(null); setFillErr(e?.message || 'Could not check liquidity.'); }
+        if (!cancelled) { setEv(null); setEvErr(e?.message || 'Could not evaluate this opportunity.'); }
       } finally {
-        if (!cancelled) setFillBusy(false);
+        if (!cancelled) setEvBusy(false);
       }
     }, 700);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [pair, capital, buyId, sellId, buyFee, sellFee]);
+  }, [pair, capital, buyId, sellId, buyFee, sellFee, networkFee, mode, nonce]);
+  // Execute: read fresh order books, recalculate, continue only if every mandatory condition still passes.
+  const executeChecked = async () => {
+    setExecBusy(true); setExecMsg(null);
+    try {
+      const fresh = await evaluateNow();
+      setEv(fresh);
+      if (!fresh.executeAllowed) { setExecMsg(`Blocked after a fresh check: ${fresh.verdictReason}`); return; }
+      router.push({ pathname: '/fast', params: { pair, buy: buyId, sell: sellId, amount: capital } } as any);
+    } catch (e: any) { setExecMsg(e?.message || 'Fresh check failed, nothing was sent.'); }
+    finally { setExecBusy(false); }
+  };
 
   const calculation = useMemo(() => {
     return calculateCryptoArbitrage({
@@ -159,38 +180,15 @@ export default function CalculatorScreen() {
         </View>
       </View>
 
-      {/* Liquidity / volume / good-to-trade ticks (real order books) */}
-      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-4">
-        <View className="flex-row justify-between items-center mb-2">
-          <Text className="text-slate-400 text-xs uppercase font-semibold">Trade checks</Text>
-          {fillBusy && <Text className="text-slate-500 text-[10px]">Checking order books…</Text>}
-        </View>
-        {!buyId || !sellId ? (
-          <Text className="text-slate-400 text-xs">Open a spread from Home or Scanner to check whether the order books can fill your size.</Text>
-        ) : fillErr ? (
-          <Text className="text-rose-400 text-xs">{fillErr}</Text>
-        ) : fill ? (
-          [['Liquidity', fill.checks.liquidity], ['Volume', fill.checks.volume], ['Good to trade', fill.checks.trade]].map(([label, c]: any) => (
-            <View key={label} className="flex-row items-start gap-2 mb-1.5">
-              <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: c.ok ? '#31C48D' : '#F16C75', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-                <Text style={{ color: c.ok ? '#1A1A1A' : '#fff', fontSize: 11, fontWeight: '900' }}>{c.ok ? '✓' : '✕'}</Text>
-              </View>
-              <View className="flex-1">
-                <Text className="text-white text-xs font-bold">{label}</Text>
-                <Text className="text-slate-400 text-[11px]">{c.detail}</Text>
-              </View>
-            </View>
-          ))
-        ) : null}
-      </View>
-
-      {isAdmin && buyId && sellId && (
-        <TouchableOpacity onPress={() => router.push({ pathname: '/fast', params: { pair, buy: buyId, sell: sellId, amount: capital } } as any)} className="bg-[#B6F23A] rounded-2xl py-3.5 items-center mb-4" style={{ minHeight: 48 }}>
-          <Text className="text-[#0B0D10] font-extrabold text-sm">⚡ Execute with Screener Fast</Text>
-        </TouchableOpacity>
+      {buyId && sellId ? (
+        <EvaluationReport ev={ev} loading={evBusy} error={evErr} mode={mode} setMode={setMode} capital={parseFloat(capital) || 0}
+          onUseSize={(n) => setCapital(String(Math.max(10, Math.round(n))))} onRecheck={() => setNonce((n) => n + 1)}
+          onExecute={isAdmin ? executeChecked : undefined} executing={execBusy} execMessage={execMsg} />
+      ) : (
+        <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-4"><Text className="text-slate-400 text-xs">Open a spread from Home or Scanner to evaluate it against the real order books. The numbers below are a manual top-of-book estimate only.</Text></View>
       )}
-      {/* Calculated Results Summary */}
-      <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6">
+      {/* Manual estimate: hidden when an exchange pair is loaded so two different profit numbers never show together */}
+      {!(buyId && sellId) && <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6">
         <View className="flex-row justify-between items-center pb-3 border-b border-slate-800">
           <View>
             <Text className="text-slate-400 text-xs">Trade Viability</Text>
@@ -238,7 +236,7 @@ export default function CalculatorScreen() {
             <Text className="text-white font-mono font-semibold text-sm">${calculation.netRevenueUsd.toFixed(2)}</Text>
           </View>
         </View>
-      </View>
+      </View>}
     </ScrollView>
   );
 }
