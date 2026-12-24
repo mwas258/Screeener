@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
+import { checkForUpdate, installedBuild, APK_URL } from '../../src/services/updates';
 import { useRouter } from 'expo-router';
 import { useTheme, type ThemePref } from '../../src/theme';
 import { User, Shield, CreditCard, Bell, Sparkles, LogOut, CheckCircle, Smartphone, Trash2, Gem, LifeBuoy, Zap } from 'lucide-react-native';
@@ -124,6 +125,26 @@ export default function ProfileScreen() {
             ))}
           </View>
         </View>
+
+        <TouchableOpacity
+          onPress={async () => {
+            try {
+              const u = await checkForUpdate();
+              if (!u.available) return Alert.alert('You are up to date', `Installed build ${u.installed}. Latest build ${u.latest}.`);
+              Alert.alert('Update available', `Build ${u.latest} is ready (you have ${u.installed}). Install it over this app; your data stays.`, [
+                { text: 'Later', style: 'cancel' },
+                { text: 'Download', onPress: () => Linking.openURL(APK_URL).catch(() => {}) },
+              ]);
+            } catch (e: any) { Alert.alert('Could not check for updates', e.message); }
+          }}
+          className="flex-row items-center justify-between p-3 border-b border-slate-800/80"
+        >
+          <View className="flex-row items-center gap-3">
+            <Text className="text-slate-400">⬇️</Text>
+            <Text className="text-white text-sm font-medium">Check for updates</Text>
+          </View>
+          <Text className="text-slate-500 text-xs">Build {installedBuild() || '?'}</Text>
+        </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() => router.push('/exchanges' as any)}
