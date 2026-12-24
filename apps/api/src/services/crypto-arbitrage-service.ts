@@ -638,7 +638,7 @@ const STABLE_QUOTES = new Set(['USDT', 'USDC']);
 
 // Latest raw spot tickers per exchange (every quote currency, not only USDT). Triangular scanning reads these,
 // so it costs no extra exchange requests.
-interface RawTicker { bid: number; ask: number; quoteVolume: number; timestamp: number }
+interface RawTicker { bid: number; ask: number; quoteVolume: number; timestamp: number; high?: number; low?: number; last?: number }
 const rawTickersByExchange: Map<string, { at: number; tickers: Record<string, RawTicker> }> = new Map();
 
 // In-memory cache for live quotes and detected arbitrage opportunities
@@ -747,7 +747,7 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
         for (const [symbol, t] of Object.entries(tickers)) {
           if (symbol.includes(':') || !symbol.includes('/')) continue;
           if (!(t?.bid > 0) || !(t?.ask > 0) || t.ask < t.bid) continue;
-          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now() };
+          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now(), high: Number(t.high) || undefined, low: Number(t.low) || undefined, last: Number(t.last) || undefined };
         }
         rawTickersByExchange.set(exchangeId, { at: Date.now(), tickers: compact });
         for (const [symbol, ticker] of Object.entries(tickers)) {
@@ -947,6 +947,14 @@ export async function getMarketTickers(): Promise<Array<{ id: string; name: stri
     if (ex?.enabled) out.push({ id, name: ex.name, tickers: entry.tickers });
   }
   return out;
+}
+
+/** What the Screener reads: shared ticker cache plus measured exchange health (no extra requests when the cache is fresh). */
+export async function getMarketSnapshot() {
+  await ensureMarketDataFresh();
+  const exchanges = Object.values(EXCHANGES_REGISTRY).map((e) => ({ id: e.id, name: e.name, enabled: e.enabled, status: e.status as string, lastPingMs: e.lastPingMs ?? null, lastSyncAt: e.lastSyncAt ?? null, error: e.errorMessage ?? null, takerFeePercent: e.takerFeePercent, withdrawalFeeUsd: (e as any).withdrawalFeeUsd ?? null }));
+  const tickers = [...rawTickersByExchange].map(([id, v]) => ({ id, at: v.at, tickers: v.tickers }));
+  return { exchanges, tickers, fetchedAt: lastFetchedAt };
 }
 
 /** Order-book depth within +-1% of mid, in USD, for one pair on one exchange. null if the exchange doesn't answer in time. */

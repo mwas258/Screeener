@@ -196,7 +196,7 @@ async function fetchExchangeQuotes(exchangeId) {
         for (const [symbol, t] of Object.entries(tickers)) {
           if (symbol.includes(":") || !symbol.includes("/")) continue;
           if (!(t?.bid > 0) || !(t?.ask > 0) || t.ask < t.bid) continue;
-          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now() };
+          compact[symbol] = { bid: t.bid, ask: t.ask, quoteVolume: Number(t.quoteVolume) || 0, timestamp: t.timestamp || Date.now(), high: Number(t.high) || void 0, low: Number(t.low) || void 0, last: Number(t.last) || void 0 };
         }
         rawTickersByExchange.set(exchangeId, { at: Date.now(), tickers: compact });
         for (const [symbol, ticker] of Object.entries(tickers)) {
@@ -334,9 +334,9 @@ async function refreshMarketData(now) {
   detected.sort((a, b) => b.grossSpreadPercent - a.grossSpreadPercent);
   const seen = /* @__PURE__ */ new Set();
   const unique = detected.filter((o) => {
-    const key2 = `${o.baseAsset}/${STABLE_QUOTES.has(o.quoteAsset) ? "STABLE" : o.quoteAsset}`;
-    if (seen.has(key2)) return false;
-    seen.add(key2);
+    const key3 = `${o.baseAsset}/${STABLE_QUOTES.has(o.quoteAsset) ? "STABLE" : o.quoteAsset}`;
+    if (seen.has(key3)) return false;
+    seen.add(key3);
     return true;
   });
   cachedCryptoOpportunities = unique.slice(0, MAX_OPPORTUNITIES);
@@ -363,6 +363,12 @@ async function getMarketTickers() {
     if (ex?.enabled) out.push({ id, name: ex.name, tickers: entry.tickers });
   }
   return out;
+}
+async function getMarketSnapshot() {
+  await ensureMarketDataFresh();
+  const exchanges = Object.values(EXCHANGES_REGISTRY).map((e) => ({ id: e.id, name: e.name, enabled: e.enabled, status: e.status, lastPingMs: e.lastPingMs ?? null, lastSyncAt: e.lastSyncAt ?? null, error: e.errorMessage ?? null, takerFeePercent: e.takerFeePercent, withdrawalFeeUsd: e.withdrawalFeeUsd ?? null }));
+  const tickers = [...rawTickersByExchange].map(([id, v]) => ({ id, at: v.at, tickers: v.tickers }));
+  return { exchanges, tickers, fetchedAt: lastFetchedAt };
 }
 async function fetchDepthUsd(exchangeId, pair) {
   try {
@@ -1583,6 +1589,26 @@ function searchSizes(sim, cfg, capitalUsd) {
   }
   return { pts, optimal, maxProfitable, beMin, beMax, hi };
 }
+function verdictOf(params, profitText = "") {
+  const failedMand = params.filter((p) => p.mandatory && p.status === "FAIL");
+  const unknownMand = params.filter((p) => p.mandatory && p.status === "UNKNOWN");
+  const attention = params.filter((p) => !(p.mandatory && (p.status === "FAIL" || p.status === "UNKNOWN")) && p.status !== "PASS");
+  let verdict, verdictReason;
+  if (failedMand.length) {
+    verdict = "NOT FAVOURABLE";
+    verdictReason = `Mandatory condition failed: ${failedMand.map((p) => p.name).join(", ")}.`;
+  } else if (unknownMand.length) {
+    verdict = "INSUFFICIENT DATA";
+    verdictReason = `Cannot be established reliably: ${unknownMand.map((p) => p.name).join(", ")}.`;
+  } else if (attention.length) {
+    verdict = "CONDITIONAL";
+    verdictReason = `Profitable after all costs, but needs attention: ${attention.map((p) => p.name).join(", ")}.`;
+  } else {
+    verdict = "FAVOURABLE";
+    verdictReason = `All mandatory conditions pass and expected net profit is ${profitText}.`;
+  }
+  return { verdict, verdictReason, failedMand, unknownMand, attention };
+}
 function evaluate(input, _depth = 0) {
   const { config: cfg, assumptions, sim, buyKnown, sellKnown } = resolve(input);
   const capital = input.capitalUsd;
@@ -1883,23 +1909,7 @@ function evaluate(input, _depth = 0) {
     reason: "The size is outside your configured capital limit.",
     action: "Choose a size inside your limit."
   });
-  const failedMand = params.filter((p) => p.mandatory && p.status === "FAIL");
-  const unknownMand = params.filter((p) => p.mandatory && p.status === "UNKNOWN");
-  const attention = params.filter((p) => !(p.mandatory && (p.status === "FAIL" || p.status === "UNKNOWN")) && p.status !== "PASS");
-  let verdict, verdictReason;
-  if (failedMand.length) {
-    verdict = "NOT FAVOURABLE";
-    verdictReason = `Mandatory condition failed: ${failedMand.map((p) => p.name).join(", ")}.`;
-  } else if (unknownMand.length) {
-    verdict = "INSUFFICIENT DATA";
-    verdictReason = `Cannot be established reliably: ${unknownMand.map((p) => p.name).join(", ")}.`;
-  } else if (attention.length) {
-    verdict = "CONDITIONAL";
-    verdictReason = `Profitable after all costs, but needs attention: ${attention.map((p) => p.name).join(", ")}.`;
-  } else {
-    verdict = "FAVOURABLE";
-    verdictReason = `All mandatory conditions pass and expected net profit is ${usd(s.netProfitUsd)} (${pct(s.netRoiPct, 2)}).`;
-  }
+  const { verdict, verdictReason, failedMand, unknownMand } = verdictOf(params, `${usd(s.netProfitUsd)} (${pct(s.netRoiPct, 2)})`);
   const failed = params.filter((p) => p.status === "FAIL" || p.status === "WARNING");
   let sizes = { maxProfitableUsd: null, optimalUsd: null, recommendedUsd: null, optimalNetProfitUsd: null, recommendedNetProfitUsd: null, breakEvenMinUsd: null, breakEvenMaxUsd: null, curve: [] };
   let alternative = null;
@@ -2808,8 +2818,8 @@ function isDbEnabled() {
   return Boolean(baseUrl() && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 function headers(extra = {}) {
-  const key2 = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  return { apikey: key2, Authorization: `Bearer ${key2}`, "Content-Type": "application/json", ...extra };
+  const key3 = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  return { apikey: key3, Authorization: `Bearer ${key3}`, "Content-Type": "application/json", ...extra };
 }
 async function request(path2, init) {
   if (!isDbEnabled()) throw new DbError("Database is not configured");
@@ -2959,8 +2969,8 @@ var init_store = __esm({
         const e = this.execs.get(id);
         return e && e.userId === u ? structuredClone(e) : void 0;
       }
-      async findByIdempotency(u, key2) {
-        const e = [...this.execs.values()].find((x) => x.userId === u && x.idempotencyKey === key2);
+      async findByIdempotency(u, key3) {
+        const e = [...this.execs.values()].find((x) => x.userId === u && x.idempotencyKey === key3);
         return e ? structuredClone(e) : void 0;
       }
       async saveExecution(e) {
@@ -3012,8 +3022,8 @@ var init_store = __esm({
         const r = await dbSelect("sf_executions", { id, user_id: u });
         return r[0]?.payload;
       }
-      async findByIdempotency(u, key2) {
-        const r = await dbSelect("sf_executions", { user_id: u, idempotency_key: key2 });
+      async findByIdempotency(u, key3) {
+        const r = await dbSelect("sf_executions", { user_id: u, idempotency_key: key3 });
         return r[0]?.payload;
       }
       async saveExecution(e) {
@@ -3832,6 +3842,719 @@ var init_service = __esm({
   }
 });
 
+// apps/api/src/services/screener/normalize.ts
+function normalizeSymbol(raw) {
+  if (typeof raw !== "string" || raw.includes(":") || raw.includes("-") && !raw.includes("/")) return null;
+  const m = /^([A-Za-z0-9]{1,20})\/([A-Za-z0-9]{2,10})$/.exec(raw.trim());
+  if (!m) return null;
+  const base = ALIASES[m[1].toUpperCase()] || m[1].toUpperCase();
+  const quote = m[2].toUpperCase();
+  if (/^[A-Z0-9]{2,6}(UP|DOWN|BULL|BEAR|[2-9]L|[2-9]S)$/.test(base) && LEVERAGE_ROOTS.test(base)) return null;
+  return { base, quote, key: `${base}/${quote}`, spot: true };
+}
+function identitySuspect(buyAsk, sellBid) {
+  return buyAsk > 0 && sellBid > 0 && (sellBid / buyAsk > MAX_PLAUSIBLE_RATIO || buyAsk / sellBid > MAX_PLAUSIBLE_RATIO);
+}
+var ALIASES, LEVERAGE_ROOTS, STABLE_QUOTES2, SUPPORTED_QUOTES, MAX_PLAUSIBLE_RATIO;
+var init_normalize = __esm({
+  "apps/api/src/services/screener/normalize.ts"() {
+    ALIASES = { XBT: "BTC", XDG: "DOGE", BCHABC: "BCH", BCC: "BCH" };
+    LEVERAGE_ROOTS = /^(BTC|ETH|BNB|XRP|LINK|ADA|DOT|SOL|LTC|EOS|TRX|XLM|DOGE|BCH|UNI|AAVE|SUSHI|1INCH|FIL|XTZ|MATIC|AVAX|FTT)(UP|DOWN|BULL|BEAR|[2-9]L|[2-9]S)$/;
+    STABLE_QUOTES2 = /* @__PURE__ */ new Set(["USDT", "USDC"]);
+    SUPPORTED_QUOTES = /* @__PURE__ */ new Set(["USDT", "USDC", "BTC", "ETH", "BNB"]);
+    MAX_PLAUSIBLE_RATIO = 1.25;
+  }
+});
+
+// apps/api/src/services/screener/detector.ts
+var MarketIndex;
+var init_detector = __esm({
+  "apps/api/src/services/screener/detector.ts"() {
+    init_normalize();
+    MarketIndex = class {
+      constructor() {
+        this.bySymbol = /* @__PURE__ */ new Map();
+        this.pairsMonitored = 0;
+      }
+      build(quotes, opts = {}) {
+        this.bySymbol.clear();
+        this.pairsMonitored = 0;
+        const ex = opts.exchanges?.length ? new Set(opts.exchanges) : null;
+        const assets = opts.assets?.length ? new Set(opts.assets.map((a) => a.toUpperCase())) : null;
+        for (const q of quotes) {
+          if (ex && !ex.has(q.exchange)) continue;
+          if (q.spot === false) continue;
+          const n = normalizeSymbol(q.symbol);
+          if (!n || !SUPPORTED_QUOTES.has(n.quote)) continue;
+          if (assets && !assets.has(n.base)) continue;
+          if (!(q.bid > 0) || !(q.ask > 0) || q.ask <= q.bid * 0.999999 && q.ask < q.bid) continue;
+          if (q.ask < q.bid) continue;
+          if (opts.now && opts.maxAgeMs && q.ts && opts.now - q.ts > opts.maxAgeMs) continue;
+          const list2 = this.bySymbol.get(n.key) || [];
+          list2.push(q);
+          this.bySymbol.set(n.key, list2);
+          this.pairsMonitored++;
+        }
+      }
+      get crossListed() {
+        let c = 0;
+        for (const l of this.bySymbol.values()) if (l.length >= 2) c++;
+        return c;
+      }
+      /** Every ordered exchange pair where one exchange's bid is above another's ask. */
+      candidates(minTopSpreadPct = 0) {
+        const out = [];
+        for (const [key3, list2] of this.bySymbol) {
+          if (list2.length < 2) continue;
+          const [base, quote] = key3.split("/");
+          for (const buy of list2) for (const sell of list2) {
+            if (buy.exchange === sell.exchange || !(sell.bid > buy.ask)) continue;
+            const top = (sell.bid - buy.ask) / buy.ask * 100;
+            if (top < minTopSpreadPct) continue;
+            out.push({ key: key3, base, quote, buy, sell, topSpreadPct: top, suspect: identitySuspect(buy.ask, sell.bid) });
+          }
+        }
+        return out.sort((a, b) => b.topSpreadPct - a.topSpreadPct);
+      }
+    };
+  }
+});
+
+// apps/api/src/services/screener/lifecycle.ts
+var MAX_HISTORY, EXPIRE_AFTER_MS, PURGE_AFTER_MS, OpportunityStore;
+var init_lifecycle = __esm({
+  "apps/api/src/services/screener/lifecycle.ts"() {
+    MAX_HISTORY = 25;
+    EXPIRE_AFTER_MS = 2e4;
+    PURGE_AFTER_MS = 5 * 6e4;
+    OpportunityStore = class {
+      constructor(now = Date.now, maxItems = 2e3) {
+        this.now = now;
+        this.maxItems = maxItems;
+        this.map = /* @__PURE__ */ new Map();
+      }
+      get(id) {
+        return this.map.get(id);
+      }
+      all() {
+        return [...this.map.values()];
+      }
+      transition(o, to, reason) {
+        if (o.state === to && o.history.length) return;
+        o.history.push({ at: this.now(), from: o.history.length ? o.state : null, to, reason });
+        if (o.history.length > MAX_HISTORY) o.history.shift();
+        o.state = to;
+        o.updatedAt = this.now();
+      }
+      /** Insert or return the existing record (duplicate detection by id). */
+      upsert(id, init) {
+        const hit = this.map.get(id);
+        if (hit) {
+          hit.lastSeenAt = this.now();
+          if (hit.state === "EXPIRED" || hit.state === "UNAVAILABLE") {
+            hit.expirationReason = null;
+            this.transition(hit, "DETECTED", "seen again");
+          }
+          return { opp: hit, isNew: false };
+        }
+        const o = init();
+        o.lastSeenAt = this.now();
+        this.map.set(id, o);
+        this.transition(o, "DETECTED", "first detected");
+        if (this.map.size > this.maxItems) this.evictOldest();
+        return { opp: o, isNew: true };
+      }
+      /** Mark everything not seen recently as EXPIRED, and free records that have been expired for a while. */
+      sweep(unavailableExchanges = /* @__PURE__ */ new Set()) {
+        const t = this.now();
+        let expired = 0, purged = 0;
+        for (const [id, o] of this.map) {
+          if (o.state === "EXPIRED" || o.state === "UNAVAILABLE") {
+            if (t - o.updatedAt > PURGE_AFTER_MS) {
+              this.map.delete(id);
+              purged++;
+            }
+            continue;
+          }
+          if (unavailableExchanges.has(o.buyExchange) || unavailableExchanges.has(o.sellExchange)) {
+            o.expirationReason = `Exchange unavailable: ${[o.buyExchange, o.sellExchange].filter((e) => unavailableExchanges.has(e)).join(", ")}`;
+            this.transition(o, "UNAVAILABLE", o.expirationReason);
+            expired++;
+            continue;
+          }
+          if (t - o.lastSeenAt > EXPIRE_AFTER_MS) {
+            o.expirationReason = "The price gap closed or the quote is no longer a candidate";
+            this.transition(o, "EXPIRED", o.expirationReason);
+            expired++;
+          }
+        }
+        return { expired, purged };
+      }
+      evictOldest() {
+        let oldest = null;
+        for (const e of this.map) if (!oldest || e[1].updatedAt < oldest[1].updatedAt) oldest = e;
+        if (oldest) this.map.delete(oldest[0]);
+      }
+      get size() {
+        return this.map.size;
+      }
+    };
+  }
+});
+
+// apps/api/src/services/screener/ranking.ts
+function qualityScore(i, rankable) {
+  const f = (id, label, weight, score, note) => ({ id, label, weight, score: Number(score.toFixed(3)), points: Number((weight * score).toFixed(2)), note });
+  const factors = [
+    f("profit", "Expected net profit", 25, clamp01(Math.log10(1 + Math.max(0, i.netProfitUsd)) / Math.log10(1 + 100)), `$${i.netProfitUsd.toFixed(2)} (full marks at $100)`),
+    f("roi", "Net ROI", 15, clamp01(i.netRoiPct / 1), `${i.netRoiPct.toFixed(3)}% (full marks at 1%)`),
+    f("depth", "Depth and fill", 15, clamp01(i.fillPct / 100) * (i.depthUsd == null ? 0.5 : clamp01(i.depthUsd / Math.max(1, i.capitalUsd * 5))), i.depthUsd == null ? "depth unknown (half credit)" : `fill ${i.fillPct.toFixed(1)}%, depth $${Math.round(i.depthUsd).toLocaleString()}`),
+    f("slippage", "Slippage", 10, 1 - clamp01(i.slippagePct / Math.max(1e-9, i.maxSlippagePct)), `${i.slippagePct.toFixed(3)}% of ${i.maxSlippagePct}% allowed`),
+    f("fresh", "Quote freshness", 10, i.quoteAgeSec == null ? 0 : 1 - clamp01(i.quoteAgeSec / Math.max(1, i.maxQuoteAgeSec)), i.quoteAgeSec == null ? "age unknown (no credit)" : `${i.quoteAgeSec.toFixed(1)}s old`),
+    f("volume", "Trading volume", 10, i.volumeUsd == null ? 0 : clamp01(Math.log10(Math.max(1, i.volumeUsd) / 1e5) / 2), i.volumeUsd == null ? "unknown (no credit)" : `$${Math.round(i.volumeUsd).toLocaleString()} in 24h (full at $10M)`),
+    f("volatility", "Price volatility", 5, i.volatilityPct == null ? 0 : 1 - clamp01(i.volatilityPct / 10), i.volatilityPct == null ? "unknown (no credit)" : `${i.volatilityPct.toFixed(1)}% 24h range`),
+    f("reliability", "Connectivity and reliability", 10, i.exchangesHealthy ? clamp01(1 - i.exchangeErrors * 0.25) : 0, i.exchangesHealthy ? `${i.exchangeErrors} recent exchange error(s)` : "an exchange is failing")
+  ];
+  const raw = factors.reduce((a, x) => a + x.points, 0);
+  return { score: rankable ? Math.round(raw) : 0, factors, rankable };
+}
+function sortOpps(list2, key3 = "quality") {
+  const group = (s) => s === "QUALIFIED" ? 0 : s === "CONDITIONAL" ? 1 : s === "MONITORING" || s === "DETECTED" || s === "EVALUATING" ? 2 : 3;
+  const v = (o) => {
+    switch (key3) {
+      case "netProfit":
+        return o.netProfitUsd ?? -Infinity;
+      case "netRoi":
+        return o.netRoiPct ?? -Infinity;
+      case "liquidity":
+        return o.depthUsd ?? -Infinity;
+      case "slippage":
+        return -(o.slippagePct ?? Infinity);
+      case "newest":
+        return o.detectedAt;
+      default:
+        return (o.quality?.score ?? 0) * 1e6 + (o.netProfitUsd ?? 0);
+    }
+  };
+  return [...list2].sort((a, b) => group(a.state) - group(b.state) || v(b) - v(a));
+}
+var clamp01;
+var init_ranking = __esm({
+  "apps/api/src/services/screener/ranking.ts"() {
+    clamp01 = (x) => Math.max(0, Math.min(1, x));
+  }
+});
+
+// apps/api/src/services/screener/types.ts
+var DEFAULT_SCREENER_SETTINGS;
+var init_types2 = __esm({
+  "apps/api/src/services/screener/types.ts"() {
+    DEFAULT_SCREENER_SETTINGS = {
+      strategy: "cross_prefunded",
+      capitalUsd: 1e3,
+      minNetProfitUsd: 1,
+      minNetRoiPct: 0.1,
+      minVolumeUsd: 0,
+      minDepthUsd: 1e3,
+      maxSlippagePct: 0.3,
+      maxImpactPct: 1,
+      maxQuoteAgeSec: 10,
+      minFillPct: 99.5,
+      exchanges: [],
+      assets: [],
+      requirements: { netProfit: "mandatory", netRoi: "mandatory", volume: "mandatory", depth: "preferred", slippage: "preferred", impact: "preferred", quoteAge: "mandatory", fill: "mandatory" }
+    };
+  }
+});
+
+// apps/api/src/services/screener/engine.ts
+function cleanSettings(raw) {
+  const d = DEFAULT_SCREENER_SETTINGS;
+  const r = raw && typeof raw === "object" ? raw : {};
+  const num3 = (v, def, min, max) => {
+    const n = Number(v);
+    return Number.isFinite(n) && v !== "" && v !== null && n >= min && n <= max ? n : def;
+  };
+  const list2 = (v, re) => Array.isArray(v) ? Array.from(new Set(v.map((x) => String(x).trim()).filter((x) => re.test(x)))).slice(0, 50) : [];
+  const req = { ...d.requirements };
+  if (r.requirements && typeof r.requirements === "object") {
+    for (const k of Object.keys(req)) if (r.requirements[k] === "mandatory" || r.requirements[k] === "preferred") req[k] = r.requirements[k];
+  }
+  return {
+    strategy: r.strategy === "cross_transfer" ? "cross_transfer" : "cross_prefunded",
+    capitalUsd: num3(r.capitalUsd, d.capitalUsd, 10, 1e7),
+    minNetProfitUsd: num3(r.minNetProfitUsd, d.minNetProfitUsd, 0, 1e7),
+    minNetRoiPct: num3(r.minNetRoiPct, d.minNetRoiPct, 0, 1e3),
+    minVolumeUsd: num3(r.minVolumeUsd, d.minVolumeUsd, 0, 1e12),
+    minDepthUsd: num3(r.minDepthUsd, d.minDepthUsd, 0, 1e12),
+    maxSlippagePct: num3(r.maxSlippagePct, d.maxSlippagePct, 0, 50),
+    maxImpactPct: num3(r.maxImpactPct, d.maxImpactPct, 0, 50),
+    maxQuoteAgeSec: num3(r.maxQuoteAgeSec, d.maxQuoteAgeSec, 1, 600),
+    minFillPct: num3(r.minFillPct, d.minFillPct, 1, 100),
+    exchanges: list2(r.exchanges, /^[a-z0-9_]{2,30}$/),
+    assets: list2(r.assets, /^[A-Za-z0-9]{1,20}$/).map((a) => a.toUpperCase()),
+    requirements: req
+  };
+}
+var REQUIREMENT_PARAMS, key2, ScreenerEngine;
+var init_engine3 = __esm({
+  "apps/api/src/services/screener/engine.ts"() {
+    init_engine();
+    init_detector();
+    init_lifecycle();
+    init_ranking();
+    init_normalize();
+    init_types2();
+    REQUIREMENT_PARAMS = {
+      netProfit: ["netProfit", "minProfit"],
+      netRoi: ["netRoi"],
+      volume: ["volume"],
+      depth: ["minDepth"],
+      slippage: ["slippage"],
+      impact: ["impact"],
+      quoteAge: ["bookFresh"],
+      fill: ["buyDepth", "sellDepth", "fillPct"]
+    };
+    key2 = (s) => JSON.stringify(s);
+    ScreenerEngine = class {
+      constructor(source2, now = Date.now, minScanGapMs = 4e3) {
+        this.source = source2;
+        this.now = now;
+        this.minScanGapMs = minScanGapMs;
+        this.index = new MarketIndex();
+        this.lastOverview = null;
+        this.scans = 0;
+        this.lastScanKey = "";
+        this.inflight = null;
+        this.lastScanAt = 0;
+        this.rejectedSeen = /* @__PURE__ */ new Map();
+        this.lastQuotes = /* @__PURE__ */ new Map();
+        this.store = new OpportunityStore(now);
+      }
+      /** Scan at most once per gap; concurrent callers share one scan (no duplicate API work). */
+      async refresh(settings, opts = {}) {
+        const k = key2(settings);
+        if (this.inflight) return this.inflight;
+        if (this.now() - this.lastScanAt < this.minScanGapMs && k === this.lastScanKey) return;
+        this.inflight = this.scan(settings, opts).finally(() => {
+          this.inflight = null;
+          this.lastScanAt = this.now();
+          this.lastScanKey = k;
+        });
+        return this.inflight;
+      }
+      async scan(settings, opts = {}) {
+        const t0 = this.now();
+        const reqBefore = this.source.requestCount();
+        const snap = await this.source.snapshot();
+        const tMarket = this.now();
+        const meta = new Map(snap.exchanges.map((e) => [e.id, e]));
+        this.lastQuotes.clear();
+        for (const q of snap.quotes) {
+          const m = /^([A-Z0-9]+)\/USDT$/.exec(q.symbol);
+          if (m && !this.lastQuotes.has(m[1])) this.lastQuotes.set(m[1], (q.bid + q.ask) / 2);
+        }
+        const down = new Set(snap.exchanges.filter((e) => e.enabled && !e.ok).map((e) => e.id));
+        this.index.build(snap.quotes.filter((q) => !down.has(q.exchange)), { exchanges: settings.exchanges, assets: settings.assets, now: snap.fetchedAt, maxAgeMs: Math.max(settings.maxQuoteAgeSec * 1e3 * 6, 6e4) });
+        const cands = this.index.candidates(opts.minTopSpreadPct ?? 0);
+        const tDetect = this.now();
+        const budget = opts.maxEvaluations ?? 40;
+        const prior = new Set(this.store.all().filter((o) => o.state === "QUALIFIED" || o.state === "CONDITIONAL").map((o) => o.id));
+        const ordered = [...cands].sort((a, b) => Number(prior.has(this.idOf(b, settings))) - Number(prior.has(this.idOf(a, settings))) || b.topSpreadPct - a.topSpreadPct);
+        const toEval = ordered.slice(0, budget);
+        const rest = ordered.slice(budget);
+        for (const c of rest) {
+          const { opp } = this.store.upsert(this.idOf(c, settings), () => this.blank(c, settings));
+          this.store.transition(opp, "MONITORING", "detected; waiting for an evaluation slot (rate-limit aware)");
+        }
+        let evalMs = 0;
+        for (const c of toEval) {
+          const id = this.idOf(c, settings);
+          const { opp } = this.store.upsert(id, () => this.blank(c, settings));
+          this.store.transition(opp, "EVALUATING", "evaluating on live order books");
+          const te = this.now();
+          await this.evaluateOne(opp, c, settings, meta, snap.fetchedAt);
+          evalMs += this.now() - te;
+        }
+        this.store.sweep(down);
+        const tEnd = this.now();
+        this.scans++;
+        this.lastOverview = this.makeOverview(snap, meta, cands.length, { marketDataMs: Math.max(0, tMarket - t0), detectionMs: tDetect - tMarket, evaluationMs: toEval.length ? Math.round(evalMs / toEval.length) : null, endToEndMs: tEnd - t0 }, this.source.requestCount() - reqBefore);
+      }
+      idOf(c, s) {
+        return `${c.buy.exchange}>${c.sell.exchange}:${c.key}:${s.strategy}`;
+      }
+      blank(c, s) {
+        const t = this.now();
+        return {
+          id: this.idOf(c, s),
+          asset: c.base,
+          pair: c.key,
+          buyExchange: c.buy.exchange,
+          sellExchange: c.sell.exchange,
+          strategy: s.strategy,
+          state: "DETECTED",
+          detectedAt: t,
+          updatedAt: t,
+          lastSeenAt: t,
+          expirationReason: null,
+          verdict: null,
+          netProfitUsd: null,
+          netRoiPct: null,
+          grossSpreadPct: c.topSpreadPct,
+          executableSpreadPct: null,
+          breakEvenSpreadPct: null,
+          buyPrice: null,
+          sellPrice: null,
+          maxProfitableUsd: null,
+          optimalUsd: null,
+          recommendedUsd: null,
+          availableUsd: null,
+          fillPct: null,
+          slippagePct: null,
+          impactPct: null,
+          volumeUsd: null,
+          depthUsd: null,
+          quoteAgeSec: null,
+          quality: null,
+          passed: [],
+          failed: [],
+          warnings: [],
+          reasons: [],
+          suggestions: [],
+          history: []
+        };
+      }
+      async evaluateOne(o, c, s, meta, fetchedAt2) {
+        const bm = meta.get(c.buy.exchange), sm = meta.get(c.sell.exchange);
+        const reject = (reason, why = [reason]) => {
+          o.verdict = "NOT FAVOURABLE";
+          o.reasons = why;
+          o.quality = qualityScore({ netProfitUsd: 0, netRoiPct: 0, fillPct: 0, depthUsd: null, capitalUsd: s.capitalUsd, slippagePct: 0, maxSlippagePct: s.maxSlippagePct, quoteAgeSec: null, maxQuoteAgeSec: s.maxQuoteAgeSec, volumeUsd: null, volatilityPct: null, exchangesHealthy: false, exchangeErrors: 0 }, false);
+          this.store.transition(o, "REJECTED", reason);
+        };
+        if (c.suspect) return reject("Prices differ too much: probably two different assets sharing the ticker, or a dead book", [`${c.base} on ${c.buy.exchange} and ${c.sell.exchange} differ by more than 25%. This is treated as a symbol mismatch, not an opportunity.`]);
+        const quoteUsd = STABLE_QUOTES2.has(c.quote) ? 1 : this.quoteUsdFromIndex(c.quote);
+        if (!(quoteUsd > 0)) return reject(`Cannot price ${c.quote} in USD`);
+        const [bb, sb] = await Promise.all([this.source.book(c.buy.exchange, c.key), this.source.book(c.sell.exchange, c.key)]);
+        const brules = this.source.rules(c.buy.exchange, c.key), srules = this.source.rules(c.sell.exchange, c.key);
+        const transferOpen = s.strategy === "cross_transfer" ? await this.source.transferOpen(c.buy.exchange, c.sell.exchange, c.base) : null;
+        const vol = (q2) => q2.quoteVolume > 0 ? q2.quoteVolume * quoteUsd : null;
+        const range = (q2) => q2.high && q2.low && q2.last ? (q2.high - q2.low) / q2.last * 100 : null;
+        const rb = range(c.buy), rs = range(c.sell);
+        const ev = evaluate({
+          pair: c.key,
+          buyExchange: bm?.name || c.buy.exchange,
+          sellExchange: sm?.name || c.sell.exchange,
+          asks: bb?.asks ?? [],
+          bids: sb?.bids ?? [],
+          quoteUsd,
+          capitalUsd: s.capitalUsd,
+          mode: s.strategy === "cross_transfer" ? "transfer" : "prefunded",
+          buyFeePct: bm?.takerFeePct ?? null,
+          sellFeePct: sm?.takerFeePct ?? null,
+          transferFeeUsd: bm?.withdrawalFeeUsd ?? null,
+          transferAvailable: transferOpen,
+          buyBookAgeSec: bb?.ageSec ?? null,
+          sellBookAgeSec: sb?.ageSec ?? null,
+          quotedPriceAgeSec: Math.max(0, (this.now() - fetchedAt2) / 1e3),
+          buyConnected: Boolean(bb && bm?.ok),
+          sellConnected: Boolean(sb && sm?.ok),
+          pairValid: true,
+          volumeBuyUsd: vol(c.buy),
+          volumeSellUsd: vol(c.sell),
+          minOrderQuoteBuy: brules?.minQuote ?? null,
+          minOrderQuoteSell: srules?.minQuote ?? null,
+          minOrderBaseBuy: brules?.minBase ?? null,
+          minOrderBaseSell: srules?.minBase ?? null,
+          buyTradable: brules?.active ?? null,
+          sellTradable: srules?.active ?? null,
+          volatilityPct: rb == null && rs == null ? null : Math.max(rb ?? 0, rs ?? 0),
+          config: { minNetProfitUsd: s.minNetProfitUsd, minNetRoiPct: s.minNetRoiPct, maxSlippagePct: s.maxSlippagePct, maxImpactPct: s.maxImpactPct, minFillPct: s.minFillPct, maxBookAgeSec: s.maxQuoteAgeSec, minVolumeUsd: s.minVolumeUsd > 0 ? s.minVolumeUsd : null, maxCapitalUsd: s.capitalUsd }
+        });
+        const q = quoteUsd;
+        const askDepth = (bb?.asks ?? []).reduce((a, [p, x]) => a + p * x, 0) * q, bidDepth = (sb?.bids ?? []).reduce((a, [p, x]) => a + p * x, 0) * q;
+        const depthUsd = bb && sb ? Math.min(askDepth, bidDepth) : null;
+        const params = [...ev.params];
+        params.push({
+          id: "minDepth",
+          group: "LIQUIDITY",
+          name: "Minimum order-book depth",
+          mandatory: true,
+          status: depthUsd == null ? "UNKNOWN" : depthUsd >= s.minDepthUsd ? "PASS" : "FAIL",
+          actual: depthUsd == null ? "unknown" : `$${Math.round(depthUsd).toLocaleString()}`,
+          required: `\u2265 $${Math.round(s.minDepthUsd).toLocaleString()}`,
+          difference: depthUsd == null ? "\u2014" : `$${Math.round(depthUsd - s.minDepthUsd).toLocaleString()}`,
+          reason: "The thinner order book holds less than the depth you require.",
+          action: "Choose a deeper market or lower the minimum depth."
+        });
+        for (const [req, ids] of Object.entries(REQUIREMENT_PARAMS)) for (const p of params) if (ids.includes(p.id)) p.mandatory = s.requirements[req] === "mandatory";
+        const v = verdictOf(params, `$${ev.selected.netProfitUsd.toFixed(2)} (${ev.selected.netRoiPct.toFixed(2)}%)`);
+        const sel = ev.selected;
+        const slip = Math.max(sel.buySlippagePct, sel.sellSlippagePct), impact = Math.max(sel.buyImpactPct, sel.sellImpactPct);
+        o.verdict = v.verdict;
+        o.netProfitUsd = sel.netProfitUsd;
+        o.netRoiPct = sel.netRoiPct;
+        o.grossSpreadPct = sel.grossSpreadPct;
+        o.executableSpreadPct = sel.executableSpreadPct;
+        o.breakEvenSpreadPct = sel.breakEvenSpreadPct;
+        o.buyPrice = sel.avgBuy || null;
+        o.sellPrice = sel.avgSell || null;
+        o.maxProfitableUsd = ev.sizes.maxProfitableUsd;
+        o.optimalUsd = ev.sizes.optimalUsd;
+        o.recommendedUsd = ev.sizes.recommendedUsd;
+        o.availableUsd = depthUsd;
+        o.depthUsd = depthUsd;
+        o.fillPct = sel.fillPct;
+        o.slippagePct = slip;
+        o.impactPct = impact;
+        o.volumeUsd = (() => {
+          const a = vol(c.buy), b = vol(c.sell);
+          return a != null && b != null ? Math.min(a, b) : null;
+        })();
+        o.quoteAgeSec = bb?.ageSec != null && sb?.ageSec != null ? Math.max(bb.ageSec, sb.ageSec) : null;
+        o.passed = params.filter((p) => p.status === "PASS").map((p) => p.name);
+        o.failed = params.filter((p) => p.status === "FAIL" || p.status === "UNKNOWN" && p.mandatory);
+        o.warnings = params.filter((p) => p.status === "WARNING" || !p.mandatory && (p.status === "FAIL" || p.status === "UNKNOWN"));
+        o.reasons = v.verdict === "FAVOURABLE" ? [] : [v.verdictReason, ...ev.whyFailed];
+        o.suggestions = [...new Set([...o.failed, ...o.warnings].map((p) => p.action).filter(Boolean))].slice(0, 6);
+        if (ev.alternative) o.suggestions.unshift(`Try $${ev.alternative.investmentUsd.toLocaleString()}: ${ev.alternative.why}`);
+        const health = (e) => e && e.ok ? e.errors : 99;
+        const rankable = v.verdict === "FAVOURABLE" || v.verdict === "CONDITIONAL";
+        o.quality = qualityScore({ netProfitUsd: sel.netProfitUsd, netRoiPct: sel.netRoiPct, fillPct: sel.fillPct, depthUsd, capitalUsd: s.capitalUsd, slippagePct: slip, maxSlippagePct: s.maxSlippagePct, quoteAgeSec: o.quoteAgeSec, maxQuoteAgeSec: s.maxQuoteAgeSec, volumeUsd: o.volumeUsd, volatilityPct: rb == null && rs == null ? null : Math.max(rb ?? 0, rs ?? 0), exchangesHealthy: Boolean(bm?.ok && sm?.ok), exchangeErrors: Math.min(4, Math.max(health(bm) === 99 ? 0 : health(bm), health(sm) === 99 ? 0 : health(sm))) }, rankable);
+        o.expirationReason = null;
+        const to = v.verdict === "FAVOURABLE" ? "QUALIFIED" : v.verdict === "CONDITIONAL" ? "CONDITIONAL" : "REJECTED";
+        this.store.transition(o, to, v.verdictReason);
+      }
+      quoteUsdFromIndex(quote) {
+        return this.lastQuotes.get(quote) ?? 0;
+      }
+      makeOverview(snap, meta, candidates, lat, requests) {
+        const all = this.store.all();
+        const count = (st) => all.filter((o) => o.state === st).length;
+        const ex = snap.exchanges.filter((e) => e.enabled).map((e) => ({ id: e.id, name: e.name, status: e.ok ? "connected" : "error", restLatencyMs: e.pingMs, lastOkAt: e.lastOkAt, error: e.error, pairs: 0 }));
+        const pings = ex.map((e) => e.restLatencyMs).filter((x) => x != null);
+        return {
+          mode: "REST polling",
+          websocket: { active: false, note: "Native exchange WebSocket feeds are not connected on this host. Figures below are measured REST polling times, not WebSocket latency." },
+          exchanges: ex,
+          connected: ex.filter((e) => e.status === "connected").length,
+          failing: ex.filter((e) => e.status === "error").length,
+          pairsMonitored: this.index.pairsMonitored,
+          crossListedPairs: this.index.crossListed,
+          candidates,
+          detected: all.length,
+          qualified: count("QUALIFIED"),
+          conditional: count("CONDITIONAL"),
+          rejected: count("REJECTED"),
+          expired: count("EXPIRED") + count("UNAVAILABLE"),
+          latency: { marketDataMs: pings.length ? Math.round(pings.reduce((a, b) => a + b, 0) / pings.length) : null, detectionMs: lat.detectionMs, evaluationMs: lat.evaluationMs, endToEndMs: lat.endToEndMs, marketDataAgeSec: Math.max(0, Math.round((this.now() - snap.fetchedAt) / 100) / 10) },
+          apiRequests: { lastScan: requests, total: this.source.requestCount() },
+          lastSyncAt: snap.fetchedAt ? new Date(snap.fetchedAt).toISOString() : null,
+          scans: this.scans
+        };
+      }
+      view(sort = "quality", filter) {
+        let list2 = this.store.all();
+        if (filter?.state) list2 = list2.filter((o) => o.state === filter.state);
+        return { overview: this.lastOverview, opportunities: sortOpps(list2, sort) };
+      }
+      get(id) {
+        return this.store.get(id);
+      }
+    };
+  }
+});
+
+// apps/api/src/services/screener/ws-primitives.ts
+var RateLimiter;
+var init_ws_primitives = __esm({
+  "apps/api/src/services/screener/ws-primitives.ts"() {
+    RateLimiter = class {
+      constructor(perSec, burst, now = Date.now) {
+        this.perSec = perSec;
+        this.burst = burst;
+        this.now = now;
+        this.tokens = burst;
+        this.last = now();
+      }
+      tryTake(n = 1) {
+        const t = this.now();
+        this.tokens = Math.min(this.burst, this.tokens + (t - this.last) / 1e3 * this.perSec);
+        this.last = t;
+        if (this.tokens >= n) {
+          this.tokens -= n;
+          return true;
+        }
+        return false;
+      }
+    };
+  }
+});
+
+// apps/api/src/services/screener/source.ts
+var BOOK_TTL_MS, MAX_CONCURRENT, CURRENCIES_TTL_MS, CcxtSource;
+var init_source = __esm({
+  "apps/api/src/services/screener/source.ts"() {
+    init_crypto_arbitrage_service();
+    init_service();
+    init_ws_primitives();
+    BOOK_TTL_MS = 3e3;
+    MAX_CONCURRENT = 6;
+    CURRENCIES_TTL_MS = 10 * 6e4;
+    CcxtSource = class {
+      constructor() {
+        this.books = /* @__PURE__ */ new Map();
+        this.limiters = /* @__PURE__ */ new Map();
+        this.errors = /* @__PURE__ */ new Map();
+        this.requests = 0;
+        this.active = 0;
+        this.waiters = [];
+        this.currencies = /* @__PURE__ */ new Map();
+        this.rulesCache = /* @__PURE__ */ new Map();
+        this.primed = /* @__PURE__ */ new Set();
+      }
+      requestCount() {
+        return this.requests;
+      }
+      async snapshot() {
+        const snap = await getMarketSnapshot();
+        const now = Date.now();
+        const quotes = [];
+        for (const t of snap.tickers) for (const [symbol, v] of Object.entries(t.tickers)) quotes.push({ exchange: t.id, symbol, bid: v.bid, ask: v.ask, quoteVolume: v.quoteVolume, high: v.high, low: v.low, last: v.last, ts: v.timestamp });
+        const synced = new Set(snap.tickers.map((t) => t.id));
+        await Promise.all(snap.tickers.filter((t) => !this.primed.has(t.id)).map(async (t) => {
+          this.primed.add(t.id);
+          await this.primeRules(t.id, Object.keys(t.tickers));
+        }));
+        const exchanges = snap.exchanges.map((e) => ({
+          id: e.id,
+          name: e.name,
+          enabled: e.enabled,
+          ok: e.enabled && synced.has(e.id) && e.status !== "error" && Boolean(e.lastSyncAt),
+          // never "connected" just because a default says so
+          pingMs: e.lastPingMs,
+          lastOkAt: e.lastSyncAt ? Date.parse(e.lastSyncAt) : null,
+          error: e.error,
+          takerFeePct: Number.isFinite(e.takerFeePercent) ? e.takerFeePercent : null,
+          withdrawalFeeUsd: e.withdrawalFeeUsd,
+          errors: (this.errors.get(e.id) || []).filter((x) => now - x < 5 * 6e4).length
+        }));
+        return { quotes, exchanges, fetchedAt: snap.fetchedAt, requests: this.requests };
+      }
+      async slot(fn) {
+        if (this.active >= MAX_CONCURRENT) await new Promise((r) => this.waiters.push(r));
+        this.active++;
+        try {
+          return await fn();
+        } finally {
+          this.active--;
+          this.waiters.shift()?.();
+        }
+      }
+      async book(exchange, symbol) {
+        const k = `${exchange}|${symbol}`;
+        const hit = this.books.get(k);
+        const now = Date.now();
+        if (hit?.p) return hit.p;
+        if (hit && now - hit.at < BOOK_TTL_MS) return hit.read;
+        const lim = this.limiters.get(exchange) || this.limiters.set(exchange, new RateLimiter(8, 8)).get(exchange);
+        if (!lim.tryTake()) return hit?.read && now - hit.at < BOOK_TTL_MS * 3 ? hit.read : null;
+        const p = this.slot(async () => {
+          const started = Date.now();
+          try {
+            const client = await getClient(exchange);
+            if (!client) return null;
+            this.requests++;
+            const b = await Promise.race([client.fetchOrderBook(symbol, 100), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 6e3))]);
+            const done = Date.now();
+            const ts = typeof b?.timestamp === "number" ? b.timestamp : null;
+            const read = { asks: b.asks || [], bids: b.bids || [], ageSec: ts ? Math.max(0, (done - ts) / 1e3) : (done - started) / 1e3 };
+            this.books.set(k, { at: done, read });
+            return read;
+          } catch {
+            const arr = this.errors.get(exchange) || [];
+            arr.push(Date.now());
+            this.errors.set(exchange, arr.slice(-50));
+            this.books.set(k, { at: Date.now(), read: null });
+            return null;
+          }
+        });
+        this.books.set(k, { at: now, read: hit?.read ?? null, p });
+        const r = await p;
+        if (this.books.size > 3e3) {
+          for (const [key3, v] of this.books) if (now - v.at > 6e4) this.books.delete(key3);
+        }
+        return r;
+      }
+      rules(exchange, symbol) {
+        return this.rulesCache.get(`${exchange}|${symbol}`) ?? null;
+      }
+      /** Reads market limits from the markets ccxt already loaded; called once per exchange after sync. */
+      async primeRules(exchange, symbols) {
+        const client = await getClient(exchange);
+        for (const s of symbols) {
+          const m = client?.markets?.[s];
+          if (!m) continue;
+          this.rulesCache.set(`${exchange}|${s}`, { minQuote: m.limits?.cost?.min > 0 ? Number(m.limits.cost.min) : 0, minBase: m.limits?.amount?.min > 0 ? Number(m.limits.amount.min) : 0, active: m.active === false ? false : m.spot === false ? false : true });
+        }
+      }
+      async transferOpen(buyEx, sellEx, base) {
+        const get = async (ex) => {
+          const c = this.currencies.get(ex);
+          if (c && Date.now() - c.at < CURRENCIES_TTL_MS) return c.data;
+          try {
+            const client = await getClient(ex);
+            this.requests++;
+            const data = await Promise.race([client?.fetchCurrencies?.() ?? Promise.resolve(null), new Promise((r) => setTimeout(() => r(null), 5e3))]);
+            this.currencies.set(ex, { at: Date.now(), data });
+            return data;
+          } catch {
+            this.currencies.set(ex, { at: Date.now(), data: null });
+            return null;
+          }
+        };
+        const [a, b] = await Promise.all([get(buyEx), get(sellEx)]);
+        const w = walletOpen({ currencies: a }, base, "withdraw"), d = walletOpen({ currencies: b }, base, "deposit");
+        return w == null || d == null ? null : w && d;
+      }
+    };
+  }
+});
+
+// apps/api/src/services/screener/registry.ts
+async function getScreener(rawSettings, sort, state) {
+  const settings = cleanSettings(rawSettings);
+  const k = JSON.stringify(settings);
+  let e = engines.get(k);
+  if (!e) {
+    if (engines.size >= 20) {
+      let oldest = null, t = Infinity;
+      for (const [key4, v] of engines) if (v.used < t) {
+        t = v.used;
+        oldest = key4;
+      }
+      if (oldest) engines.delete(oldest);
+    }
+    e = { engine: new ScreenerEngine(source), used: 0 };
+    engines.set(k, e);
+  }
+  e.used = Date.now();
+  await e.engine.refresh(settings);
+  const key3 = SORTS.includes(sort) ? sort : "quality";
+  return { ...e.engine.view(key3, { state }), settings, sort: key3 };
+}
+var source, engines, SORTS;
+var init_registry = __esm({
+  "apps/api/src/services/screener/registry.ts"() {
+    init_engine3();
+    init_source();
+    source = new CcxtSource();
+    engines = /* @__PURE__ */ new Map();
+    SORTS = ["netProfit", "netRoi", "quality", "liquidity", "slippage", "newest"];
+  }
+});
+
 // apps/api/src/services/assistant-service.ts
 function needsHuman(text) {
   return NEEDS_HUMAN.test(text);
@@ -3881,11 +4604,11 @@ async function askAssistant(rawTurns) {
     return faqAnswer(last.content);
   }
 }
-async function askGemini(key2, turns) {
+async function askGemini(key3, turns) {
   const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
-    headers: { "x-goog-api-key": key2, "content-type": "application/json" },
+    headers: { "x-goog-api-key": key3, "content-type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
@@ -3898,10 +4621,10 @@ async function askGemini(key2, turns) {
   const parts = data?.candidates?.[0]?.content?.parts;
   return (Array.isArray(parts) ? parts.map((p) => p?.text || "").join("\n") : "").trim();
 }
-async function askClaude(key2, turns) {
+async function askClaude(key3, turns) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": key2, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: { "x-api-key": key3, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5", max_tokens: 400, system: SYSTEM, messages: turns }),
     signal: AbortSignal.timeout(12e3)
   });
@@ -3963,13 +4686,13 @@ function supportConfigured() {
   return isDbEnabled() || Boolean(process.env.RESEND_API_KEY && process.env.SUPPORT_EMAIL);
 }
 async function sendEmail(t) {
-  const key2 = process.env.RESEND_API_KEY;
+  const key3 = process.env.RESEND_API_KEY;
   const to = process.env.SUPPORT_EMAIL;
-  if (!key2 || !to) return false;
+  if (!key3 || !to) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key2}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key3}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: process.env.SUPPORT_FROM || "Arbitrage Finder Support <onboarding@resend.dev>",
         to: [to],
@@ -4632,12 +5355,12 @@ var init_auth_service = __esm({
 
 // apps/api/src/services/mail-service.ts
 async function sendResetEmail(to, link, minutes) {
-  const key2 = process.env.RESEND_API_KEY;
-  if (!key2) return false;
+  const key3 = process.env.RESEND_API_KEY;
+  if (!key3) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key2}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key3}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: process.env.MAIL_FROM || process.env.SUPPORT_FROM || "Arbitrage Finder <onboarding@resend.dev>",
         to: [to],
@@ -5528,8 +6251,8 @@ function getAirdropById(id, userId) {
   };
 }
 function toggleTrackAirdrop(userId, airdropId, status, notes) {
-  const key2 = `${userId}::${airdropId}`;
-  const existing = userAirdropTrackingStore.get(key2);
+  const key3 = `${userId}::${airdropId}`;
+  const existing = userAirdropTrackingStore.get(key3);
   const updated = {
     id: existing?.id || `track-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
     userId,
@@ -5542,20 +6265,20 @@ function toggleTrackAirdrop(userId, airdropId, status, notes) {
     createdAt: existing?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  userAirdropTrackingStore.set(key2, updated);
+  userAirdropTrackingStore.set(key3, updated);
   return updated;
 }
 function removeTrackedAirdrop(userId, airdropId) {
-  const key2 = `${userId}::${airdropId}`;
-  return userAirdropTrackingStore.delete(key2);
+  const key3 = `${userId}::${airdropId}`;
+  return userAirdropTrackingStore.delete(key3);
 }
 function toggleAirdropTask(userId, airdropId, taskId) {
   const airdrop = allAirdrops().find((a) => a.id === airdropId);
   if (!airdrop) {
     throw new Error("Airdrop not found");
   }
-  const key2 = `${userId}::${airdropId}`;
-  let tracking = userAirdropTrackingStore.get(key2);
+  const key3 = `${userId}::${airdropId}`;
+  let tracking = userAirdropTrackingStore.get(key3);
   if (!tracking) {
     tracking = {
       id: `track-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -5588,7 +6311,7 @@ function toggleAirdropTask(userId, airdropId, taskId) {
     completedTaskIds,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  userAirdropTrackingStore.set(key2, updatedTracking);
+  userAirdropTrackingStore.set(key3, updatedTracking);
   return {
     userTracking: updatedTracking,
     isCompleted: !isAlreadyDone,
@@ -5596,8 +6319,8 @@ function toggleAirdropTask(userId, airdropId, taskId) {
   };
 }
 function recordClaimedReward(userId, airdropId, reward) {
-  const key2 = `${userId}::${airdropId}`;
-  let tracking = userAirdropTrackingStore.get(key2);
+  const key3 = `${userId}::${airdropId}`;
+  let tracking = userAirdropTrackingStore.get(key3);
   if (!tracking) {
     tracking = {
       id: `track-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -5615,14 +6338,14 @@ function recordClaimedReward(userId, airdropId, reward) {
     claimedReward: reward,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  userAirdropTrackingStore.set(key2, updated);
+  userAirdropTrackingStore.set(key3, updated);
   return updated;
 }
 function getUserAirdropPortfolio(userId) {
   ensureDemoUserData(userId);
   const userTracks = [];
-  for (const [key2, value] of userAirdropTrackingStore.entries()) {
-    if (key2.startsWith(`${userId}::`)) {
+  for (const [key3, value] of userAirdropTrackingStore.entries()) {
+    if (key3.startsWith(`${userId}::`)) {
       userTracks.push(value);
     }
   }
@@ -6409,15 +7132,15 @@ var init_airdrop_service = __esm({
       kind: "airdrops",
       exportState(userId) {
         const rows = [];
-        for (const [key2, value] of userAirdropTrackingStore) if (key2.startsWith(trackingPrefix(userId))) rows.push(value);
+        for (const [key3, value] of userAirdropTrackingStore) if (key3.startsWith(trackingPrefix(userId))) rows.push(value);
         return rows.length ? rows : void 0;
       },
       importState(userId, data) {
-        for (const key2 of Array.from(userAirdropTrackingStore.keys())) if (key2.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key2);
+        for (const key3 of Array.from(userAirdropTrackingStore.keys())) if (key3.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key3);
         for (const row of data) userAirdropTrackingStore.set(`${userId}::${row.airdropId}`, row);
       },
       clearState(userId) {
-        for (const key2 of Array.from(userAirdropTrackingStore.keys())) if (key2.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key2);
+        for (const key3 of Array.from(userAirdropTrackingStore.keys())) if (key3.startsWith(trackingPrefix(userId))) userAirdropTrackingStore.delete(key3);
       }
     });
   }
@@ -6869,10 +7592,10 @@ async function scanDexOpportunitiesWith(fetchJson2, cexRefs, now = Date.now()) {
       for (const p of found) {
         if (p.baseToken?.symbol?.toUpperCase() !== ref.symbol || !p.baseToken.address) continue;
         if (!usablePool(p, ref.symbol, p.baseToken.address.toLowerCase(), ref.mid, now)) continue;
-        const key2 = `${p.chainId}:${p.baseToken.address.toLowerCase()}`;
-        const g = groups.get(key2) ?? { chain: p.chainId, address: p.baseToken.address, liq: 0 };
+        const key3 = `${p.chainId}:${p.baseToken.address.toLowerCase()}`;
+        const g = groups.get(key3) ?? { chain: p.chainId, address: p.baseToken.address, liq: 0 };
         g.liq += num2(p.liquidity?.usd);
-        groups.set(key2, g);
+        groups.set(key3, g);
       }
       const chosen = Array.from(groups.values()).sort((a, b) => b.liq - a.liq).slice(0, MAX_CHAINS_PER_SYMBOL);
       const lists = await Promise.all(
@@ -7196,8 +7919,8 @@ async function coingeckoTop() {
     );
     const bySymbol = /* @__PURE__ */ new Map();
     for (const r of rows) {
-      const key2 = r.symbol.toUpperCase();
-      if (!bySymbol.has(key2)) bySymbol.set(key2, r);
+      const key3 = r.symbol.toUpperCase();
+      if (!bySymbol.has(key3)) bySymbol.set(key3, r);
     }
     cgTop = { at: Date.now(), bySymbol };
   } catch {
@@ -7432,18 +8155,18 @@ function createFailureRateLimiter(opts) {
   };
   return function limiter(req, res, next) {
     if (failures.size > 5e3) sweep();
-    const key2 = req.ip || req.socket?.remoteAddress || "unknown";
+    const key3 = req.ip || req.socket?.remoteAddress || "unknown";
     const t = now();
-    const entry = failures.get(key2);
+    const entry = failures.get(key3);
     if (entry && entry.resetAt > t && entry.count >= maxFailures) {
       res.setHeader("Retry-After", String(Math.ceil((entry.resetAt - t) / 1e3)));
       return res.status(429).json({ error: "Too many failed attempts. Please wait a few minutes and try again." });
     }
     res.on("finish", () => {
       if (res.statusCode < 400 || res.statusCode === 429) return;
-      const current = failures.get(key2);
+      const current = failures.get(key3);
       const ts = now();
-      if (!current || current.resetAt <= ts) failures.set(key2, { count: 1, resetAt: ts + windowMs });
+      if (!current || current.resetAt <= ts) failures.set(key3, { count: 1, resetAt: ts + windowMs });
       else current.count += 1;
     });
     next();
@@ -7658,15 +8381,15 @@ function loadReferralLinks() {
     return {};
   }
 }
-function assistantAllowed(key2) {
+function assistantAllowed(key3) {
   const now = Date.now();
-  const recent = (assistantHits.get(key2) || []).filter((t) => now - t < 10 * 6e4);
+  const recent = (assistantHits.get(key3) || []).filter((t) => now - t < 10 * 6e4);
   if (recent.length >= 20) {
-    assistantHits.set(key2, recent);
+    assistantHits.set(key3, recent);
     return false;
   }
   recent.push(now);
-  assistantHits.set(key2, recent);
+  assistantHits.set(key3, recent);
   if (assistantHits.size > 5e3) {
     for (const [k, v] of assistantHits) if (!v.some((t) => now - t < 10 * 6e4)) assistantHits.delete(k);
   }
@@ -7749,7 +8472,7 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, assistantHits, fastHits, fastUid, fastMode, evalLimiter, fillCheckLimiter, dbFunctionError, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, assistantHits, fastHits, fastUid, fastMode, screenerHits, evalLimiter, fillCheckLimiter, dbFunctionError, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -7762,6 +8485,7 @@ var init_server = __esm({
     init_state_machine();
     init_fill_check_service();
     init_service();
+    init_registry();
     init_assistant_service();
     init_support_service();
     init_pricing();
@@ -8404,6 +9128,23 @@ ${transcript}`.slice(0, 3900),
         res.json(await getEngine().emergencyStop(fastUid(req), req.body?.stopped !== false));
       } catch (e) {
         fastError(res, e);
+      }
+    }));
+    screenerHits = /* @__PURE__ */ new Map();
+    app.post("/api/screener/view", authMiddleware, wrap(async (req, res) => {
+      const user = req.user;
+      const now = Date.now();
+      const recent = (screenerHits.get(user.id) || []).filter((t) => now - t < 6e4);
+      if (recent.length >= 40) return res.status(429).json({ error: "Too many screener requests. Updates continue automatically; wait a few seconds." });
+      recent.push(now);
+      screenerHits.set(user.id, recent);
+      try {
+        const out = await getScreener(req.body?.settings, req.body?.sort, typeof req.body?.state === "string" ? req.body.state : void 0);
+        const paid = user.role === "admin" || user.subscription?.status === "active" && user.subscription.tier !== "free";
+        const limit = paid ? 200 : 3;
+        res.json({ ...out, opportunities: out.opportunities.slice(0, limit), total: out.opportunities.length, limited: !paid && out.opportunities.length > limit, settings: out.settings });
+      } catch (err) {
+        res.status(502).json({ error: err?.message || "The screener could not read the markets right now." });
       }
     }));
     evalLimiter = /* @__PURE__ */ new Map();

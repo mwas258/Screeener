@@ -10,6 +10,7 @@ import AuthPage, { AuthenticatedPayload } from './components/AuthPage';
 import { ResetPage, AdminResetLink } from './components/PasswordReset';
 import AssistantBubble from './components/AssistantBubble';
 import TriangularView from './components/TriangularView';
+import ScreenerLive from './components/ScreenerLive';
 import DexView from './components/DexView';
 import ExchangeLinksModal from './components/ExchangeLinksModal';
 import {
@@ -145,7 +146,7 @@ export default function App() {
   const [selectedPair, setSelectedPair] = useState<string>('All Pairs');
   const [discoveredPairs, setDiscoveredPairs] = useState<string[]>([]);
   const [venueTab, setVenueTab] = useState<'all' | 'cex' | 'dex'>('all');
-  const [scanMode, setScanMode] = useState<'cross' | 'triangular'>('cross');
+  const [scanMode, setScanMode] = useState<'live' | 'cross' | 'triangular'>('live');
   const [showExchangeLinks, setShowExchangeLinks] = useState(false);
   const [dexCount, setDexCount] = useState<number | null>(null);
   // Scanner filters (client-side, remembered on this device)
@@ -885,6 +886,24 @@ export default function App() {
             )}
 
             {/* ----------------- TAB: SCANNER ----------------- */}
+            {activeTab === 'scanner' && scanMode === 'live' && (
+              <ScreenerLive
+                token={token}
+                isPaid={userProfile?.subscription?.status === 'active' && userProfile?.subscription?.tier !== 'free'}
+                isAdmin={userProfile?.role === 'admin'}
+                onUpgrade={() => setIsSubscriptionModalOpen(true)}
+                onUnauthorized={handleSignOut}
+                onFast={(pair: string, buy: string, sell: string, amount: number) => openInFast(pair, buy, sell, amount)}
+                modeSwitch={
+                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-3 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
+                    {([['live', 'Live engine'], ['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                      <button key={key} role="tab" aria-selected={scanMode === key} onClick={() => setScanMode(key)}
+                        className={`py-2 rounded-xl font-bold transition-all ${scanMode === key ? 'bg-[color:var(--color-gold)] text-[color:var(--color-on-gold)] shadow-md shadow-[color:var(--color-gold)]/20' : 'text-[color:var(--color-secondary-text)] hover:text-[color:var(--color-primary-text)]'}`}>{label}</button>
+                    ))}
+                  </div>
+                }
+              />
+            )}
             {activeTab === 'scanner' && scanMode === 'triangular' && (
               <TriangularView
                 token={token}
@@ -893,8 +912,8 @@ export default function App() {
                 onUnauthorized={handleSignOut}
                 onOpenExchangeLinks={() => setShowExchangeLinks(true)}
                 modeSwitch={
-                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
-                  {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                  <div role="tablist" aria-label="Scan type" className="grid grid-cols-3 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
+                  {([['live', 'Live engine'], ['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
                     <button
                       key={key}
                       role="tab"
@@ -913,8 +932,8 @@ export default function App() {
             )}
             {activeTab === 'scanner' && scanMode === 'cross' && (
               <div className="space-y-3.5">
-                <div role="tablist" aria-label="Scan type" className="grid grid-cols-2 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
-                  {([['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
+                <div role="tablist" aria-label="Scan type" className="grid grid-cols-3 gap-1 bg-[color:var(--color-secondary-bg)] border border-[color:var(--color-border)] rounded-2xl p-1 text-xs">
+                  {([['live', 'Live engine'], ['cross', 'Cross-exchange'], ['triangular', 'Triangular']] as const).map(([key, label]) => (
                     <button
                       key={key}
                       role="tab"
