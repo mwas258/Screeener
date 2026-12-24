@@ -312,6 +312,20 @@ export function searchSizes(sim: SimInputs, cfg: EvalConfig, capitalUsd: number)
   return { pts, optimal, maxProfitable, beMin, beMax, hi };
 }
 
+
+/** Final verdict from the parameter list. Shared by the evaluator and the Screener (which can mark some parameters preferred). */
+export function verdictOf(params: Param[], profitText = ''): { verdict: Verdict; verdictReason: string; failedMand: Param[]; unknownMand: Param[]; attention: Param[] } {
+  const failedMand = params.filter((p) => p.mandatory && p.status === 'FAIL');
+  const unknownMand = params.filter((p) => p.mandatory && p.status === 'UNKNOWN');
+  const attention = params.filter((p) => !(p.mandatory && (p.status === 'FAIL' || p.status === 'UNKNOWN')) && p.status !== 'PASS');
+  let verdict: Verdict, verdictReason: string;
+  if (failedMand.length) { verdict = 'NOT FAVOURABLE'; verdictReason = `Mandatory condition failed: ${failedMand.map((p) => p.name).join(', ')}.`; }
+  else if (unknownMand.length) { verdict = 'INSUFFICIENT DATA'; verdictReason = `Cannot be established reliably: ${unknownMand.map((p) => p.name).join(', ')}.`; }
+  else if (attention.length) { verdict = 'CONDITIONAL'; verdictReason = `Profitable after all costs, but needs attention: ${attention.map((p) => p.name).join(', ')}.`; }
+  else { verdict = 'FAVOURABLE'; verdictReason = `All mandatory conditions pass and expected net profit is ${profitText}.`; }
+  return { verdict, verdictReason, failedMand, unknownMand, attention };
+}
+
 export function evaluate(input: EvalInput, _depth = 0): Evaluation {
   const { config: cfg, assumptions, sim, buyKnown, sellKnown } = resolve(input);
   const capital = input.capitalUsd;
@@ -442,14 +456,7 @@ export function evaluate(input: EvalInput, _depth = 0): Evaluation {
     difference: capital > limit ? usd(capital - limit) : '—', reason: 'The size is outside your configured capital limit.', action: 'Choose a size inside your limit.' });
 
   // ---- verdict
-  const failedMand = params.filter((p) => p.mandatory && p.status === 'FAIL');
-  const unknownMand = params.filter((p) => p.mandatory && p.status === 'UNKNOWN');
-  const attention = params.filter((p) => !(p.mandatory && (p.status === 'FAIL' || p.status === 'UNKNOWN')) && p.status !== 'PASS');
-  let verdict: Verdict, verdictReason: string;
-  if (failedMand.length) { verdict = 'NOT FAVOURABLE'; verdictReason = `Mandatory condition failed: ${failedMand.map((p) => p.name).join(', ')}.`; }
-  else if (unknownMand.length) { verdict = 'INSUFFICIENT DATA'; verdictReason = `Cannot be established reliably: ${unknownMand.map((p) => p.name).join(', ')}.`; }
-  else if (attention.length) { verdict = 'CONDITIONAL'; verdictReason = `Profitable after all costs, but needs attention: ${attention.map((p) => p.name).join(', ')}.`; }
-  else { verdict = 'FAVOURABLE'; verdictReason = `All mandatory conditions pass and expected net profit is ${usd(s.netProfitUsd)} (${pct(s.netRoiPct, 2)}).`; }
+  const { verdict, verdictReason, failedMand, unknownMand } = verdictOf(params, `${usd(s.netProfitUsd)} (${pct(s.netRoiPct, 2)})`);
 
   const failed = params.filter((p) => p.status === 'FAIL' || p.status === 'WARNING');
 

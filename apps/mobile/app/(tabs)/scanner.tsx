@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/services/api';
 import { openInCalculator } from '../../src/navigation';
 import { adLevelFor, AD_EVERY_N } from '../../../../packages/shared/src/pricing';
+import ScreenerLive from '../../src/components/ScreenerLive';
 
 const CRYPTO_PAIRS = [
   { id: 'all', label: 'All Pairs' },
@@ -15,7 +16,7 @@ const CRYPTO_PAIRS = [
   { id: 'XRP/USDT', label: 'XRP/USDT' },
 ];
 
-export default function ScannerScreen() {
+function ClassicScanner() {
   const router = useRouter();
   const { data: meData } = useQuery({ queryKey: ['me'], queryFn: () => api.getMe() });
   const adLevel = adLevelFor(meData?.user?.subscription);
@@ -160,6 +161,23 @@ export default function ScannerScreen() {
           </View>
         )}
       </ScrollView>
+    </View>
+  );
+}
+
+export default function ScannerScreen() {
+  const [live, setLive] = useState(true);
+  const { data: meData } = useQuery({ queryKey: ['me'], queryFn: () => api.getMe() });
+  const user: any = meData?.user;
+  const paid = user?.subscription?.status === 'active' && user?.subscription?.tier !== 'free';
+  return (
+    <View className="flex-1 bg-slate-950">
+      <View className="flex-row gap-2 px-4 pt-3 pb-1 bg-slate-950">
+        {[[true, 'Live engine'], [false, 'Classic']].map(([v, l]) => (
+          <TouchableOpacity key={String(l)} onPress={() => setLive(v as boolean)} className={`flex-1 py-2 rounded-xl items-center border ${live === v ? 'bg-amber-400 border-transparent' : 'border-slate-700'}`}><Text className={`text-xs font-bold ${live === v ? 'text-black' : 'text-white'}`}>{l as string}</Text></TouchableOpacity>
+        ))}
+      </View>
+      {live ? <ScreenerLive isAdmin={user?.role === 'admin'} isPaid={Boolean(paid)} /> : <ClassicScanner />}
     </View>
   );
 }

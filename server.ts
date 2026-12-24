@@ -29,6 +29,7 @@ import { DEFAULT_SETTINGS as DEFAULT_FAST_SETTINGS } from './apps/api/src/servic
 import { InvalidTransitionError } from './apps/api/src/services/fast/state-machine.js';
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
 import { runEvaluation } from './apps/api/src/services/evaluation/service.js';
+import { getScreener } from './apps/api/src/services/screener/registry.js';
 import { askAssistant, cleanTurns } from './apps/api/src/services/assistant-service.js';
 import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
 import {
@@ -1048,6 +1049,24 @@ app.post('/api/fast/stop', fastGuard, wrap(async (req, res) => {
   try { res.json(await getEngine().emergencyStop(fastUid(req), req.body?.stopped !== false)); } catch (e) { fastError(res, e); }
 }));
 void fastStatusFlags;
+
+// Screener discovery engine: continuously updated, ranked opportunities (settings travel with the request; stateless server)
+const screenerHits = new Map<string, number[]>();
+app.post('/api/screener/view', authMiddleware, wrap(async (req, res) => {
+  const user: StoredUser = (req as any).user;
+  const now = Date.now();
+  const recent = (screenerHits.get(user.id) || []).filter(t => now - t < 60_000);
+  if (recent.length >= 40) return res.status(429).json({ error: 'Too many screener requests. Updates continue automatically; wait a few seconds.' });
+  recent.push(now); screenerHits.set(user.id, recent);
+  try {
+    const out = await getScreener(req.body?.settings, req.body?.sort, typeof req.body?.state === 'string' ? req.body.state : undefined);
+    const paid = user.role === 'admin' || (user.subscription?.status === 'active' && user.subscription.tier !== 'free');
+    const limit = paid ? 200 : 3; // free plan: the top three; plans are unchanged
+    res.json({ ...out, opportunities: out.opportunities.slice(0, limit), total: out.opportunities.length, limited: !paid && out.opportunities.length > limit, settings: out.settings });
+  } catch (err: any) {
+    res.status(502).json({ error: err?.message || 'The screener could not read the markets right now.' });
+  }
+}));
 
 // Intelligent Opportunity Evaluation Engine: one simulation, one set of numbers (public, read-only market data)
 const evalLimiter = new Map<string, number[]>();

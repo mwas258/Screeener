@@ -37,7 +37,7 @@ function rangePct(t: any): number | null {
   return hi > 0 && lo > 0 && last > 0 && hi >= lo ? ((hi - lo) / last) * 100 : null;
 }
 /** true = open, false = suspended, null = cannot tell. */
-function walletOpen(side: any, coin: string, dir: 'withdraw' | 'deposit'): boolean | null {
+export function walletOpen(side: any, coin: string, dir: 'withdraw' | 'deposit'): boolean | null {
   const c = side?.currencies?.[coin];
   if (!c) return null;
   const flag = dir === 'withdraw' ? c.withdraw : c.deposit;
