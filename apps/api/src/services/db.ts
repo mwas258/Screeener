@@ -59,7 +59,7 @@ async function failure(res: Response): Promise<DbError> {
     res.status === 401 || res.status === 403
       ? ' (check SUPABASE_SERVICE_ROLE_KEY: it must be the service_role key, not the anon key)'
       : body?.code === '42P01' || body?.code === 'PGRST205'
-      ? ' (tables are missing: run the SQL files in supabase/migrations, in order, in the SQL editor)'
+      ? ' (tables are missing: paste supabase/setup-all.sql from the GitHub repo into the Supabase SQL editor and Run it)'
       : '';
   return new DbError(`Database error ${res.status}: ${body?.message || res.statusText}${hint}`, res.status, body?.code);
 }
