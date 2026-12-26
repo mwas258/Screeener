@@ -31,3 +31,9 @@ API: `POST /api/screener/view` (signed-in; free plan sees the top 3). UI: web `S
 - Fees are the exchanges' published base taker rates (not your VIP tier). Transfer wallet status is best effort; unknown blocks qualification.
 - Settings persist on the device, not in Supabase (no schema change). Opportunity history lives in server memory per instance and is lost on a cold start; it is not written to Supabase.
 - Not done in this stage: alert rules wired to the engine (Phase 12), triangular/DEX inside the engine (they keep their own screens), WS metrics such as uptime (primitives exist, no live socket to measure).
+
+## Opt-in live feed (Binance only) and engine-based alerts
+
+- `SCREENER_WS=true` (long-running host such as Docker/Render, Node 22+; ignored on Vercel) starts a Binance depth stream (`ws-binance.ts`) following Binance's documented snapshot + diff procedure. Books are served only while connected, synced, fresh (<2.5s) and not crossed; otherwise the engine silently uses REST. The overview reports "REST + WebSocket" only while a book is actually synced, with measured event latency. **Not verified against the live exchange from the build environment**; covered by payload-shape fixture tests. Other exchanges remain REST.
+- Alerts (`screener/alerts.ts`): a rule notifies only for a QUALIFIED/FAVOURABLE engine opportunity whose net ROI meets the rule's minimum. One notification per rule per opportunity lifecycle. Evaluated when the user opens notifications (no scheduler on serverless), so alerts are not push notifications.
+- Home shows the engine's verified opportunities; the raw feed is labelled "Raw spreads (before fees & depth)". Classic scanner no longer invents liquidity (unknown = 0).

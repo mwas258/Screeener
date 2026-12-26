@@ -11,6 +11,7 @@ import { ResetPage, AdminResetLink } from './components/PasswordReset';
 import AssistantBubble from './components/AssistantBubble';
 import TriangularView from './components/TriangularView';
 import ScreenerLive from './components/ScreenerLive';
+import VerifiedStrip from './components/VerifiedStrip';
 import DexView from './components/DexView';
 import ExchangeLinksModal from './components/ExchangeLinksModal';
 import {
@@ -713,6 +714,7 @@ export default function App() {
             {/* ----------------- TAB: HOME ----------------- */}
             {activeTab === 'home' && (
               <div className="space-y-4">
+                <VerifiedStrip token={token} onUnauthorized={handleSignOut} onOpen={() => { setScanMode('live'); setActiveTab('scanner'); }} />
                 {/* Quick Shortcuts */}
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -793,7 +795,7 @@ export default function App() {
                 {/* Live feed: every spread, scrolling */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-xs font-bold text-[color:var(--color-primary-text)] uppercase tracking-wider">Live Opportunities</span>
+                    <span className="text-xs font-bold text-[color:var(--color-primary-text)] uppercase tracking-wider">Raw spreads <span className="normal-case font-normal text-[color:var(--color-secondary-text)]">(before fees &amp; depth)</span></span>
                     <span className="text-[11px] text-[color:var(--color-secondary-text)] font-mono tabular-nums">
                       {Math.min(opportunities.length, homeVisible)} shown{totalFound > opportunities.length ? ` of ${totalFound}` : ''}
                     </span>

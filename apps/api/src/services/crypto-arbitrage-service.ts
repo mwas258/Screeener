@@ -731,9 +731,10 @@ async function fetchExchangeQuotes(exchangeId: string): Promise<CryptoExchangeQu
           pair,
           bidPrice: ticker.bid,
           askPrice: ticker.ask,
-          bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-          askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-          liquidityUsd: Number((((ticker.quoteVolume || 500000) * quoteUsd) * 0.05).toFixed(2)),
+          bidVolume: Number(ticker.bidVolume) > 0 ? ticker.bidVolume : 0, // 0 = unknown: never invent liquidity
+          askVolume: Number(ticker.askVolume) > 0 ? ticker.askVolume : 0,
+          // Rough indication only (5% of 24h volume). Without a volume the liquidity is unknown (0), not a made-up number.
+          liquidityUsd: Number(ticker.quoteVolume) > 0 ? Number((ticker.quoteVolume * quoteUsd * 0.05).toFixed(2)) : 0,
           takerFeePercent: exConfig.takerFeePercent,
           makerFeePercent: exConfig.makerFeePercent,
           lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString(),

@@ -182,9 +182,11 @@ async function fetchExchangeQuotes(exchangeId) {
           pair,
           bidPrice: ticker.bid,
           askPrice: ticker.ask,
-          bidVolume: ticker.bidVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-          askVolume: ticker.askVolume || (ticker.baseVolume ? ticker.baseVolume * 0.05 : 10),
-          liquidityUsd: Number(((ticker.quoteVolume || 5e5) * quoteUsd * 0.05).toFixed(2)),
+          bidVolume: Number(ticker.bidVolume) > 0 ? ticker.bidVolume : 0,
+          // 0 = unknown: never invent liquidity
+          askVolume: Number(ticker.askVolume) > 0 ? ticker.askVolume : 0,
+          // Rough indication only (5% of 24h volume). Without a volume the liquidity is unknown (0), not a made-up number.
+          liquidityUsd: Number(ticker.quoteVolume) > 0 ? Number((ticker.quoteVolume * quoteUsd * 0.05).toFixed(2)) : 0,
           takerFeePercent: exConfig.takerFeePercent,
           makerFeePercent: exConfig.makerFeePercent,
           lastUpdated: new Date(ticker.timestamp || Date.now()).toISOString()
@@ -4330,13 +4332,14 @@ var init_engine3 = __esm({
         return this.lastQuotes.get(quote) ?? 0;
       }
       makeOverview(snap, meta, candidates, lat, requests) {
+        const feed = this.source.feedStatus?.();
         const all = this.store.all();
         const count = (st) => all.filter((o) => o.state === st).length;
         const ex = snap.exchanges.filter((e) => e.enabled).map((e) => ({ id: e.id, name: e.name, status: e.ok ? "connected" : "error", restLatencyMs: e.pingMs, lastOkAt: e.lastOkAt, error: e.error, pairs: 0 }));
         const pings = ex.map((e) => e.restLatencyMs).filter((x) => x != null);
         return {
-          mode: "REST polling",
-          websocket: { active: false, note: "Native exchange WebSocket feeds are not connected on this host. Figures below are measured REST polling times, not WebSocket latency." },
+          mode: feed?.active ? "REST + WebSocket" : "REST polling",
+          websocket: feed?.active ? { active: true, note: `Live depth stream connected for ${feed.exchanges.join(", ")} (${feed.synced}/${feed.symbols} books synced, ${feed.medianLatencyMs != null ? `measured event latency ${feed.medianLatencyMs} ms` : "latency not yet measured"}, ${feed.reconnects} reconnects). All other exchanges use REST polling.`, exchanges: feed.exchanges, medianLatencyMs: feed.medianLatencyMs } : { active: false, note: "Native exchange WebSocket feeds are not connected on this host. Figures below are measured REST polling times, not WebSocket latency." },
           exchanges: ex,
           connected: ex.filter((e) => e.status === "connected").length,
           failing: ex.filter((e) => e.status === "error").length,
@@ -4367,9 +4370,148 @@ var init_engine3 = __esm({
 });
 
 // apps/api/src/services/screener/ws-primitives.ts
-var RateLimiter;
+var Backoff, OrderBookSync, ConnectionHealth, RateLimiter;
 var init_ws_primitives = __esm({
   "apps/api/src/services/screener/ws-primitives.ts"() {
+    Backoff = class {
+      constructor(baseMs = 500, maxMs = 3e4, rand = Math.random) {
+        this.baseMs = baseMs;
+        this.maxMs = maxMs;
+        this.rand = rand;
+        this.attempt = 0;
+      }
+      next() {
+        const ceil = Math.min(this.maxMs, this.baseMs * 2 ** this.attempt++);
+        return Math.floor(ceil / 2 + this.rand() * (ceil / 2));
+      }
+      reset() {
+        this.attempt = 0;
+      }
+    };
+    OrderBookSync = class {
+      constructor(maxBuffer = 1e3, now = Date.now) {
+        this.maxBuffer = maxBuffer;
+        this.now = now;
+        this.bids = /* @__PURE__ */ new Map();
+        this.asks = /* @__PURE__ */ new Map();
+        this.lastId = -1;
+        this.buffer = [];
+        this.synced = false;
+        this.gaps = 0;
+        this.duplicates = 0;
+        this.resyncs = 0;
+        this.exchangeTs = 0;
+        this.receivedAt = 0;
+      }
+      applySnapshot(lastUpdateId, bids, asks, ts = 0) {
+        this.bids.clear();
+        this.asks.clear();
+        for (const [p, a] of bids) if (a > 0) this.bids.set(p, a);
+        for (const [p, a] of asks) if (a > 0) this.asks.set(p, a);
+        this.lastId = lastUpdateId;
+        this.synced = true;
+        this.resyncs++;
+        this.exchangeTs = ts;
+        this.receivedAt = this.now();
+        const pending = this.buffer;
+        this.buffer = [];
+        for (const u of pending) {
+          const r = this.applyUpdate(u.first, u.last, u.bids, u.asks, u.ts);
+          if (r === "gap") break;
+        }
+      }
+      applyUpdate(first, last, bids, asks, ts = 0) {
+        if (!this.synced) {
+          if (this.buffer.length >= this.maxBuffer) {
+            this.buffer.shift();
+          }
+          this.buffer.push({ first, last, bids, asks, ts });
+          return "needs_snapshot";
+        }
+        if (last <= this.lastId) {
+          if (last === this.lastId) this.duplicates++;
+          return last === this.lastId ? "duplicate" : "stale";
+        }
+        if (first > this.lastId + 1) {
+          this.synced = false;
+          this.gaps++;
+          this.buffer = [{ first, last, bids, asks, ts }];
+          return "gap";
+        }
+        for (const [p, a] of bids) a > 0 ? this.bids.set(p, a) : this.bids.delete(p);
+        for (const [p, a] of asks) a > 0 ? this.asks.set(p, a) : this.asks.delete(p);
+        this.lastId = last;
+        this.exchangeTs = ts || this.exchangeTs;
+        this.receivedAt = this.now();
+        return "applied";
+      }
+      /** Connection lost: the book is no longer trustworthy until the next snapshot. */
+      markDisconnected() {
+        this.synced = false;
+        this.buffer = [];
+      }
+      /** Sorted top-of-book views, or null when not synced or crossed (bid >= ask means corrupt). */
+      top(depth = 100) {
+        if (!this.synced) return null;
+        const b = [...this.bids.entries()].sort((x, y) => y[0] - x[0]).slice(0, depth);
+        const a = [...this.asks.entries()].sort((x, y) => x[0] - y[0]).slice(0, depth);
+        if (!b.length || !a.length || b[0][0] >= a[0][0]) return null;
+        return { bids: b, asks: a };
+      }
+      get lastUpdateId() {
+        return this.lastId;
+      }
+    };
+    ConnectionHealth = class {
+      constructor(now = Date.now, staleAfterMs = 15e3) {
+        this.now = now;
+        this.staleAfterMs = staleAfterMs;
+        this.lastMsg = 0;
+        this.connectedAt = 0;
+        this.downMs = 0;
+        this.downSince = 0;
+        this.reconnects = 0;
+        this.lat = [];
+      }
+      onOpen() {
+        const t = this.now();
+        if (this.downSince) {
+          this.downMs += t - this.downSince;
+          this.downSince = 0;
+        }
+        this.connectedAt = t;
+        this.lastMsg = t;
+      }
+      onClose() {
+        this.downSince = this.now();
+        this.reconnects++;
+      }
+      /** exchangeTs = the exchange's event time (ms), when it provides one. */
+      onMessage(exchangeTs) {
+        const t = this.now();
+        this.lastMsg = t;
+        if (exchangeTs && exchangeTs > 0) {
+          this.lat.push(t - exchangeTs);
+          if (this.lat.length > 200) this.lat.shift();
+        }
+      }
+      get stale() {
+        return this.lastMsg === 0 || this.now() - this.lastMsg > this.staleAfterMs;
+      }
+      /** Median measured event latency (receive time - exchange event time), or null if none measured. */
+      get medianLatencyMs() {
+        if (!this.lat.length) return null;
+        const s = [...this.lat].sort((a, b) => a - b);
+        return s[Math.floor(s.length / 2)];
+      }
+      uptimePct() {
+        if (!this.connectedAt) return null;
+        const t = this.now();
+        const total = t - this.connectedAt + this.downMs;
+        const down = this.downMs + (this.downSince ? t - this.downSince : 0);
+        return total > 0 ? Math.max(0, 100 - down / total * 100) : null;
+      }
+    };
     RateLimiter = class {
       constructor(perSec, burst, now = Date.now) {
         this.perSec = perSec;
@@ -4393,7 +4535,7 @@ var init_ws_primitives = __esm({
 });
 
 // apps/api/src/services/screener/source.ts
-var BOOK_TTL_MS, MAX_CONCURRENT, CURRENCIES_TTL_MS, CcxtSource;
+var BOOK_TTL_MS, MAX_CONCURRENT, CURRENCIES_TTL_MS, CcxtSource, WsBackedSource;
 var init_source = __esm({
   "apps/api/src/services/screener/source.ts"() {
     init_crypto_arbitrage_service();
@@ -4519,10 +4661,188 @@ var init_source = __esm({
         return w == null || d == null ? null : w && d;
       }
     };
+    WsBackedSource = class extends CcxtSource {
+      constructor(feed) {
+        super();
+        this.feed = feed;
+      }
+      async book(exchange, symbol) {
+        if (exchange === "binance") {
+          this.feed.watch(symbol);
+          const b = this.feed.get(symbol);
+          if (b) return b;
+        }
+        return super.book(exchange, symbol);
+      }
+      feedStatus() {
+        const s = this.feed.status();
+        return { active: s.connected && s.synced > 0, exchanges: ["binance"], symbols: s.symbols, synced: s.synced, medianLatencyMs: s.medianLatencyMs, reconnects: s.reconnects };
+      }
+    };
+  }
+});
+
+// apps/api/src/services/screener/ws-binance.ts
+function createBinanceFeed() {
+  const WS = globalThis.WebSocket;
+  if (typeof WS !== "function") return null;
+  const makeWs = (url) => {
+    const w = new WS(url);
+    const h = { onopen: null, onmessage: null, onclose: null, onerror: null, close: () => w.close() };
+    w.onopen = () => h.onopen?.();
+    w.onmessage = (e) => h.onmessage?.(e);
+    w.onclose = () => h.onclose?.();
+    w.onerror = (e) => h.onerror?.(e);
+    return h;
+  };
+  const fetchSnapshot = async (symbol) => {
+    const r = await fetch(`https://api.binance.com/api/v3/depth?symbol=${symbol.replace("/", "")}&limit=1000`);
+    if (!r.ok) throw new Error(`snapshot ${r.status}`);
+    return r.json();
+  };
+  return new BinanceDepthFeed(makeWs, fetchSnapshot);
+}
+var toLevels, streamName, BinanceDepthFeed;
+var init_ws_binance = __esm({
+  "apps/api/src/services/screener/ws-binance.ts"() {
+    init_ws_primitives();
+    toLevels = (a) => (Array.isArray(a) ? a : []).map((x) => [Number(x[0]), Number(x[1])]).filter(([p, q]) => Number.isFinite(p) && Number.isFinite(q));
+    streamName = (symbol) => symbol.replace("/", "").toLowerCase() + "@depth@100ms";
+    BinanceDepthFeed = class {
+      constructor(makeWs, fetchSnapshot, opts = {}) {
+        this.makeWs = makeWs;
+        this.fetchSnapshot = fetchSnapshot;
+        this.opts = opts;
+        this.books = /* @__PURE__ */ new Map();
+        // key: stream symbol e.g. "BTC/USDT"
+        this.snapshotting = /* @__PURE__ */ new Set();
+        this.ws = null;
+        this.backoff = new Backoff(1e3, 3e4);
+        this.timer = null;
+        this.stopped = false;
+        this.connected = false;
+        this.health = new ConnectionHealth(opts.now ?? Date.now, 15e3);
+      }
+      get now() {
+        return this.opts.now ?? Date.now;
+      }
+      start() {
+        this.stopped = false;
+        this.connect();
+      }
+      stop() {
+        this.stopped = true;
+        if (this.timer) clearTimeout(this.timer);
+        this.ws?.close();
+        this.ws = null;
+        this.connected = false;
+      }
+      /** Ask for a symbol; returns false when over the symbol cap. Subscribes lazily. */
+      watch(symbol) {
+        if (this.books.has(symbol)) return true;
+        if (this.books.size >= (this.opts.maxSymbols ?? 40)) return false;
+        this.books.set(symbol, new OrderBookSync(1e3, this.now));
+        if (this.connected) this.reconnectSoon();
+        return true;
+      }
+      reconnectSoon() {
+        if (this.timer) return;
+        this.timer = setTimeout(() => {
+          this.timer = null;
+          this.ws?.close();
+          this.ws = null;
+          this.connect();
+        }, 500);
+      }
+      connect() {
+        if (this.stopped || !this.books.size) {
+          if (!this.stopped) this.timer = setTimeout(() => {
+            this.timer = null;
+            this.connect();
+          }, 1e3);
+          return;
+        }
+        const streams = [...this.books.keys()].map(streamName).join("/");
+        const ws = this.makeWs(`${this.opts.url ?? "wss://stream.binance.com:9443"}/stream?streams=${streams}`);
+        this.ws = ws;
+        ws.onopen = () => {
+          this.connected = true;
+          this.health.onOpen();
+          this.backoff.reset();
+          for (const s of this.books.keys()) void this.snapshot(s);
+        };
+        ws.onmessage = (e) => this.onMessage(String(e.data));
+        const lost = () => {
+          if (this.ws !== ws) return;
+          this.connected = false;
+          this.health.onClose();
+          this.ws = null;
+          for (const b of this.books.values()) b.markDisconnected();
+          if (!this.stopped) this.timer = setTimeout(() => {
+            this.timer = null;
+            this.connect();
+          }, this.backoff.next());
+        };
+        ws.onclose = lost;
+        ws.onerror = lost;
+      }
+      onMessage(raw) {
+        let m;
+        try {
+          m = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        const d = m?.data ?? m;
+        if (!d || d.e !== "depthUpdate" || typeof d.s !== "string") return;
+        const symbol = [...this.books.keys()].find((k) => k.replace("/", "") === d.s);
+        if (!symbol) return;
+        const book2 = this.books.get(symbol);
+        this.health.onMessage(Number(d.E));
+        const r = book2.applyUpdate(Number(d.U), Number(d.u), toLevels(d.b), toLevels(d.a), Number(d.E));
+        if (r === "gap" || r === "needs_snapshot" && !this.snapshotting.has(symbol) && !book2.synced) void this.snapshot(symbol);
+      }
+      async snapshot(symbol) {
+        if (this.snapshotting.has(symbol)) return;
+        this.snapshotting.add(symbol);
+        try {
+          const s = await this.fetchSnapshot(symbol);
+          this.books.get(symbol)?.applySnapshot(Number(s.lastUpdateId), toLevels(s.bids), toLevels(s.asks), 0);
+        } catch {
+        } finally {
+          this.snapshotting.delete(symbol);
+        }
+      }
+      /** A synced, fresh, non-crossed book or null (caller falls back to REST). */
+      get(symbol, maxAgeMs = 2500) {
+        const b = this.books.get(symbol);
+        if (!b || !this.connected || this.health.stale) return null;
+        const t = b.top(100);
+        if (!t) return null;
+        const age = this.now() - b.receivedAt;
+        if (age > maxAgeMs) return null;
+        return { asks: t.asks, bids: t.bids, ageSec: age / 1e3 };
+      }
+      status() {
+        const synced = [...this.books.values()].filter((b) => b.synced).length;
+        return { connected: this.connected && !this.health.stale, symbols: this.books.size, synced, medianLatencyMs: this.health.medianLatencyMs, reconnects: this.health.reconnects };
+      }
+    };
   }
 });
 
 // apps/api/src/services/screener/registry.ts
+function makeSource() {
+  if (process.env.SCREENER_WS === "true" && !process.env.VERCEL) {
+    const feed = createBinanceFeed();
+    if (feed) {
+      feed.start();
+      return new WsBackedSource(feed);
+    }
+    console.warn("[screener] SCREENER_WS=true but this Node has no global WebSocket (needs Node 22+); using REST polling.");
+  }
+  return new CcxtSource();
+}
 async function getScreener(rawSettings, sort, state) {
   const settings = cleanSettings(rawSettings);
   const k = JSON.stringify(settings);
@@ -4549,9 +4869,49 @@ var init_registry = __esm({
   "apps/api/src/services/screener/registry.ts"() {
     init_engine3();
     init_source();
-    source = new CcxtSource();
+    init_ws_binance();
+    source = makeSource();
     engines = /* @__PURE__ */ new Map();
     SORTS = ["netProfit", "netRoi", "quality", "liquidity", "slippage", "newest"];
+  }
+});
+
+// apps/api/src/services/screener/alerts.ts
+function ruleMatches(rule, o) {
+  if (!rule.isActive) return false;
+  if (o.state !== "QUALIFIED" || o.verdict !== "FAVOURABLE") return false;
+  if (o.netProfitUsd === null || o.netProfitUsd <= 0) return false;
+  if (o.netRoiPct === null || o.netRoiPct < rule.minSpreadPercent) return false;
+  const p = rule.pair && rule.pair !== "all" ? norm(rule.pair) : null;
+  if (p && p !== norm(o.pair) && p !== norm(o.asset)) return false;
+  const x = rule.exchangeId ? rule.exchangeId.toLowerCase() : null;
+  if (x && x !== o.buyExchange.toLowerCase() && x !== o.sellExchange.toLowerCase()) return false;
+  return true;
+}
+function matchAlerts(rules, opps, seen) {
+  const out = [];
+  const used2 = new Set(seen);
+  for (const o of opps) {
+    for (const r of rules) {
+      if (!ruleMatches(r, o)) continue;
+      const id = `opp-${r.id}-${o.id}-${o.detectedAt}`;
+      if (used2.has(id)) continue;
+      used2.add(id);
+      out.push({
+        notificationId: id,
+        ruleId: r.id,
+        opportunityId: o.id,
+        title: `${o.pair}: verified opportunity`,
+        message: `Buy ${o.buyExchange}, sell ${o.sellExchange}. Net ${o.netProfitUsd.toFixed(2)} USD (${o.netRoiPct.toFixed(2)}% after fees and slippage) at a recommended size of ${o.recommendedUsd != null ? Math.round(o.recommendedUsd) + " USD" : "n/a"}. Rule: ${r.name}. Re-check before trading; prices move.`
+      });
+    }
+  }
+  return out;
+}
+var norm;
+var init_alerts = __esm({
+  "apps/api/src/services/screener/alerts.ts"() {
+    norm = (s) => s.trim().toUpperCase();
   }
 });
 
@@ -8443,6 +8803,31 @@ function syncAirdropNotifications(userId) {
     console.warn("[airdrops] reminder sync failed", e.message);
   }
 }
+async function syncOpportunityAlerts(userId) {
+  try {
+    const rules = (alertRulesStore.get(userId) || []).filter((r) => r.isActive);
+    if (!rules.length) return;
+    if (Date.now() - (alertSyncAt.get(userId) || 0) < 15e3) return;
+    alertSyncAt.set(userId, Date.now());
+    const view = await getScreener(void 0, "quality");
+    const list2 = notificationsStore.get(userId) || [];
+    const hits = matchAlerts(rules, view.opportunities, new Set(list2.map((n) => n.id)));
+    if (!hits.length) return;
+    const added = hits.slice(0, 10).map((h) => ({
+      id: h.notificationId,
+      userId,
+      title: h.title,
+      message: h.message,
+      opportunityId: h.opportunityId,
+      isRead: false,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      type: "opportunity"
+    }));
+    notificationsStore.set(userId, [...added, ...list2].slice(0, 100));
+  } catch (e) {
+    console.warn("[alerts] engine sync failed", e.message);
+  }
+}
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
@@ -8472,7 +8857,7 @@ async function startServer() {
     console.log(`Arbitrage Finder full-stack engine running on http://0.0.0.0:${PORT}`);
   });
 }
-var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, assistantHits, fastHits, fastUid, fastMode, screenerHits, evalLimiter, fillCheckLimiter, dbFunctionError, server_default;
+var app, PORT, allowedOrigins, alertRulesStore, notificationsStore, wrap, SESSION_COOKIE, SESSION_MAX_AGE, userStateLocks, authRateLimit, resetLink, TRIAL_DAYS, TRIAL_LIMIT, FREE_LIMIT_AFTER_TRIAL, TRIAL_LAUNCH_MS, chatActor, supportLimiter, assistantHits, fastHits, fastUid, fastMode, screenerHits, evalLimiter, fillCheckLimiter, alertSyncAt, dbFunctionError, server_default;
 var init_server = __esm({
   "server.ts"() {
     init_arbitrage();
@@ -8486,6 +8871,7 @@ var init_server = __esm({
     init_fill_check_service();
     init_service();
     init_registry();
+    init_alerts();
     init_assistant_service();
     init_support_service();
     init_pricing();
@@ -9398,9 +9784,11 @@ ${transcript}`.slice(0, 3900),
       alertRulesStore.set(user.id, rules);
       res.json({ success: true });
     });
-    app.get("/api/notifications", authMiddleware, (req, res) => {
+    alertSyncAt = /* @__PURE__ */ new Map();
+    app.get("/api/notifications", authMiddleware, wrap(async (req, res) => {
       const user = req.user;
       syncAirdropNotifications(user.id);
+      await syncOpportunityAlerts(user.id);
       const notifications = notificationsStore.get(user.id) || [
         {
           id: "notif_welcome",
@@ -9413,7 +9801,7 @@ ${transcript}`.slice(0, 3900),
         }
       ];
       res.json({ notifications });
-    });
+    }));
     app.get("/api/airdrops", optionalAuthMiddleware, async (req, res) => {
       const user = req.user;
       const userId = user?.id || "__anonymous__";
