@@ -3,10 +3,42 @@ import { View, Text, ScrollView, TouchableOpacity, RefreshControl, ActivityIndic
 import { useRouter } from 'expo-router';
 import { TrendingUp, Gift, Calculator } from 'lucide-react-native';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import * as SecureStore from 'expo-secure-store';
 import { api } from '../../src/services/api';
 import { openInCalculator } from '../../src/navigation';
 import { ExchangeLogo } from '../../src/components/ExchangeLogo';
 import { adLevelFor, AD_EVERY_N } from '../../../../packages/shared/src/pricing';
+
+function VerifiedNow() {
+  const router = useRouter();
+  const { data, error } = useQuery({
+    queryKey: ['home-verified'],
+    queryFn: async () => {
+      let settings: any = {};
+      try { const v = await SecureStore.getItemAsync('af_screener_settings_v1'); if (v) settings = JSON.parse(v); } catch { /* defaults */ }
+      return api.call('/screener/view', 'POST', { settings, sort: 'quality' });
+    },
+    refetchInterval: 10000, refetchIntervalInBackground: false, retry: 1,
+  });
+  const good = (data?.opportunities || []).filter((o: any) => o.state === 'QUALIFIED' || o.state === 'CONDITIONAL').slice(0, 3);
+  return (
+    <View className="bg-slate-900 border rounded-2xl p-3 mb-5" style={{ borderColor: 'rgba(255,193,7,0.4)' }}>
+      <View className="flex-row justify-between items-center mb-2">
+        <Text className="text-[#FFC107] font-bold text-[11px] uppercase tracking-wider">Verified now</Text>
+        <TouchableOpacity onPress={() => router.push('/(tabs)/scanner' as any)}><Text className="text-[#FFC107] text-[10px] font-bold">Open Live engine →</Text></TouchableOpacity>
+      </View>
+      {error ? <Text className="text-slate-500 text-[10px]">Verification unavailable: {(error as any).message}</Text> : null}
+      {!error && !data ? <Text className="text-slate-400 text-[11px]">Checking real order books…</Text> : null}
+      {data && good.length === 0 ? <Text className="text-slate-400 text-[11px]">Nothing passes the checks right now. The raw spreads below are before fees, slippage and depth, so most will not.</Text> : null}
+      {good.map((o: any) => (
+        <TouchableOpacity key={o.id} onPress={() => router.push('/(tabs)/scanner' as any)} className="flex-row justify-between items-center bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 mb-1.5">
+          <View className="flex-1 pr-2"><Text className="text-white font-extrabold text-xs">{o.pair} <Text className="text-[#FFC107] text-[9px]">{o.state}</Text></Text><Text className="text-slate-400 text-[10px]" numberOfLines={1}>{o.buyExchange} → {o.sellExchange}</Text></View>
+          <View className="items-end"><Text className="text-emerald-400 font-mono font-bold text-xs">${Number(o.netProfitUsd).toFixed(2)}</Text><Text className="text-slate-500 text-[9px]">net · Q {o.quality?.score ?? 0}</Text></View>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -73,9 +105,12 @@ export default function HomeScreen() {
         ))}
       </ScrollView>
 
-      {/* 3. Live opportunities: vertical list */}
+      {/* Verified now: only opportunities that passed the Evaluation Engine (same numbers as the Screener's Live engine) */}
+      <VerifiedNow />
+
+      {/* 3. Raw spreads: vertical list (top of book, before costs) */}
       <View className="flex-row items-center justify-between mb-2">
-        <Text className="text-white font-bold text-xs uppercase tracking-wider">Live Opportunities</Text>
+        <Text className="text-white font-bold text-xs uppercase tracking-wider">Raw spreads <Text className="text-slate-400 normal-case font-normal">(before fees & depth)</Text></Text>
         <Text className="text-slate-400 text-[11px]">
           {Math.min(opportunities.length, 60)} shown{total > opportunities.length ? ` of ${total}` : ''}
         </Text>

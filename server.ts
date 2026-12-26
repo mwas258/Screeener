@@ -30,6 +30,7 @@ import { InvalidTransitionError } from './apps/api/src/services/fast/state-machi
 import { runFillCheck } from './apps/api/src/services/fill-check-service.js';
 import { runEvaluation } from './apps/api/src/services/evaluation/service.js';
 import { getScreener } from './apps/api/src/services/screener/registry.js';
+import { matchAlerts } from './apps/api/src/services/screener/alerts.js';
 import { askAssistant, cleanTurns } from './apps/api/src/services/assistant-service.js';
 import { createSupportTicket, supportSchema, supportConfigured, SUPPORT_CATEGORIES } from './apps/api/src/services/support-service.js';
 import {
@@ -1385,9 +1386,31 @@ function syncAirdropNotifications(userId: string) {
   } catch (e) { console.warn('[airdrops] reminder sync failed', (e as Error).message); }
 }
 
-app.get('/api/notifications', authMiddleware, (req, res) => {
+// Engine-based alerts: evaluated when the user opens notifications (serverless has no scheduler).
+// Only QUALIFIED engine opportunities notify; each opportunity lifecycle notifies once per rule.
+const alertSyncAt = new Map<string, number>();
+async function syncOpportunityAlerts(userId: string) {
+  try {
+    const rules = (alertRulesStore.get(userId) || []).filter(r => r.isActive);
+    if (!rules.length) return;
+    if (Date.now() - (alertSyncAt.get(userId) || 0) < 15_000) return;
+    alertSyncAt.set(userId, Date.now());
+    const view = await getScreener(undefined, 'quality');
+    const list = notificationsStore.get(userId) || [];
+    const hits = matchAlerts(rules, view.opportunities, new Set(list.map(n => n.id)));
+    if (!hits.length) return;
+    const added: InAppNotification[] = hits.slice(0, 10).map(h => ({
+      id: h.notificationId, userId, title: h.title, message: h.message, opportunityId: h.opportunityId,
+      isRead: false, createdAt: new Date().toISOString(), type: 'opportunity' as const,
+    }));
+    notificationsStore.set(userId, [...added, ...list].slice(0, 100));
+  } catch (e) { console.warn('[alerts] engine sync failed', (e as Error).message); }
+}
+
+app.get('/api/notifications', authMiddleware, wrap(async (req, res) => {
   const user: StoredUser = (req as any).user;
   syncAirdropNotifications(user.id);
+  await syncOpportunityAlerts(user.id);
   const notifications = notificationsStore.get(user.id) || [
     {
       id: 'notif_welcome',
@@ -1400,7 +1423,7 @@ app.get('/api/notifications', authMiddleware, (req, res) => {
     },
   ];
   res.json({ notifications });
-});
+}));
 
 // -------------------------------------------------------------
 // 9.5 Airdrops & Upcoming Waves Endpoints

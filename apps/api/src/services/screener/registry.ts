@@ -1,9 +1,19 @@
 /** One engine per distinct settings set (bounded), all sharing one market source and its caches. */
 import { ScreenerEngine, cleanSettings } from './engine.js';
-import { CcxtSource } from './source.js';
+import { CcxtSource, WsBackedSource } from './source.js';
+import { createBinanceFeed } from './ws-binance.js';
 import type { SortKey } from './ranking.js';
 
-const source = new CcxtSource();
+// Native feed is strictly opt-in and never on Vercel (serverless cannot hold a socket).
+function makeSource() {
+  if (process.env.SCREENER_WS === 'true' && !process.env.VERCEL) {
+    const feed = createBinanceFeed();
+    if (feed) { feed.start(); return new WsBackedSource(feed); }
+    console.warn('[screener] SCREENER_WS=true but this Node has no global WebSocket (needs Node 22+); using REST polling.');
+  }
+  return new CcxtSource();
+}
+const source = makeSource();
 const engines = new Map<string, { engine: ScreenerEngine; used: number }>();
 const SORTS: SortKey[] = ['netProfit', 'netRoi', 'quality', 'liquidity', 'slippage', 'newest'];
 

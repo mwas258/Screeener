@@ -107,3 +107,21 @@ export class CcxtSource implements MarketSource {
     return w == null || d == null ? null : w && d;
   }
 }
+
+/** CcxtSource whose Binance books come from the live depth stream when it is synced and fresh; REST otherwise. */
+import type { BinanceDepthFeed } from './ws-binance.js';
+export class WsBackedSource extends CcxtSource {
+  constructor(private feed: BinanceDepthFeed) { super(); }
+  async book(exchange: string, symbol: string): Promise<BookRead | null> {
+    if (exchange === 'binance') {
+      this.feed.watch(symbol);
+      const b = this.feed.get(symbol);
+      if (b) return b;
+    }
+    return super.book(exchange, symbol);
+  }
+  feedStatus() {
+    const s = this.feed.status();
+    return { active: s.connected && s.synced > 0, exchanges: ['binance'], symbols: s.symbols, synced: s.synced, medianLatencyMs: s.medianLatencyMs, reconnects: s.reconnects };
+  }
+}

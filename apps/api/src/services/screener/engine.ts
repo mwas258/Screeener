@@ -18,6 +18,7 @@ export interface MarketSource {
   rules(exchange: string, symbol: string): MarketRules | null;
   transferOpen(buyEx: string, sellEx: string, base: string): Promise<boolean | null>;
   requestCount(): number;
+  feedStatus?(): { active: boolean; exchanges: string[]; symbols: number; synced: number; medianLatencyMs: number | null; reconnects: number };
 }
 
 const REQUIREMENT_PARAMS: Record<keyof ScreenerSettings['requirements'], string[]> = {
@@ -173,12 +174,16 @@ export class ScreenerEngine {
   private lastQuotes = new Map<string, number>();
 
   private makeOverview(snap: { exchanges: ExchangeMeta[]; fetchedAt: number }, meta: Map<string, ExchangeMeta>, candidates: number, lat: { marketDataMs: number; detectionMs: number; evaluationMs: number | null; endToEndMs: number }, requests: number): Overview {
+    const feed = this.source.feedStatus?.();
     const all = this.store.all();
     const count = (st: string) => all.filter((o) => o.state === st).length;
     const ex: ExchangeHealth[] = snap.exchanges.filter((e) => e.enabled).map((e) => ({ id: e.id, name: e.name, status: e.ok ? 'connected' : 'error', restLatencyMs: e.pingMs, lastOkAt: e.lastOkAt, error: e.error, pairs: 0 }));
     const pings = ex.map((e) => e.restLatencyMs).filter((x): x is number => x != null);
     return {
-      mode: 'REST polling', websocket: { active: false, note: 'Native exchange WebSocket feeds are not connected on this host. Figures below are measured REST polling times, not WebSocket latency.' },
+      mode: feed?.active ? 'REST + WebSocket' : 'REST polling',
+      websocket: feed?.active
+        ? { active: true, note: `Live depth stream connected for ${feed.exchanges.join(', ')} (${feed.synced}/${feed.symbols} books synced, ${feed.medianLatencyMs != null ? `measured event latency ${feed.medianLatencyMs} ms` : 'latency not yet measured'}, ${feed.reconnects} reconnects). All other exchanges use REST polling.`, exchanges: feed.exchanges, medianLatencyMs: feed.medianLatencyMs }
+        : { active: false, note: 'Native exchange WebSocket feeds are not connected on this host. Figures below are measured REST polling times, not WebSocket latency.' },
       exchanges: ex, connected: ex.filter((e) => e.status === 'connected').length, failing: ex.filter((e) => e.status === 'error').length,
       pairsMonitored: this.index.pairsMonitored, crossListedPairs: this.index.crossListed, candidates,
       detected: all.length, qualified: count('QUALIFIED'), conditional: count('CONDITIONAL'), rejected: count('REJECTED'), expired: count('EXPIRED') + count('UNAVAILABLE'),

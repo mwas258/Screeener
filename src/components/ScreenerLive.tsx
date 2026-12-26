@@ -129,7 +129,7 @@ export default function ScreenerLive({ token, isPaid, isAdmin, onUpgrade, onUnau
               ))}
             </div>
             <div className="text-[10px] text-[color:var(--color-secondary-text)]">
-              Source: <b>{ov.mode}</b> (WebSocket feeds are not active on this server). Exchange response {ov.latency.marketDataMs != null ? `${ov.latency.marketDataMs} ms` : 'n/a'} · detection {ov.latency.detectionMs} ms · evaluation {ov.latency.evaluationMs ?? '—'} ms/opp · end-to-end {ov.latency.endToEndMs} ms · data age {ov.latency.marketDataAgeSec}s · {ov.apiRequests.lastScan} order-book requests last scan · {ov.detected} detected, {ov.conditional} conditional, {ov.expired} expired
+              Source: <b>{ov.mode}</b> ({ov.websocket.note}). Exchange response {ov.latency.marketDataMs != null ? `${ov.latency.marketDataMs} ms` : 'n/a'} · detection {ov.latency.detectionMs} ms · evaluation {ov.latency.evaluationMs ?? '—'} ms/opp · end-to-end {ov.latency.endToEndMs} ms · data age {ov.latency.marketDataAgeSec}s · {ov.apiRequests.lastScan} order-book requests last scan · {ov.detected} detected, {ov.conditional} conditional, {ov.expired} expired
             </div>
             {ov.exchanges.filter((e: any) => e.status === 'error').map((e: any) => <div key={e.id} className="text-[10px] text-[color:var(--color-negative-text)]">⚠ {e.name} is failing{e.error ? `: ${e.error}` : ''}. Its opportunities are marked unavailable.</div>)}
           </>

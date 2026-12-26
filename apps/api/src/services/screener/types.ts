@@ -55,8 +55,8 @@ export interface Opportunity {
 export interface ExchangeHealth { id: string; name: string; status: 'connected' | 'error' | 'disabled'; restLatencyMs: number | null; lastOkAt: number | null; error: string | null; pairs: number }
 
 export interface Overview {
-  mode: 'REST polling'; // never labelled as WebSocket latency
-  websocket: { active: false; note: string };
+  mode: 'REST polling' | 'REST + WebSocket'; // WebSocket only when a feed is actually synced
+  websocket: { active: boolean; note: string; exchanges?: string[]; medianLatencyMs?: number | null };
   exchanges: ExchangeHealth[]; connected: number; failing: number;
   pairsMonitored: number; crossListedPairs: number; candidates: number;
   detected: number; qualified: number; conditional: number; rejected: number; expired: number;
